@@ -1,0 +1,96 @@
+# Décisions métier — Marketplace automobile Djibouti
+
+Dernière mise à jour : 18 novembre 2026.
+
+## Règle
+
+Aucun taux, frais, délai de reversement, condition d'acompte, garantie ou règle fiscale n'est
+inventé. Une décision ouverte reçoit une **réponse datée** avant l'activation des fonctions
+qu'elle conditionne. En attendant, ces fonctions restent désactivées et l'écran explique pourquoi.
+Les choix non bloquants restent configurables.
+
+Trois distinctions s'appliquent partout :
+
+- une preuve de paiement n'est pas un encaissement ;
+- une annulation n'est pas un remboursement ;
+- une approbation de reversement n'est pas son exécution.
+
+## A. Décisions confirmées
+
+Source : cahier des charges v2.0 du 15 novembre 2026, page 1.
+
+| ID | Sujet | Décision |
+|----|-------|----------|
+| DC-01 | Modèle | Marketplace multivendeur. Le modèle de revente de stock propre est abandonné. |
+| DC-02 | Rôles | Client, vendeur, administrateur de la plateforme. Exactement trois. |
+| DC-03 | Revenus | Commission sur les ventes. |
+| DC-04 | Paiement client | Encaissé par la plateforme. |
+| DC-05 | Livraison | Organisée et assurée par l'équipe de la plateforme. |
+| DC-06 | Vendeurs | Admission sur demande, avec deux validations administratives. |
+| DC-07 | Identité | Marque propre à définir. Couleurs inspirées de l'image fournie, sans logo. Palette : `#0187CE`, `#02122C`, `#DD7C02`, `#FFFFFF`, fond dérivé `#F0F6FA`. |
+
+## B. Propositions à valider
+
+Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont pas figées.
+
+| ID | Proposition | Section | Décision liée | À valider avant le lot | Réponse | Date |
+|----|-------------|---------|---------------|------------------------|---------|------|
+| PR-01 | Une commande porte sur un seul véhicule physique. | §1 | BD-09 | 14 | Confirmée | 18 novembre 2026 |
+| PR-02 | L'administrateur approuve chaque annonce avant publication. | §7 | BD-08 | 11 | En attente | |
+| PR-03 | Catégories de départ : voiture et SUV, pick-up et utilitaire, camion, bus et minibus, moto, engin, avec les champs spécifiques listés. | §7 | BD-08 | 10 | En attente | |
+| PR-04 | Dossier vendeur de base : raison sociale, nom commercial, pays et adresse, représentant et fonction, téléphone, e-mail vérifié, activité, catégories, coordonnées de reversement. | §6 | BD-07 | 09 | En attente | |
+| PR-05 | Premier lot de paiement : enregistrement et rapprochement manuels, avec justificatif, référence, montant, devise, validateur. | §9 | BD-03 | 15 | En attente | |
+| PR-06 | Éligibilité au reversement : paiement client confirmé et livraison acceptée, sans litige ouvert bloquant. Le cahier interdit de l'activer sans validation métier. | §9 | BD-02 | 17 | En attente | |
+| PR-07 | États de commande, de reversement, de réclamation et étapes logistiques tels que listés dans `requirements.md`. | §8 à §11 | | 03 | En attente | |
+| PR-08 | Français et anglais au lancement. | §2 | BD-11 | 05 | En attente | |
+| PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | En attente | |
+| PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | En attente | |
+
+## C. Décisions ouvertes
+
+Source : cahier des charges, section 16. Les douze lignes sont reprises sans ajout.
+
+| ID | Sujet | Décision attendue | Impact : ce qui reste désactivé en attendant | Lots concernés | Réponse | Date |
+|----|-------|-------------------|----------------------------------------------|----------------|---------|------|
+| BD-01 | Commission | Taux, base, frais inclus ou exclus, exceptions par vendeur, arrondi | Calcul de commission sur une vente, affichage de la part vendeur, tout reversement. Aucun taux par défaut n'est livré. | 16, 17, 22 | En attente | |
+| BD-02 | Reversement | Déclencheur, délai, validation, retenues, traitement des litiges | Passage à « éligible », approbation et exécution des reversements, blocage financier lié aux incidents | 17, 18, 19 | En attente | |
+| BD-03 | Paiement | Prestataire, moyens disponibles, paiement total ou acompte, rapprochement | Parcours de paiement client, activation de tout moyen de paiement, intégration d'un prestataire | 15 | En attente | |
+| BD-04 | Livraison | Zones couvertes, frais, assurance, importation, responsabilités opérationnelles | Calcul et affichage des frais de livraison, choix de zone, parcours d'importation ; total définitif d'un devis si un frais obligatoire est inconnu | 13, 18 | En attente | |
+| BD-05 | Réservation | Durée, acompte éventuel, expiration, paiement tardif | Réservation avec blocage de l'unité, tâche d'expiration, traitement du paiement tardif | 14 | En attente | |
+| BD-06 | Remboursement | Conditions, frais, ajustement de commission, vendeur déjà payé | Approbation et exécution des remboursements, ajustements associés | 19 | En attente | |
+| BD-07 | Vendeur | Pièces requises, conditions d'admission, accès après suspension | Liste des pièces obligatoires du dossier, accès de consultation du vendeur suspendu ou refusé | 04, 09 | En attente | |
+| BD-08 | Catalogue | Catégories initiales, règle de modération, champs obligatoires par type | Publication d'annonces tant que la règle de modération et les champs obligatoires ne sont pas arrêtés | 10, 11 | En attente | |
+| BD-09 | Commande | Validation de la proposition « une unité par commande » | Plus rien : décision prise | 14 | Confirmé : une commande porte sur une seule unité physique | 18 novembre 2026 |
+| BD-10 | Documents | Émetteur des factures, mentions, conservation, conditions contractuelles | Génération de factures et d'avoirs, texte des conditions à accepter | 09, 20 | En attente | |
+| BD-11 | Localisation | Devise de règlement, langues initiales, éventuelle conversion | Conversion entre devises, totaux multi-devises, liste finale des langues | 05, 13, 22 | En attente | |
+| BD-12 | Exploitation | Nom de marque, domaine, hébergement, volumétrie, budget | Identité de marque définitive, mise en production, objectifs chiffrés de performance | 05, 20, 25 | En attente | |
+
+Ce qui avance sans ces réponses : les lots 02 à 13. Le cahier le prévoit explicitement pour
+l'admission vendeur et le catalogue (§16). Pour le catalogue, les catégories et champs proposés
+sont construits comme un référentiel modifiable, sans figer BD-08. Le premier arrêt réel est le
+lot 14, qui exige BD-05.
+
+## D. Points de cadrage technique
+
+Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou la mise en service.
+
+| ID | Point | Pourquoi | Lots concernés | Réponse | Date |
+|----|-------|----------|----------------|---------|------|
+| CT-01 | Emplacement du dépôt | Le dossier d'origine était vide et placé dans le dépôt Git d'un autre projet. | 02 | Dépôt Git séparé, hors du projet `gestion_colis` | 17 novembre 2026 |
+| CT-02 | Pile et versions | Le cahier propose une pile sans l'imposer ; les versions se vérifient dans les documentations officielles. | 02 | En attente | |
+| CT-03 | Fournisseur d'e-mails transactionnels | Accusés de réception, invitations, OTP, notifications | 02, 06, 07, 21 | En attente | |
+| CT-04 | Stockage objet privé | Justificatifs, médias privés, preuves de livraison, documents | 02, 09, 11, 20 | En attente | |
+| CT-05 | Authentification et renforcement admin | Sessions, récupération d'accès, création sûre du premier administrateur, méthode renforcée proposée | 04 | En attente | |
+| CT-06 | Traitement asynchrone et tâches planifiées | E-mails, expiration des réservations, reprise des envois | 02, 21 | En attente | |
+| CT-07 | Paramètres de sécurité de l'invitation et de l'OTP | Durée du lien, durée du code, nombre de tentatives, délai entre renvois. Le cahier les veut configurables et n'en fixe aucune valeur. | 07, 08, 23 | En attente | |
+| CT-08 | Image de référence des couleurs | Non transmise. La palette utilisée est celle écrite dans le cahier et dans le guide. | 05 | Sans objet tant que la palette écrite suffit | |
+
+## Journal des réponses
+
+| Date | ID | Réponse | Auteur |
+|------|----|---------|--------|
+| 17 novembre 2026 | CT-01 | La marketplace vit dans son propre dépôt Git, en dehors du projet `gestion_colis`. | Porteur du projet |
+| 18 novembre 2026 | BD-09 | Une commande porte sur une seule unité physique. Le panier multivéhicule reste une évolution ultérieure. | Porteur du projet |
+
+Chaque nouvelle réponse est ajoutée ici avec sa date et son auteur, puis reportée dans le tableau
+correspondant.
