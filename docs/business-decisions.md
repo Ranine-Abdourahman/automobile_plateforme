@@ -44,7 +44,7 @@ Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont 
 | PR-07 | États de commande, de reversement, de réclamation et étapes logistiques tels que listés dans `requirements.md`. | §8 à §11 | | 03 | En attente | |
 | PR-08 | Français et anglais au lancement. | §2 | BD-11 | 05 | En attente | |
 | PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | En attente | |
-| PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | En attente | |
+| PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | Confirmée | 18 novembre 2026 |
 
 ## C. Décisions ouvertes
 
@@ -77,11 +77,11 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | ID | Point | Pourquoi | Lots concernés | Réponse | Date |
 |----|-------|----------|----------------|---------|------|
 | CT-01 | Emplacement du dépôt | Le dossier d'origine était vide et placé dans le dépôt Git d'un autre projet. | 02 | Dépôt Git séparé, hors du projet `gestion_colis` | 17 novembre 2026 |
-| CT-02 | Pile et versions | Le cahier propose une pile sans l'imposer ; les versions se vérifient dans les documentations officielles. | 02 | En attente | |
+| CT-02 | Pile et versions | Le cahier propose une pile sans l'imposer ; les versions se vérifient dans les documentations officielles. | 02 | Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, PostgreSQL 18, Prisma 7.10.1, Tailwind 4.3. Détail et versions écartées dans `architecture.md`. | 18 novembre 2026 |
 | CT-03 | Fournisseur d'e-mails transactionnels | Accusés de réception, invitations, OTP, notifications | 02, 06, 07, 21 | En attente | |
-| CT-04 | Stockage objet privé | Justificatifs, médias privés, preuves de livraison, documents | 02, 09, 11, 20 | En attente | |
+| CT-04 | Stockage objet privé | Justificatifs, médias privés, preuves de livraison, documents | 02, 09, 11, 20 | Partielle : dossier local privé pour le développement et les tests. Service de production en attente. | 18 novembre 2026 |
 | CT-05 | Authentification et renforcement admin | Sessions, récupération d'accès, création sûre du premier administrateur, méthode renforcée proposée | 04 | En attente | |
-| CT-06 | Traitement asynchrone et tâches planifiées | E-mails, expiration des réservations, reprise des envois | 02, 21 | En attente | |
+| CT-06 | Traitement asynchrone et tâches planifiées | E-mails, expiration des réservations, reprise des envois | 02, 21 | File d'événements en base et worker, sans service tiers. Mode d'exécution en production à fixer avec l'hébergement (BD-12). | 18 novembre 2026 |
 | CT-07 | Paramètres de sécurité de l'invitation et de l'OTP | Durée du lien, durée du code, nombre de tentatives, délai entre renvois. Le cahier les veut configurables et n'en fixe aucune valeur. | 07, 08, 23 | En attente | |
 | CT-08 | Image de référence des couleurs | Non transmise. La palette utilisée est celle écrite dans le cahier et dans le guide. | 05 | Sans objet tant que la palette écrite suffit | |
 
@@ -91,6 +91,8 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 |------|----|---------|--------|
 | 17 novembre 2026 | CT-01 | La marketplace vit dans son propre dépôt Git, en dehors du projet `gestion_colis`. | Porteur du projet |
 | 18 novembre 2026 | BD-09 | Une commande porte sur une seule unité physique. Le panier multivéhicule reste une évolution ultérieure. | Porteur du projet |
+| 18 novembre 2026 | CT-02, CT-06 | Architecture du prompt 02 validée : pile, structure en modules, file d'événements en base avec worker. | Porteur du projet |
+| 18 novembre 2026 | CT-04 | Stockage local accepté pour le développement. Le service de production reste à choisir. | Porteur du projet |
 
 Chaque nouvelle réponse est ajoutée ici avec sa date et son auteur, puis reportée dans le tableau
 correspondant.

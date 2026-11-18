@@ -323,7 +323,7 @@ uniquement de cas de test au prompt 16, jamais de valeur par défaut ni de donn�
 
 | ID | Exigence | Rôle | Priorité | Preuve attendue | Lot |
 |----|----------|------|----------|-----------------|-----|
-| TEC-01 | [P] Pile proposée, non imposée : Next.js et TypeScript, PostgreSQL, Prisma, composants accessibles, stockage objet privé, traitement asynchrone pour les e-mails et les tâches planifiées. Versions et services choisis au cadrage technique. | A | Lancement | Architecture proposée puis confirmée ; versions vérifiées dans les documentations officielles | 02 |
+| TEC-01 | [C] Pile retenue le 18 novembre 2026 : Next.js et TypeScript, PostgreSQL, Prisma, composants accessibles, stockage objet privé, traitement asynchrone pour les e-mails et les tâches planifiées. Versions dans `architecture.md` ; services externes encore à choisir (CT-03, CT-04). | A | Lancement | Architecture validée ; installation, tests et build réussis sur une copie propre | 02 |
 | TEC-02 | Autorisation serveur par rôle, propriétaire et état du compte, téléchargements et exports compris. Tests entre deux vendeurs et entre deux clients. | Tous | Bloquant | Suite de tests A contre B (REC04) | 04 |
 | TEC-03 | Connexion, OTP et formulaires publics protégés contre les tentatives abusives. [P] Méthode renforcée pour les administrateurs. | Tous | Bloquant | Tests de limitation sur la connexion, l'OTP et les formulaires publics | 04, 06, 08 |
 | TEC-04 | Contrôle des fichiers téléversés, limite de taille, liens privés, aucun secret dans le code. | Tous | Bloquant | Fichier hors type ou hors taille refusé ; recherche de secrets dans le dépôt sans résultat | 02, 09, 11 |

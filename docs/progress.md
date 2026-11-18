@@ -10,7 +10,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | Lot | Contenu | Prérequis | Décisions nécessaires | État |
 |-----|---------|-----------|-----------------------|------|
 | 01 | Cadrage et décisions métier | Cahier v2.0 | Aucune | Fait le 17 novembre 2026, accepté par le porteur le 18 |
-| 02 | Architecture et environnement | 01 | CT-02, CT-03, CT-04, CT-06 | Non démarré |
+| 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser | Non démarré |
 | 04 | Authentification et contrôle des accès | 03 | CT-05 ; BD-07 pour les accès après suspension | Non démarré |
 | 05 | Système visuel et navigation | 02, 04 | BD-11 pour les langues ; BD-12 pour la marque | Non démarré |
@@ -40,7 +40,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 Les lots 02 à 13 peuvent avancer sans réponse aux décisions financières. Le lot 14 est le premier
 à exiger une décision commerciale (BD-05).
 
-Aucun code applicatif, aucune migration, aucune dépendance installée à ce jour.
+Code livré à ce jour : le socle technique du lot 02 et une migration (table des événements
+métier). Aucune fonction métier n'existe encore.
 
 ## Existant et risques de migration
 
@@ -51,12 +52,123 @@ Aucun code applicatif, aucune migration, aucune dépendance installée à ce jou
   peuvent demander des colonnes ou des tables supplémentaires. Parade prévue au lot 03 : paramètres
   stockés sans valeur par défaut, instantanés figés sur chaque vente, migrations uniquement
   additives.
-- **Environnement local** : Docker absent ; seul le client PostgreSQL 18 est installé. Le serveur
-  de base locale est à choisir au lot 02.
+- **Environnement local** : Docker absent ; seul le client PostgreSQL 18 est installé. Depuis le
+  lot 02, le projet fournit son propre serveur PostgreSQL local (`pnpm db:start`, port 5434).
+- **Création de migrations** : `prisma migrate dev` demande un terminal interactif. Sans lui, la
+  migration se prépare avec `prisma migrate diff`, se relit, puis s'applique avec `pnpm db:deploy`.
 - **pnpm et projets imbriqués** : un projet placé dans un sous-dossier d'un autre projet pnpm
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 18 novembre 2026 — Prompt 02, architecture et environnement
+
+**Changements**
+
+- Architecture proposée, validée par le porteur, puis mise en place. Détail dans
+  `docs/architecture.md`.
+- Projet Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, Prisma 7.10.1, Tailwind 4.3.5, zod, pino,
+  Vitest, ESLint.
+- Socle technique `src/core` : configuration validée, erreurs typées et leur conversion, validation
+  serveur, pagination, journalisation avec masquage des secrets, client de base, transactions avec
+  reprise sur conflit, événements métier après validation en base, stockage privé, interface
+  d'e-mail, état des services.
+- Frontières entre `src/app`, `src/modules` et `src/core` contrôlées par ESLint.
+- Base PostgreSQL locale fournie par le projet (port 5434), worker, contrôle des services.
+- Page d'accueil provisoire, route `/api/health`, en-têtes de sécurité, validation de la
+  configuration au démarrage du serveur.
+- `README.md`, `.env.example`, `docs/architecture.md`.
+- Décisions enregistrées : BD-09, CT-02, CT-06, CT-04 (partielle).
+
+**Fichiers concernés**
+
+- Configuration : `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`,
+  `next.config.ts`, `eslint.config.mjs`, `postcss.config.mjs`, `vitest.config.mts`,
+  `prisma.config.ts`, `.gitignore`, `.env.example`, `AGENTS.md` (écrit par `next dev`)
+- Base : `prisma/schema.prisma`, `prisma/migrations/`
+- Code : `src/app/`, `src/core/`, `src/modules/event-handlers.ts`, `src/instrumentation.ts`
+- Scripts : `scripts/local-db.ts`, `scripts/outbox-worker.ts`, `scripts/services-check.ts`
+- Tests : `tests/unit/` (10 fichiers), `tests/integration/` (3 fichiers de tests, 3 de support)
+- Documents : `README.md`, `docs/architecture.md`, et les trois documents de suivi mis à jour
+
+**Migrations**
+
+`20261118063000_outbox_events` : type `outbox_status`, table `outbox_events`, deux index, trois
+contraintes `CHECK`, fuseau de la base fixé à UTC. Appliquée sur `marketplace_dev` et
+`marketplace_test`. Comparaison du schéma et de la base : aucun écart.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm install` | Réussi ; verrouillage écrit dans ce projet, aucun fichier de `gestion_colis` touché |
+| `pnpm db:start`, puis `pnpm db:deploy` | Serveur prêt sur le port 5434 ; 1 migration appliquée |
+| `pnpm db:status` | « Database schema is up to date » |
+| `prisma migrate diff` entre la base et le schéma | Migration vide : aucun écart |
+| `pnpm test:unit` | 74 tests réussis, 10 fichiers |
+| `pnpm test:integration` | 23 tests réussis, 3 fichiers, sur `marketplace_test` |
+| `pnpm typecheck` | Réussi |
+| `pnpm lint` | Réussi |
+| Imports interdits écrits exprès dans 4 fichiers temporaires | 5 erreurs ESLint, comme attendu ; fichiers supprimés |
+| `pnpm build` | Réussi : `/` statique, `/api/health` dynamique |
+| `pnpm build` sans aucune variable de base | Réussi |
+| Copie des seuls fichiers suivis par Git dans un dossier vide, sans `.env`, puis `pnpm install --frozen-lockfile`, typecheck, lint, tests unitaires, build | Tout réussi. Faite avant les corrections de relecture, qui n'ont changé aucune dépendance |
+| `next start`, puis requêtes HTTP | `/` 200 avec titre et `noindex` ; `/api/health` 200 `{"status":"ok"}` ; en-têtes de sécurité présents ; `X-Powered-By` absent |
+| `next start` avec `DATABASE_URL` vide | Erreur de configuration dans les journaux de démarrage ; `/api/health` répond 500 |
+| `next dev`, puis requêtes HTTP | `/` 200 et `/api/health` 200, sans erreur dans le journal |
+| `pnpm services:check` | Base OK, e-mail non configuré, stockage local OK ; code de sortie 0 |
+| `pnpm services:check` avec un port de base erroné | Base « UNREACHABLE » ; code de sortie 1 |
+| `pnpm worker --once` | Démarre, signale qu'aucun gestionnaire n'existe, s'arrête ; code de sortie 0 |
+| Recherche de secrets dans les fichiers suivis par Git | Aucun ; `.env` est ignoré |
+| Code cassé exprès, puis restauré (verrou de file retiré, doublons acceptés, contrôle des clés de fichier retiré) | Les tests concernés échouent à chaque fois |
+
+**Défauts trouvés et corrigés pendant le lot**
+
+Chacun a d'abord été reproduit par un test qui échouait.
+
+| Défaut | Correction |
+|--------|------------|
+| Le build échouait sans variable de base : le client Prisma était créé dès l'import | Client créé à la première utilisation |
+| Un conflit de sérialisation n'arrive pas sous le code `P2034` avec l'adaptateur `pg` de Prisma 7 | Les deux formes d'erreur sont reconnues |
+| Le premier test de concurrence passait même sans verrou | Remplacé par un test qui bloque réellement un événement |
+| Relecture : un worker dont le verrou avait été repris pouvait encore modifier l'état de l'événement | Chaque écriture d'état vérifie le numéro de tentative |
+| Relecture : le verrou d'un lot entier démarrait en même temps | Les événements sont pris un par un |
+| Relecture : une clé de fichier comme `nul`, `doc.` ou avec majuscules pouvait désigner un autre fichier sous Windows | Clés en minuscules, sans point final ni nom réservé |
+| Relecture : une erreur inattendue n'était journalisée par personne | La conversion d'erreur la journalise elle-même |
+| Relecture : un conflit persistant sortait en erreur technique | Il devient une erreur de conflit (409) |
+| Relecture : une option passée à `undefined` désactivait la reprise des verrous | Valeurs par défaut appliquées champ par champ |
+| Relecture : garde de la base de test trop permissive (`contest_prod` acceptée) | Le nom doit se terminer par `_test` |
+| Relecture : `LOG_LEVEL` invalide faisait planter le journal ; en-têtes d'autorisation non masqués ; page sans borne haute ; réponse de santé sans interdiction de cache | Corrigés |
+
+Un point de la relecture n'a pas été reproduit : zod ignore déjà une clé nommée `__proto__`, donc
+aucune correction n'a été faite.
+
+**Critères de sortie du prompt 02**
+
+| Critère | Constat |
+|---------|---------|
+| Installation reproductible | Oui : installation à verrouillage figé réussie sur une copie propre |
+| Build réussi | Oui, y compris sans variable d'environnement |
+| Services manquants identifiés | E-mail (CT-03), stockage de production (CT-04), paiement (BD-03), hébergement (BD-12) |
+| Secrets absents du dépôt | Oui : recherche sur tous les fichiers suivis par Git |
+
+**Limites**
+
+- Aucun fournisseur d'e-mail, de stockage, de paiement ni d'hébergement n'a été contacté ou testé.
+  L'environnement de production est décrit, pas préparé.
+- Aucun événement métier n'existe encore. La livraison des événements est prouvée par les tests
+  d'intégration avec des gestionnaires de test ; le worker réel n'a tourné qu'à vide.
+- Vérifié sur Windows uniquement. Les paquets du serveur PostgreSQL local pour Linux et macOS sont
+  déclarés mais n'ont pas été essayés.
+- La politique de contenu autorise les scripts en ligne. Choix à faire au lot 04.
+- La route `/api/health` n'est pas limitée en fréquence. Protection prévue au lot 04.
+- ESLint 9 est signalé comme obsolète par le registre ; ESLint 10 n'a pas été essayé.
+- L'interface se réduit à une page provisoire, exclue de l'indexation des moteurs.
+- Le code du lot 02 n'est pas encore validé dans Git.
+
+**Prochaine étape**
+
+Prompt 03, schéma de données et contraintes. Aucune décision ouverte ne le bloque.
 
 ### 17 novembre 2026 — Prompt socle et prompt 01, cadrage et décisions métier
 

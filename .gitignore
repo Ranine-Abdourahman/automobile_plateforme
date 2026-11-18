@@ -1,0 +1,39 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+.pnpm-debug.log*
+
+# env files: never committed, except the documented example
+.env*
+!.env.example
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local PostgreSQL cluster (pnpm db:start)
+/.pgdata
+
+# local private file storage (STORAGE_DRIVER=local)
+/.storage
+
+# generated Prisma client
+/src/generated

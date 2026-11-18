@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+/*
+ * Reference palette of the requirements document (section 2). These five
+ * values are the only source of colour; functional tokens are derived from
+ * them when the interface is built (lot 05).
+ */
+@theme {
+  --color-brand-blue: #0187ce;
+  --color-brand-navy: #02122c;
+  --color-brand-orange: #dd7c02;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f6fa;
+}

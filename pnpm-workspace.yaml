@@ -1,0 +1,18 @@
+# This file makes the folder its own pnpm root: an install never attaches to a parent project.
+
+# Packages allowed to run an install script.
+onlyBuiltDependencies:
+  - "@embedded-postgres/darwin-arm64"
+  - "@embedded-postgres/darwin-x64"
+  - "@embedded-postgres/linux-arm64"
+  - "@embedded-postgres/linux-x64"
+  - "@embedded-postgres/windows-x64"
+  - esbuild
+
+# Install scripts deliberately skipped: the project works without them
+# (Prisma runs through the PostgreSQL driver adapter, `prisma generate` is our own postinstall).
+ignoredBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
+  - sharp
+  - unrs-resolver
