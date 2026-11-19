@@ -1,6 +1,6 @@
 # Décisions métier — Marketplace automobile Djibouti
 
-Dernière mise à jour : 18 novembre 2026.
+Dernière mise à jour : 19 novembre 2026.
 
 ## Règle
 
@@ -45,6 +45,22 @@ Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont 
 | PR-08 | Français et anglais au lancement. | §2 | BD-11 | 05 | En attente | |
 | PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | En attente | |
 | PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | Confirmée | 18 novembre 2026 |
+| PR-11 | Un compte a un seul rôle, qui ne change pas. Une personne qui vend et qui achète utilise deux comptes. | §3 | | 04 | En attente | |
+| PR-12 | Un numéro VIN n'est soumis ou publié qu'une fois sur la plateforme. Un numéro de série présent chez deux vendeurs est seulement signalé à l'administrateur, parce que deux constructeurs peuvent utiliser le même. | §7 | BD-08 | 11 | En attente | |
+| PR-13 | Un encaissement n'est confirmé qu'avec une référence de banque ou de prestataire. Une fois confirmé, il ne se modifie plus : une erreur se corrige par un remboursement. | §9 | BD-03 | 15 | En attente | |
+| PR-14 | Un remboursement se rattache à un paiement précis et ne peut pas dépasser ce paiement. | §11 | BD-06 | 19 | En attente | |
+| PR-15 | Une fois un reversement approuvé, la liste des ventes qu'il couvre ne change plus et l'approbation ne se défait pas. Il est payé en entier, ou il échoue en entier ; un reversement échoué le reste, et une nouvelle tentative est un nouveau reversement. Un reversement ne s'approuve que sur des coordonnées validées. | §9 | BD-02 | 17 | En attente | |
+| PR-16 | Une annonce n'a qu'une modification en cours à la fois, à côté de sa version approuvée. | §7 | BD-08 | 11 | En attente | |
+
+PR-11 à PR-16 sont des choix de modélisation du prompt 03 : la base les applique déjà. Ils ne
+fixent ni montant, ni taux, ni délai. Si l'un d'eux ne convient pas, une migration le corrige
+avant le lot indiqué, sans perte de données.
+
+PR-07 est dans le même cas : les états proposés par le cahier (commande, reversement, réclamation,
+étapes logistiques) sont repris tels quels par la base au prompt 03, alors que la proposition
+attend encore sa réponse. Ajouter un état plus tard est simple. En retirer un demande une
+migration, facile tant qu'aucune vente réelle n'existe : la réponse à PR-07 est donc attendue
+avant le lot 14.
 
 ## C. Décisions ouvertes
 

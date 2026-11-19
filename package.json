@@ -21,6 +21,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
+    "db:seed": "tsx prisma/seed.ts",
     "worker": "tsx scripts/outbox-worker.ts",
     "services:check": "tsx scripts/services-check.ts",
     "postinstall": "prisma generate"

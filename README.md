@@ -10,7 +10,38 @@ Le projet se construit lot par lot. L'état réel est dans [docs/progress.md](do
 | [docs/requirements.md](docs/requirements.md) | Exigences numérotées, rôle, priorité, preuve attendue |
 | [docs/business-decisions.md](docs/business-decisions.md) | Décisions confirmées, propositions, décisions ouvertes |
 | [docs/architecture.md](docs/architecture.md) | Pile, structure, règles techniques, services |
+| [docs/data-model.md](docs/data-model.md) | Relations entre tables, garanties de la base, scénarios concurrents |
+| [docs/data-dictionary.md](docs/data-dictionary.md) | Chaque table, chaque colonne, chaque règle |
 | [docs/progress.md](docs/progress.md) | Avancement des 27 lots, vérifications, limites |
+
+## Où en est le projet
+
+Dernier lot terminé : **lot 03, schéma de données et contraintes** (19 novembre 2026).
+
+Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
+
+| Lot | Contenu | État |
+|-----|---------|------|
+| 01 | Cadrage et décisions métier | Fait |
+| 02 | Architecture et environnement | Fait |
+| 03 | Schéma de données et contraintes | Fait, à vérifier par le porteur |
+| 04 | Authentification et contrôle des accès | Prochain lot. Attend la réponse à CT-05 et la confirmation de PR-11 |
+| 05 à 27 | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
+
+Ce qui existe : le socle technique, la base de données complète (41 tables et les règles qu'elle
+applique elle-même) et des données fictives. Aucun écran ni service métier n'existe encore.
+
+Pour reprendre le projet sur un nouveau poste :
+
+1. suivre l'installation ci-dessous, puis `pnpm db:deploy` et `pnpm db:seed` ;
+2. lancer `pnpm check` : tout doit réussir avant de commencer un lot ;
+3. lire le dernier compte rendu de [docs/progress.md](docs/progress.md) (changements,
+   vérifications, limites, prochaine étape) ;
+4. regarder les décisions encore attendues dans
+   [docs/business-decisions.md](docs/business-decisions.md) : un lot ne démarre que lorsque ses
+   décisions ont une réponse datée.
+
+Chaque lot se termine par la mise à jour de ces documents et de ce tableau.
 
 ## Prérequis
 
@@ -42,6 +73,7 @@ Puis, dans un autre terminal :
 
 ```bash
 pnpm db:deploy   # applique les migrations
+pnpm db:seed     # facultatif : données fictives de démonstration
 pnpm dev         # http://localhost:3000
 ```
 
@@ -55,11 +87,12 @@ pnpm dev         # http://localhost:3000
 | `pnpm lint` | ESLint, y compris les frontières entre modules |
 | `pnpm test` | Tous les tests |
 | `pnpm test:unit` | Tests unitaires, sans base de données |
-| `pnpm test:integration` | Tests sur la base `marketplace_test` (vidée à chaque test) |
+| `pnpm test:integration` | Tests sur la base `marketplace_test` (vidée à chaque test ; l’utilisateur de cette base doit être superutilisateur, ce qui est le cas du serveur local) |
 | `pnpm check` | Typecheck, lint, tests et build à la suite |
 | `pnpm db:start` | Serveur PostgreSQL local, port 5434 |
 | `pnpm db:deploy` | Applique les migrations en attente |
 | `pnpm db:status` | État des migrations |
+| `pnpm db:seed` | Charge les données fictives dans la base locale. Refuse la production et tout serveur distant |
 | `pnpm db:migrate` | Crée une migration (terminal interactif uniquement) |
 | `pnpm worker` | Délivre les événements métier après validation en base |
 | `pnpm worker --once` | Même traitement, une seule passe |

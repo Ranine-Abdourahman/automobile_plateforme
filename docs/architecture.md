@@ -1,7 +1,8 @@
 # Architecture — Marketplace automobile Djibouti
 
-Dernière mise à jour : 18 novembre 2026 (prompt 02). Architecture proposée puis validée par le
-porteur du projet le même jour.
+Dernière mise à jour : 19 novembre 2026 (prompt 03). Architecture proposée puis validée par le
+porteur du projet le 18 novembre 2026. Le modèle de données est décrit dans `data-model.md` et
+`data-dictionary.md`.
 
 Elle est dimensionnée pour une petite équipe : une seule application, une seule base, aucun
 service tiers obligatoire pour développer.
@@ -46,10 +47,11 @@ src/
   modules/      Règles métier, une par domaine. Testables sans interface.
   core/         Socle technique partagé, sans connaissance du métier.
   generated/    Client Prisma généré (non commité).
-prisma/         Schéma et migrations SQL.
+prisma/         Schéma, migrations SQL et données fictives (seed.ts, seed/).
 scripts/        Base locale, worker, contrôle des services.
 tests/unit/     Tests sans base de données.
-tests/integration/  Tests sur une base PostgreSQL réservée.
+tests/integration/  Tests sur une base PostgreSQL réservée. schema/ prouve les règles
+                    de la base ; fixtures.ts construit les données de test.
 docs/           Exigences, décisions, architecture, avancement.
 ```
 
@@ -134,14 +136,52 @@ Maximums : 100 lignes par page et page 10 000 ; au-delà la requête est refusé
 masqués au premier niveau et jusqu'à deux niveaux en dessous (`req.headers.authorization`).
 Au-delà, rien n'est masqué : on ne journalise pas un objet profond en entier. Aucun `console.log`.
 
+### Montants
+
+Un montant est un nombre entier d'unités mineures (`bigint`) accompagné de sa devise : centimes
+pour une devise à deux décimales, unités entières pour le franc Djibouti, qui n'a pas de
+subdivision. `src/core/money/money.ts` fournit le type `Money` et les seules opérations permises.
+
+- Aucun nombre à virgule flottante, ni en base ni dans le code.
+- Additionner ou soustraire deux devises différentes lève une erreur : il n'existe pas de
+  conversion tant que BD-11 n'est pas tranchée.
+- `parseDecimalAmount` lit une saisie (« 1 000 000 », « 1234,56 ») sans jamais arrondir : un
+  montant qui a plus de décimales que sa devise est refusé.
+- `formatMoney` affiche toujours le code de la devise à côté du montant.
+
+Le nombre de décimales d'une devise vient de la table de référence des devises, pas du code.
+
+### Dates
+
+Les instants sont stockés en UTC. Tout ce qui est montré à une personne passe par
+`src/core/time/display-time.ts`, qui applique le fuseau `Africa/Djibouti` quel que soit celui du
+serveur ou du navigateur. Les tests tournent volontairement dans un fuseau éloigné
+(`America/Los_Angeles`) pour révéler tout usage de l'heure locale de la machine.
+
 ### Base de données
 
 - Tables en `snake_case` au pluriel, colonnes en `snake_case` au singulier.
 - Clés primaires UUID v7. `NOT NULL` par défaut. Clés étrangères avec `ON DELETE` explicite.
 - Instants en `TIMESTAMPTZ`, stockés en UTC. L'affichage se fait selon `Africa/Djibouti`.
-- Les contraintes `CHECK` sont écrites dans le SQL des migrations.
+- Les contraintes `CHECK`, les index uniques partiels et les déclencheurs sont écrits à la main
+  dans le SQL des migrations, sous un nom stable. Prisma les ignore : la comparaison du schéma et
+  de la base reste vide.
+- Une écriture refusée par la base porte le nom de la règle. `readConstraintViolation`
+  (`src/core/db/constraint-violation.ts`) le lit ; le service le traduit en erreur métier.
+- Les références publiques (`CMD-7K3M9Q2X`) viennent de `generatePublicReference`
+  (`src/core/references/public-reference.ts`).
 - Les migrations sont des fichiers SQL relus et commités. Elles sont uniquement additives une
   fois appliquées : on n'édite pas une migration déjà jouée et on ne réinitialise aucune base.
+- Une migration ne crée aucune donnée : devises, moyens de paiement, taux, frais et délais sont
+  des lignes saisies ensuite, jamais des valeurs par défaut.
+- Une migration se met au point sur une base jetable, puis s'applique une seule fois à la base de
+  développement.
+- Les tables vivent dans le schéma PostgreSQL `public`. Les fonctions de garde fixent leur chemin
+  de recherche sur ce schéma, pour qu'une table temporaire homonyme ne puisse pas les tromper :
+  l'hébergement ne doit donc pas installer l'application dans un autre schéma (BD-12).
+
+Le détail des tables est dans `data-dictionary.md` ; les garanties de la base et les scénarios
+concurrents sont dans `data-model.md`.
 
 ### Transactions
 
@@ -227,8 +267,8 @@ encore limitée en fréquence ; cette protection arrive avec le lot 04.
 
 | Environnement | Base | Fichiers | E-mail | Configuration |
 |---------------|------|----------|--------|---------------|
-| Local | `marketplace_dev`, serveur embarqué, port 5434 | Dossier `.storage` | Non configuré | Fichier `.env` non commité |
-| Test | `marketplace_test`, vidée avant chaque test | Dossier temporaire | Non configuré | `TEST_DATABASE_URL` ; le nom de la base doit contenir « test » |
+| Local | `marketplace_dev`, serveur embarqué, port 5434. Données fictives par `pnpm db:seed` | Dossier `.storage` | Non configuré | Fichier `.env` non commité |
+| Test | `marketplace_test`, vidée avant chaque test | Dossier temporaire | Non configuré | `TEST_DATABASE_URL` ; le nom de la base doit finir par `_test` et son utilisateur être superutilisateur |
 | Production | À définir avec l'hébergement (BD-12) | À définir (CT-04) | À définir (CT-03) | Variables fournies par l'hébergeur |
 
 En production, le worker doit tourner en continu ou être lancé à intervalle régulier avec

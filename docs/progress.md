@@ -1,6 +1,6 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 17 novembre 2026 (prompt 01).
+Dernière mise à jour : 19 novembre 2026 (prompt 03).
 
 ## État des lots
 
@@ -11,8 +11,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 |-----|---------|-----------|-----------------------|------|
 | 01 | Cadrage et décisions métier | Cahier v2.0 | Aucune | Fait le 17 novembre 2026, accepté par le porteur le 18 |
 | 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
-| 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser | Non démarré |
-| 04 | Authentification et contrôle des accès | 03 | CT-05 ; BD-07 pour les accès après suspension | Non démarré |
+| 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
+| 04 | Authentification et contrôle des accès | 03 | CT-05 ; PR-11 ; BD-07 pour les accès après suspension | Non démarré |
 | 05 | Système visuel et navigation | 02, 04 | BD-11 pour les langues ; BD-12 pour la marque | Non démarré |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Non démarré |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
@@ -40,8 +40,9 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 Les lots 02 à 13 peuvent avancer sans réponse aux décisions financières. Le lot 14 est le premier
 à exiger une décision commerciale (BD-05).
 
-Code livré à ce jour : le socle technique du lot 02 et une migration (table des événements
-métier). Aucune fonction métier n'existe encore.
+Code livré à ce jour : le socle technique du lot 02, puis le modèle de données du lot 03 (41
+tables, trois migrations, les règles que la base applique elle-même, des données fictives). Aucune
+fonction métier n'existe encore : aucun écran, aucun service ne lit ni n'écrit ces tables.
 
 ## Existant et risques de migration
 
@@ -49,17 +50,155 @@ métier). Aucune fonction métier n'existe encore.
   a ni code, ni base, ni documentation antérieure à adapter ou à corriger.
 - **Données réelles** : aucune. Aucune migration de données n'est à prévoir à ce stade.
 - **Schéma conçu avant les décisions financières** : les réponses à BD-01, BD-02, BD-05 et BD-06
-  peuvent demander des colonnes ou des tables supplémentaires. Parade prévue au lot 03 : paramètres
-  stockés sans valeur par défaut, instantanés figés sur chaque vente, migrations uniquement
-  additives.
+  peuvent demander des colonnes ou des tables supplémentaires. Parade mise en place au lot 03 :
+  paramètres stockés sans valeur par défaut, instantanés figés sur chaque vente, migrations
+  uniquement additives.
+- **États repris d'une proposition non confirmée** : les états de commande, de reversement, de
+  réclamation et de livraison viennent de PR-07, toujours en attente. Ajouter un état est simple ;
+  en retirer un demande une migration, facile tant qu'aucune vente réelle n'existe. Réponse
+  attendue avant le lot 14.
+- **Choix de modélisation à confirmer** : PR-11 à PR-16 (`business-decisions.md`) sont déjà
+  appliqués par la base. Un refus se corrige par une migration, sans perte de données.
+- **Schéma PostgreSQL** : les règles de la base supposent le schéma `public`. À respecter lors du
+  choix de l'hébergement (BD-12).
 - **Environnement local** : Docker absent ; seul le client PostgreSQL 18 est installé. Depuis le
   lot 02, le projet fournit son propre serveur PostgreSQL local (`pnpm db:start`, port 5434).
 - **Création de migrations** : `prisma migrate dev` demande un terminal interactif. Sans lui, la
   migration se prépare avec `prisma migrate diff`, se relit, puis s'applique avec `pnpm db:deploy`.
+  Une migration appliquée ne se modifie plus : elle se met donc au point sur une base jetable, et
+  ne s'applique à `marketplace_dev` qu'une fois relue.
 - **pnpm et projets imbriqués** : un projet placé dans un sous-dossier d'un autre projet pnpm
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 19 novembre 2026 — Prompt 03, schéma de données et contraintes
+
+**Changements**
+
+- Modèle de données complet : 40 nouvelles tables autour de la table d'événements du lot 02, soit
+  41 tables et 29 types d'état. Détail dans `docs/data-dictionary.md` ; relations, garanties et
+  scénarios concurrents dans `docs/data-model.md`.
+- Règles appliquées par la base elle-même : 93 clés étrangères, toutes en `RESTRICT` ; 108
+  contraintes `CHECK` ; 19 index uniques partiels ; 55 déclencheurs portés par 10 fonctions.
+  Chaque règle a un nom stable, que l'erreur renvoie.
+- Garanties principales : une unité n'a qu'un acquéreur (réservation et commande confondues) ; un
+  virement n'est enregistré qu'une fois ; les remboursements d'un paiement ne le dépassent pas ; une
+  écriture vendeur n'est que dans un reversement vivant ; écritures, commissions figées, frais,
+  décisions, historique et audit ne se modifient ni ne se suppriment ; une commande garde ses
+  parties, son prix et ses conditions ; un document ne va qu'à une partie de ce dont il parle.
+- Socle : montants exacts avec devise (`src/core/money`), affichage en heure de Djibouti
+  (`src/core/time`), références publiques (`src/core/references`), lecture du nom de la règle qui a
+  refusé une écriture (`src/core/db/constraint-violation.ts`).
+- Données fictives : `pnpm db:seed`, réservé à une base locale de développement ou de test.
+- Tests d'intégration : remise à zéro entre deux tests environ cinquante fois plus rapide
+  (suppression avec déclencheurs suspendus au lieu d'un `TRUNCATE` de 41 tables).
+- Décisions : PR-11 à PR-16 ajoutées comme choix de modélisation à confirmer ; note sur PR-07.
+- Le lot 02 est validé dans Git (`77df7b0`). Le lot 03 l'est par le commit qui porte ce compte
+  rendu. Le README affiche désormais l'état d'avancement, pour toute personne qui rejoint le projet.
+
+**Fichiers concernés**
+
+- Base : `prisma/schema.prisma`, `prisma/migrations/20261119070000_business_schema/`,
+  `prisma/migrations/20261119070100_integrity_rules/`, `prisma/seed.ts`, `prisma/seed/`
+- Code : `src/core/money/money.ts`, `src/core/time/display-time.ts`,
+  `src/core/references/public-reference.ts`, `src/core/db/constraint-violation.ts`
+- Tests : `tests/unit/` (6 nouveaux fichiers), `tests/integration/schema/` (10 fichiers),
+  `tests/integration/seed.test.ts`, `tests/integration/fixtures.ts`, `tests/integration/setup.ts`,
+  `tests/integration/global-setup.ts`
+- Configuration : `package.json` (script `db:seed`), `.gitattributes`, `.env.example`
+- Documents : `docs/data-dictionary.md` et `docs/data-model.md` (nouveaux), `docs/architecture.md`,
+  `docs/business-decisions.md`, `README.md`, ce fichier
+
+**Migrations**
+
+| Migration | Contenu |
+|-----------|---------|
+| `20261119070000_business_schema` | Générée depuis le schéma Prisma : 28 types, 40 tables, index, 93 clés étrangères |
+| `20261119070100_integrity_rules` | Écrite à la main : 10 fonctions, contraintes `CHECK`, index uniques partiels, déclencheurs |
+
+Aucune des deux ne crée de ligne ni ne supprime quoi que ce soit. Appliquées une seule fois à
+`marketplace_dev`, après mise au point et relecture sur une base jetable ; appliquées à
+`marketplace_test` par les tests. Aucune donnée réelle n'existait : aucune reprise de données.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 |
+| Tests, dans `pnpm check` | 484 réussis, 30 fichiers : 143 unitaires, 341 d'intégration sur `marketplace_test` |
+| `pnpm db:deploy` sur `marketplace_dev` | 2 migrations appliquées ; `pnpm db:status` : « Database schema is up to date! » |
+| `prisma migrate diff` entre `marketplace_dev` et le schéma, avant et après le seed | « This is an empty migration » : aucun écart |
+| `pnpm db:seed`, deux fois de suite | 2 devises, 6 catégories, 18 attributs, 3 comptes, 6 véhicules, 26 valeurs ; mêmes nombres à la seconde exécution ; aucune règle, aucun moyen de paiement, aucune vente |
+| `pnpm db:seed` avec `NODE_ENV=production` | Refusé, code de sortie 1 |
+| Tests écrits avant les règles, exécutés sans elles | 125 échecs sur 199, tous pour la bonne raison (écriture acceptée) ; 0 après ajout des règles |
+| Dix contraintes générées cassées exprès sur la base jetable | 12 tests échouent, exactement ceux attendus ; base jetable reconstruite |
+| Règles simples retirées exprès (formats, bornes, colonnes figées) | 63 tests échouent ; base jetable reconstruite |
+| Contrôle automatique : chaque règle écrite à la main est citée par un test | Réussi (test `rule coverage`) |
+| Contrôle des documents contre la base : 41 tables, toutes les colonnes, tous les noms de règles, toutes les valeurs d'état | Aucun manque, aucun nom inconnu |
+| Scénarios concurrents, deux transactions réellement simultanées | 8 scénarios, dont 2 rejoués aux trois niveaux d'isolation ; voir `data-model.md`, section 4 |
+| `pnpm services:check` | Base OK, e-mail non configuré, stockage local OK ; code de sortie 0 |
+| `pnpm worker --once` | Aucun gestionnaire enregistré, arrêt propre ; code de sortie 0 |
+| Recherche du mot de passe local et d'URL avec identifiants dans les fichiers nouveaux ou modifiés | Aucun |
+
+**Relecture indépendante**
+
+Le schéma et le SQL des règles ont été relus par l'agent `database-architect` avant toute
+application à `marketplace_dev`, en deux passes. Chaque constat retenu a d'abord été reproduit par
+un test qui échouait.
+
+| Constat | Correction |
+|---------|------------|
+| Une ligne d'argent (paiement, commande, remboursement, reversement) pouvait être supprimée tant que rien ne la référençait, et son identifiant pouvait changer | Douze tables où rien ne se supprime ; identifiants figés |
+| Une table temporaire du même nom détournait les trois fonctions de garde | Chemin de recherche fixé dans chaque fonction |
+| Un reversement approuvé pouvait revenir en arrière, puis recevoir ou perdre des écritures | L'approbation ne se défait plus ; un échec est définitif ; la garde lit la date d'approbation |
+| Liens croisés non vérifiés : commission ou remboursement d'une autre vente, document au mauvais destinataire, devis d'un autre client | Clés étrangères sur plusieurs colonnes ; garde sur le destinataire des documents |
+| Une colonne facultative restait modifiable tant qu'elle était vide (note ajoutée à des coordonnées validées) | Colonnes figées dès la création |
+| Un reversement s'approuvait sur des coordonnées non validées | Garde à l'approbation |
+| La version publique ou vendue d'une annonce pouvait être un brouillon | Seule une révision approuvée ; une révision jugée garde sa décision |
+| Interblocage : annuler puis recommander pendant qu'un autre client commande | L'annulation verrouille aussi le véhicule |
+| Contraintes trop strictes ou règle non décidée : relevé périodique impossible, ajustement automatique impossible, champs obligatoires d'une annonce | Assouplies ; les champs obligatoires restent au formulaire (BD-08) |
+| Seconde passe : ma correction précédente créait un interblocage entre l'expiration d'une réservation et sa conversion en commande | La fin d'une réservation ne verrouille plus le véhicule |
+| Seconde passe : une commande pouvait citer une version de devis non acceptée ; un document sans objet allait à n'importe qui | Garde sur la version acceptée ; un document a un objet, sauf le relevé vendeur |
+
+Autres défauts trouvés en cours de lot : un `DELETE` bloqué par une clé étrangère porte le code
+23001 avec PostgreSQL 18, et non 23503 ; la remise à zéro par `TRUNCATE` prenait 0,7 seconde par
+test.
+
+**Critères de sortie du prompt 03**
+
+| Critère | Constat |
+|---------|---------|
+| Migrations testées sur base isolée | Oui : mises au point sur une base jetable, puis jouées sur `marketplace_test` par 341 tests |
+| Contraintes de propriété et d'unicité vérifiées | Oui : un test par règle, qui vérifie le nom exact de la règle ; tableaux de `data-model.md`, section 3 |
+| Scénarios concurrents documentés | Oui : `data-model.md`, section 4, avec le protocole pour les services |
+| Dictionnaire de données, diagramme de relations, données fictives isolées | Oui : `data-dictionary.md`, `data-model.md`, `pnpm db:seed` |
+| Aucune base réinitialisée | Oui. Seules des bases jetables, créées pour ce lot, ont été supprimées |
+
+**Limites**
+
+- Aucune fonction métier n'utilise encore ces tables. Les règles que la base ne garantit pas sont
+  listées dans `data-model.md`, section 5 : elles restent à écrire et à tester lot par lot.
+- Les états viennent de PR-07, non confirmée. PR-11 à PR-16 attendent aussi une réponse.
+- Vérifié sur Windows avec PostgreSQL 18.6 uniquement.
+- Les tests d'intégration demandent un utilisateur de base superutilisateur pour vider les tables.
+  C'est le cas du serveur local ; à prévoir pour une intégration continue.
+- Deux tests de concurrence reposent sur une pause de 0,4 seconde pour ordonner deux transactions.
+  Sur une machine très chargée, ils pourraient échouer à tort.
+- Un interblocage reste possible dans des enchaînements rares. Il ne casse aucune règle : la
+  transaction est rejouée.
+- Les coordonnées de reversement sont stockées en clair. Le chiffrement et la séparation des rôles
+  PostgreSQL dépendent de l'hébergement (lot 25).
+- Les données fictives n'ont ni photo ni mot de passe : les téléversements arrivent au lot 11,
+  l'authentification au lot 04.
+- Tables reportées au lot qui les utilise : sessions, journal des e-mails, pièces du dossier
+  vendeur, demandes des clients, pièces jointes. Liste dans `data-dictionary.md`, section 11.
+
+**Prochaine étape**
+
+Prompt 04, authentification et contrôle des accès. Il demande une réponse à CT-05 (stratégie de
+session, récupération d'accès, création du premier administrateur, méthode renforcée) et la
+confirmation de PR-11 (un compte, un rôle).
 
 ### 18 novembre 2026 — Prompt 02, architecture et environnement
 

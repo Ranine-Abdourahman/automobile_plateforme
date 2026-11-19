@@ -1,0 +1,3 @@
+# Same line endings on every machine. Prisma checks a checksum of each migration
+# file: a checkout that rewrote line endings would make migrations look modified.
+* text=auto eol=lf
