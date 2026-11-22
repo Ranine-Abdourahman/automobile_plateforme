@@ -13,7 +13,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
-| 05 | Système visuel et navigation | 02, 04 | BD-11 pour les langues ; BD-12 pour la marque | Non démarré |
+| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 22 novembre 2026 |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Non démarré |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Non démarré |
@@ -260,9 +260,9 @@ compte. Corrigé et couvert par un test qui lance réellement le script.
 
 **Prochaine étape**
 
-Prompt 05, système visuel et navigation. Il demande deux réponses du porteur : BD-11 (le site
-est-il en français seulement, ou en français et en anglais ?) et BD-12 pour la marque (le nom
-reste un paramètre ; aucun logo n'est repris).
+Prompt 05, système visuel et navigation. Le porteur a répondu le 22 novembre 2026 : le site est
+en français et en anglais (BD-11, pour les langues). Pour la marque (BD-12), le nom reste un
+paramètre ; aucun logo n'est repris.
 
 ### 19 novembre 2026 — Prompt 03, schéma de données et contraintes
 

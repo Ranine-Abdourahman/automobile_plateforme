@@ -53,7 +53,7 @@ recette du cahier (§15).
 | UI-05 | Interface adaptée au téléphone, à la tablette et à l'ordinateur ; menus stables, actions accessibles sans débordement. | Tous | Lancement | Contrôle des trois largeurs, sans défilement horizontal | 05 |
 | UI-06 | Formulaires découpés en étapes, sauvegarde des brouillons, erreurs proches des champs, confirmation avant les actions sensibles. | Tous | Lancement | Test d'un formulaire à étapes : brouillon repris, erreur affichée près du champ, confirmation demandée | 05, 09, 11 |
 | UI-07 | Libellés imposés : « Devenir vendeur », « Demande reçue », « Compléter mon inscription », « En attente de validation ». | V | Lancement | Les quatre libellés apparaissent tels quels | 06 à 09 |
-| UI-08 | [P] [D:BD-11] Français et anglais au lancement. Dans tous les cas, tous les textes sont traduisibles. | Tous | Lancement | Aucun texte en dur dans les composants ; bascule de langue vérifiée après réponse à BD-11 | 05 |
+| UI-08 | [C] Français et anglais au lancement (BD-11, confirmé le 22 novembre 2026). Tous les textes sont traduisibles. | Tous | Lancement | Aucun texte en dur dans les composants ; bascule de langue vérifiée | 05 |
 | UI-09 | Dates affichées selon `Africa/Djibouti`, devises affichées explicitement, unités cohérentes, distinction entre date estimée et date confirmée. | Tous | Lancement | Test d'affichage d'une date UTC en heure de Djibouti ; devise visible à côté de chaque montant | 03, 05 |
 | UI-10 | Utilisable au clavier et au téléphone ; messages explicites pour le chargement, l'absence de données et l'échec (§14). | Tous | Lancement | Parcours au clavier ; états vide, chargement et erreur présents sur chaque liste | 05 |
 

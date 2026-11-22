@@ -42,7 +42,7 @@ Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont 
 | PR-05 | Premier lot de paiement : enregistrement et rapprochement manuels, avec justificatif, référence, montant, devise, validateur. | §9 | BD-03 | 15 | En attente | |
 | PR-06 | Éligibilité au reversement : paiement client confirmé et livraison acceptée, sans litige ouvert bloquant. Le cahier interdit de l'activer sans validation métier. | §9 | BD-02 | 17 | En attente | |
 | PR-07 | États de commande, de reversement, de réclamation et étapes logistiques tels que listés dans `requirements.md`. | §8 à §11 | | 03 | En attente | |
-| PR-08 | Français et anglais au lancement. | §2 | BD-11 | 05 | En attente | |
+| PR-08 | Français et anglais au lancement. | §2 | BD-11 | 05 | Confirmée | 22 novembre 2026 |
 | PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | Confirmée : application d'authentification (TOTP) obligatoire, avec codes de secours | 22 novembre 2026 |
 | PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | Confirmée | 18 novembre 2026 |
 | PR-11 | Un compte a un seul rôle, qui ne change pas. Une personne qui vend et qui achète utilise deux comptes. | §3 | | 04 | Confirmée | 22 novembre 2026 |
@@ -78,7 +78,7 @@ Source : cahier des charges, section 16. Les douze lignes sont reprises sans ajo
 | BD-08 | Catalogue | Catégories initiales, règle de modération, champs obligatoires par type | Publication d'annonces tant que la règle de modération et les champs obligatoires ne sont pas arrêtés | 10, 11 | En attente | |
 | BD-09 | Commande | Validation de la proposition « une unité par commande » | Plus rien : décision prise | 14 | Confirmé : une commande porte sur une seule unité physique | 18 novembre 2026 |
 | BD-10 | Documents | Émetteur des factures, mentions, conservation, conditions contractuelles | Génération de factures et d'avoirs, texte des conditions à accepter | 09, 20 | En attente | |
-| BD-11 | Localisation | Devise de règlement, langues initiales, éventuelle conversion | Conversion entre devises, totaux multi-devises, liste finale des langues | 05, 13, 22 | En attente | |
+| BD-11 | Localisation | Devise de règlement, langues initiales, éventuelle conversion | Conversion entre devises, totaux multi-devises. Les langues sont tranchées. | 05, 13, 22 | Partielle : le site est en français et en anglais au lancement. Devise de règlement et conversion : en attente. | 22 novembre 2026 |
 | BD-12 | Exploitation | Nom de marque, domaine, hébergement, volumétrie, budget | Identité de marque définitive, mise en production, objectifs chiffrés de performance | 05, 20, 25 | En attente | |
 
 Ce qui avance sans ces réponses : les lots 02 à 13. Le cahier le prévoit explicitement pour
@@ -113,6 +113,7 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | 22 novembre 2026 | PR-09 | Double authentification obligatoire pour les administrateurs, par application d'authentification. | Porteur du projet |
 | 22 novembre 2026 | PR-11 | Un compte a un seul rôle. | Porteur du projet |
 | 22 novembre 2026 | BD-07 | Accès après suspension ou refus : lecture seule. Le reste de BD-07 reste ouvert. | Porteur du projet |
+| 22 novembre 2026 | BD-11, PR-08 | Le site est bilingue au lancement : français et anglais. La devise de règlement et la conversion restent ouvertes. | Porteur du projet |
 
 Chaque nouvelle réponse est ajoutée ici avec sa date et son auteur, puis reportée dans le tableau
 correspondant.

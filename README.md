@@ -27,7 +27,7 @@ Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 | 02 | Architecture et environnement | Fait |
 | 03 | Schéma de données et contraintes | Fait, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | Fait, à vérifier par le porteur |
-| 05 | Système visuel et navigation | Prochain lot. Attend BD-11 (langues) et BD-12 (marque) |
+| 05 | Système visuel et navigation | En cours. Langues : français et anglais (BD-11). Le nom de marque reste un paramètre (BD-12) |
 | 06 à 27 | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
 
 Ce qui existe : le socle technique, la base de données (47 tables et les règles qu'elle applique
