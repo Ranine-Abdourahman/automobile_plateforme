@@ -22,10 +22,19 @@ async function main(): Promise<void> {
   const { logger } = await import("../src/core/logging/logger");
   const { seedDemoData } = await import("./seed/demo-data");
 
+  // Optional: a password for the demo accounts, chosen locally and never committed.
+  const demoPassword = process.env.SEED_DEMO_PASSWORD?.trim() || undefined;
+  if (demoPassword && demoPassword.length < 12) {
+    throw new Error("SEED_DEMO_PASSWORD must be at least 12 characters long.");
+  }
+
   const db = getDb();
   try {
-    const summary = await seedDemoData(db);
+    const summary = await seedDemoData(db, { demoPassword });
     logger.info(summary, "demo data is in place");
+    if (!demoPassword) {
+      logger.info("the demo accounts have no password: set SEED_DEMO_PASSWORD in .env and run the seed again to sign in");
+    }
   } finally {
     await db.$disconnect();
   }

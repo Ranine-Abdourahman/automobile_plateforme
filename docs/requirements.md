@@ -4,7 +4,7 @@ Sources : Cahier des charges v2.0 du 15 novembre 2026 (17 pages) et Guide de ré
 (27 prompts). Ce fichier traduit le cahier en exigences numérotées et suivies. En cas d'écart, le
 cahier fait foi.
 
-Dernière mise à jour : 18 novembre 2026.
+Dernière mise à jour : 22 novembre 2026.
 
 ## Légende
 
@@ -113,8 +113,8 @@ publier ou de vendre.
 | Validation finale en attente | Oui | Non, sauf corrections demandées | Non | Non |
 | Corrections demandées | Oui | Oui, puis nouvelle soumission | Non | Non |
 | Actif (seconde validation faite) | Oui | Oui ; coordonnées de reversement soumises à revalidation | Oui, avec modération | Oui |
-| Suspendu | À définir [D:BD-07] | Non | Non | Non pour toute nouvelle vente ; l'admin termine les commandes en cours |
-| Refusé | Accès limité, à définir [D:BD-07] | Non | Non | Non |
+| Suspendu | Oui, en lecture seule, ainsi que ses ventes passées, ses reversements et ses documents (BD-07, 22 novembre 2026) | Non | Non | Non pour toute nouvelle vente ; l'admin termine les commandes en cours |
+| Refusé | Oui, en lecture seule (BD-07, 22 novembre 2026) | Non | Non | Non |
 
 | ID | Exigence | Rôle | Priorité | Preuve attendue | Lot |
 |----|----------|------|----------|-----------------|-----|
@@ -122,7 +122,7 @@ publier ou de vendre.
 | DRT-02 | Les coordonnées de reversement et les justificatifs de candidature sont privés. | V, A | Bloquant | Téléchargement par un tiers refusé ; lien privé à durée limitée | 04, 09 |
 | DRT-03 | Le vendeur ne reçoit que les informations client nécessaires à l'exécution de sa vente. La plateforme garde la responsabilité du suivi de livraison. | V, C | Bloquant | La vue vendeur d'une commande n'expose que les champs arrêtés au lot 14 | 14, 18 |
 | DRT-04 | Une suspension bloque les nouvelles annonces et les nouvelles ventes, sans effacer l'historique ni abandonner les commandes en cours, que l'administrateur continue de traiter. | V, A | Bloquant | Test : un vendeur suspendu ne crée ni annonce ni vente ; ses commandes en cours restent traitables par l'admin | 04, 23 |
-| DRT-05 | [D:BD-07] Les accès de consultation laissés au vendeur suspendu sont à définir et à tester. | V | Lancement | Réponse datée à BD-07, puis test des accès maintenus | 04 |
+| DRT-05 | Le vendeur suspendu ou refusé garde une lecture seule de son dossier, de ses ventes passées, de ses reversements et de ses documents (BD-07, réponse du 22 novembre 2026). | V | Lancement | Tests des accès maintenus et des écritures refusées | 04 |
 
 ## 4. Expérience du client (§4)
 

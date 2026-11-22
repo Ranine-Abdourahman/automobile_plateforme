@@ -15,6 +15,8 @@ export type MailReceipt = {
 
 export type MailTransport = {
   readonly name: Env["MAIL_TRANSPORT"];
+  /** False when no provider is set up: callers that must not reveal anything check it first. */
+  readonly configured: boolean;
   send(message: MailMessage): Promise<MailReceipt>;
 };
 
@@ -25,6 +27,7 @@ export type MailTransport = {
 export function createMailTransport(env: Pick<Env, "MAIL_TRANSPORT">): MailTransport {
   return {
     name: env.MAIL_TRANSPORT,
+    configured: false,
     async send() {
       throw new ServiceUnavailableError("mail");
     },

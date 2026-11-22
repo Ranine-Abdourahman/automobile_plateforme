@@ -14,7 +14,20 @@ describe("parseEnv", () => {
       MAIL_TRANSPORT: "disabled",
       STORAGE_DRIVER: "disabled",
       STORAGE_LOCAL_DIR: ".storage",
+      APP_URL: undefined,
+      AUTH_ENCRYPTION_KEY: undefined,
+      TRUSTED_PROXY_HOPS: 0,
     });
+  });
+
+  it("trusts no forwarding proxy unless their number is declared", () => {
+    expect(parseEnv({ DATABASE_URL }).TRUSTED_PROXY_HOPS).toBe(0);
+    expect(parseEnv({ DATABASE_URL, TRUSTED_PROXY_HOPS: "" }).TRUSTED_PROXY_HOPS).toBe(0);
+    expect(parseEnv({ DATABASE_URL, TRUSTED_PROXY_HOPS: "2" }).TRUSTED_PROXY_HOPS).toBe(2);
+  });
+
+  it.each(["-1", "1.5", "deux", "11"])("rejects %s as a number of forwarding proxies", (value) => {
+    expect(() => parseEnv({ DATABASE_URL, TRUSTED_PROXY_HOPS: value })).toThrowError(/TRUSTED_PROXY_HOPS/);
   });
 
   it("names the missing variable when the database URL is absent", () => {
@@ -42,6 +55,47 @@ describe("parseEnv", () => {
 
     expect(env.STORAGE_DRIVER).toBe("local");
     expect(env.STORAGE_LOCAL_DIR).toBe("var/files");
+  });
+
+  it("accepts an encryption key of 32 bytes written in base 64", () => {
+    const key = Buffer.alloc(32, 1).toString("base64");
+
+    expect(parseEnv({ DATABASE_URL, AUTH_ENCRYPTION_KEY: key }).AUTH_ENCRYPTION_KEY).toBe(key);
+  });
+
+  it("rejects an encryption key of another length", () => {
+    const short = Buffer.alloc(16, 1).toString("base64");
+
+    expect(() => parseEnv({ DATABASE_URL, AUTH_ENCRYPTION_KEY: short })).toThrowError(/AUTH_ENCRYPTION_KEY/);
+  });
+
+  it("requires the encryption key in production, where administrators sign in with a second factor", () => {
+    expect(() => parseEnv({ DATABASE_URL, NODE_ENV: "production" })).toThrowError(/AUTH_ENCRYPTION_KEY/);
+  });
+
+  it("requires the public address of the site in production, to build the links sent by e-mail", () => {
+    const key = Buffer.alloc(32, 1).toString("base64");
+
+    const production = { DATABASE_URL, NODE_ENV: "production", AUTH_ENCRYPTION_KEY: key, TRUSTED_PROXY_HOPS: "1" };
+
+    expect(() => parseEnv(production)).toThrowError(/APP_URL/);
+    expect(parseEnv({ ...production, APP_URL: "https://example.test" }).APP_URL).toBe("https://example.test");
+  });
+
+  it("makes production say how many forwarding proxies it has, even when the answer is none", () => {
+    const key = Buffer.alloc(32, 1).toString("base64");
+    const production = { DATABASE_URL, NODE_ENV: "production", AUTH_ENCRYPTION_KEY: key, APP_URL: "https://example.test" };
+
+    expect(() => parseEnv(production)).toThrowError(/TRUSTED_PROXY_HOPS/);
+    expect(parseEnv({ ...production, TRUSTED_PROXY_HOPS: "0" }).TRUSTED_PROXY_HOPS).toBe(0);
+  });
+
+  it("rejects a public address that is not an http address", () => {
+    expect(() => parseEnv({ DATABASE_URL, APP_URL: "example.test" })).toThrowError(/APP_URL/);
+  });
+
+  it("starts without the encryption key outside production", () => {
+    expect(parseEnv({ DATABASE_URL, NODE_ENV: "development" }).AUTH_ENCRYPTION_KEY).toBeUndefined();
   });
 
   it("never repeats a configured value in its error message", () => {

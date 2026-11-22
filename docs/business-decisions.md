@@ -1,6 +1,6 @@
 # Décisions métier — Marketplace automobile Djibouti
 
-Dernière mise à jour : 19 novembre 2026.
+Dernière mise à jour : 22 novembre 2026.
 
 ## Règle
 
@@ -43,9 +43,9 @@ Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont 
 | PR-06 | Éligibilité au reversement : paiement client confirmé et livraison acceptée, sans litige ouvert bloquant. Le cahier interdit de l'activer sans validation métier. | §9 | BD-02 | 17 | En attente | |
 | PR-07 | États de commande, de reversement, de réclamation et étapes logistiques tels que listés dans `requirements.md`. | §8 à §11 | | 03 | En attente | |
 | PR-08 | Français et anglais au lancement. | §2 | BD-11 | 05 | En attente | |
-| PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | En attente | |
+| PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | Confirmée : application d'authentification (TOTP) obligatoire, avec codes de secours | 22 novembre 2026 |
 | PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | Confirmée | 18 novembre 2026 |
-| PR-11 | Un compte a un seul rôle, qui ne change pas. Une personne qui vend et qui achète utilise deux comptes. | §3 | | 04 | En attente | |
+| PR-11 | Un compte a un seul rôle, qui ne change pas. Une personne qui vend et qui achète utilise deux comptes. | §3 | | 04 | Confirmée | 22 novembre 2026 |
 | PR-12 | Un numéro VIN n'est soumis ou publié qu'une fois sur la plateforme. Un numéro de série présent chez deux vendeurs est seulement signalé à l'administrateur, parce que deux constructeurs peuvent utiliser le même. | §7 | BD-08 | 11 | En attente | |
 | PR-13 | Un encaissement n'est confirmé qu'avec une référence de banque ou de prestataire. Une fois confirmé, il ne se modifie plus : une erreur se corrige par un remboursement. | §9 | BD-03 | 15 | En attente | |
 | PR-14 | Un remboursement se rattache à un paiement précis et ne peut pas dépasser ce paiement. | §11 | BD-06 | 19 | En attente | |
@@ -74,7 +74,7 @@ Source : cahier des charges, section 16. Les douze lignes sont reprises sans ajo
 | BD-04 | Livraison | Zones couvertes, frais, assurance, importation, responsabilités opérationnelles | Calcul et affichage des frais de livraison, choix de zone, parcours d'importation ; total définitif d'un devis si un frais obligatoire est inconnu | 13, 18 | En attente | |
 | BD-05 | Réservation | Durée, acompte éventuel, expiration, paiement tardif | Réservation avec blocage de l'unité, tâche d'expiration, traitement du paiement tardif | 14 | En attente | |
 | BD-06 | Remboursement | Conditions, frais, ajustement de commission, vendeur déjà payé | Approbation et exécution des remboursements, ajustements associés | 19 | En attente | |
-| BD-07 | Vendeur | Pièces requises, conditions d'admission, accès après suspension | Liste des pièces obligatoires du dossier, accès de consultation du vendeur suspendu ou refusé | 04, 09 | En attente | |
+| BD-07 | Vendeur | Pièces requises, conditions d'admission, accès après suspension | Liste des pièces obligatoires du dossier. L'accès après suspension est tranché. | 04, 09 | Partielle : un vendeur suspendu ou refusé garde une lecture seule de son dossier, de ses ventes passées, de ses reversements et de ses documents ; il ne peut plus rien créer ni modifier. Pièces requises et conditions d'admission : en attente. | 22 novembre 2026 |
 | BD-08 | Catalogue | Catégories initiales, règle de modération, champs obligatoires par type | Publication d'annonces tant que la règle de modération et les champs obligatoires ne sont pas arrêtés | 10, 11 | En attente | |
 | BD-09 | Commande | Validation de la proposition « une unité par commande » | Plus rien : décision prise | 14 | Confirmé : une commande porte sur une seule unité physique | 18 novembre 2026 |
 | BD-10 | Documents | Émetteur des factures, mentions, conservation, conditions contractuelles | Génération de factures et d'avoirs, texte des conditions à accepter | 09, 20 | En attente | |
@@ -96,7 +96,7 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | CT-02 | Pile et versions | Le cahier propose une pile sans l'imposer ; les versions se vérifient dans les documentations officielles. | 02 | Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, PostgreSQL 18, Prisma 7.10.1, Tailwind 4.3. Détail et versions écartées dans `architecture.md`. | 18 novembre 2026 |
 | CT-03 | Fournisseur d'e-mails transactionnels | Accusés de réception, invitations, OTP, notifications | 02, 06, 07, 21 | En attente | |
 | CT-04 | Stockage objet privé | Justificatifs, médias privés, preuves de livraison, documents | 02, 09, 11, 20 | Partielle : dossier local privé pour le développement et les tests. Service de production en attente. | 18 novembre 2026 |
-| CT-05 | Authentification et renforcement admin | Sessions, récupération d'accès, création sûre du premier administrateur, méthode renforcée proposée | 04 | En attente | |
+| CT-05 | Authentification et renforcement admin | Sessions, récupération d'accès, création sûre du premier administrateur, méthode renforcée proposée | 04 | Connexion par e-mail et mot de passe ; sessions en base, révocables ; récupération par lien envoyé par e-mail ; premier administrateur créé par une commande du serveur ; double authentification des administrateurs. Détail dans `permissions.md`. | 22 novembre 2026 |
 | CT-06 | Traitement asynchrone et tâches planifiées | E-mails, expiration des réservations, reprise des envois | 02, 21 | File d'événements en base et worker, sans service tiers. Mode d'exécution en production à fixer avec l'hébergement (BD-12). | 18 novembre 2026 |
 | CT-07 | Paramètres de sécurité de l'invitation et de l'OTP | Durée du lien, durée du code, nombre de tentatives, délai entre renvois. Le cahier les veut configurables et n'en fixe aucune valeur. | 07, 08, 23 | En attente | |
 | CT-08 | Image de référence des couleurs | Non transmise. La palette utilisée est celle écrite dans le cahier et dans le guide. | 05 | Sans objet tant que la palette écrite suffit | |
@@ -109,6 +109,10 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | 18 novembre 2026 | BD-09 | Une commande porte sur une seule unité physique. Le panier multivéhicule reste une évolution ultérieure. | Porteur du projet |
 | 18 novembre 2026 | CT-02, CT-06 | Architecture du prompt 02 validée : pile, structure en modules, file d'événements en base avec worker. | Porteur du projet |
 | 18 novembre 2026 | CT-04 | Stockage local accepté pour le développement. Le service de production reste à choisir. | Porteur du projet |
+| 22 novembre 2026 | CT-05 | Connexion par e-mail et mot de passe, sessions en base. | Porteur du projet |
+| 22 novembre 2026 | PR-09 | Double authentification obligatoire pour les administrateurs, par application d'authentification. | Porteur du projet |
+| 22 novembre 2026 | PR-11 | Un compte a un seul rôle. | Porteur du projet |
+| 22 novembre 2026 | BD-07 | Accès après suspension ou refus : lecture seule. Le reste de BD-07 reste ouvert. | Porteur du projet |
 
 Chaque nouvelle réponse est ajoutée ici avec sa date et son auteur, puis reportée dans le tableau
 correspondant.

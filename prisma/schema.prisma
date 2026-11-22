@@ -310,6 +310,16 @@ enum TransitionEntityType {
   @@map("transition_entity_type")
 }
 
+/// ACCOUNT: an account signed in with its password. SELLER_ONBOARDING: the
+/// restricted session of a seller registration, opened by the one-time code,
+/// which reaches one application and nothing else.
+enum SessionScope {
+  ACCOUNT
+  SELLER_ONBOARDING
+
+  @@map("session_scope")
+}
+
 enum OutboxStatus {
   PENDING
   PROCESSING
@@ -420,6 +430,11 @@ model User {
   statusTransitions      StatusTransition[]
   auditLogs              AuditLog[]
   settingsUpdated        PlatformSetting[]
+  credential             UserCredential?
+  sessions               Session[]
+  passwordResetTokens    PasswordResetToken[]
+  secondFactor           UserSecondFactor?
+  recoveryCodes          UserRecoveryCode[]
 
   @@unique([id, role])
   @@index([sellerCompanyId])
@@ -472,6 +487,7 @@ model SellerApplication {
   decidedBy   User?              @relation("ApplicationDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
   invitations SellerInvitation[]
   company     SellerCompany?
+  sessions    Session[]
 
   @@index([email])
   @@index([status, createdAt])
@@ -1412,6 +1428,112 @@ model AuditLog {
   @@index([actorId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Authentication (lot 04)
+// ─────────────────────────────────────────────────────────────
+
+/// The password of an account, kept apart from `users` so that reading a user
+/// never reads a secret. Only a salted scrypt hash is stored.
+model UserCredential {
+  userId            String   @id @map("user_id") @db.Uuid
+  passwordHash      String   @map("password_hash")
+  passwordChangedAt DateTime @default(now()) @map("password_changed_at") @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_credentials")
+}
+
+/// A signed-in browser. The cookie carries a random token; only its hash is
+/// stored. Revoking the row ends the session at once.
+model Session {
+  id                     String       @id @default(uuid(7)) @db.Uuid
+  scope                  SessionScope @default(ACCOUNT)
+  /// The account, for an ACCOUNT session.
+  userId                 String?      @map("user_id") @db.Uuid
+  /// The only application a SELLER_ONBOARDING session can reach.
+  sellerApplicationId    String?      @map("seller_application_id") @db.Uuid
+  tokenHash              String       @unique @map("token_hash")
+  /// Last time the password was checked in this session.
+  authenticatedAt        DateTime     @default(now()) @map("authenticated_at") @db.Timestamptz(6)
+  /// Set when an administrator passed the second factor in this session.
+  secondFactorVerifiedAt DateTime?    @map("second_factor_verified_at") @db.Timestamptz(6)
+  /// Absolute end of the session, whatever its activity.
+  expiresAt              DateTime     @map("expires_at") @db.Timestamptz(6)
+  lastSeenAt             DateTime     @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt              DateTime?    @map("revoked_at") @db.Timestamptz(6)
+  revokeReason           String?      @map("revoke_reason")
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user              User?              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  sellerApplication SellerApplication? @relation(fields: [sellerApplicationId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([sellerApplicationId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// The link sent to recover access. Only the hash of its token is stored; it works once.
+model PasswordResetToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  /// Set when the link was used, or replaced by a newer one.
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// The authenticator app of an administrator (second factor, TOTP).
+model UserSecondFactor {
+  userId           String    @id @map("user_id") @db.Uuid
+  /// The shared secret, encrypted with the server key. Never in clear.
+  secretCiphertext String    @map("secret_ciphertext")
+  /// Set once the administrator proved the app works. Not active before.
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  /// Last 30-second step accepted: a code is used once.
+  lastUsedStep     BigInt?   @map("last_used_step")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_second_factors")
+}
+
+/// A single-use code that replaces the authenticator app when it is lost. Only its hash is stored.
+model UserRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, codeHash])
+  @@map("user_recovery_codes")
+}
+
+/// Attempts counted per key and time window, to slow down guessing (sign-in, recovery, codes).
+model RateLimitCounter {
+  key         String
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  count       Int      @default(1)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_counters")
 }
 
 /// A business event written in the same transaction as the change it reports,

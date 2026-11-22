@@ -58,11 +58,27 @@ export class BusinessRuleError extends AppError {
   }
 }
 
-export type ExternalService = "mail" | "storage";
+/** Too many attempts in a short time (sign-in, recovery, codes). The caller must wait. */
+export class TooManyRequestsError extends AppError {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+    super(
+      `Trop de tentatives. Veuillez réessayer dans ${minutes} minute${minutes > 1 ? "s" : ""}.`,
+      "TOO_MANY_REQUESTS",
+      429,
+    );
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export type ExternalService = "mail" | "storage" | "second_factor";
 
 const UNAVAILABLE_MESSAGES: Record<ExternalService, string> = {
   mail: "L’envoi d’e-mails n’est pas configuré.",
   storage: "Le stockage des fichiers n’est pas configuré.",
+  second_factor: "La double authentification n’est pas configurée sur ce serveur.",
 };
 
 /** An external service is missing or not configured. Never replaced by a simulated success. */

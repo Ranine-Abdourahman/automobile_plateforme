@@ -1,6 +1,6 @@
 # Modèle de données — Marketplace automobile Djibouti
 
-Dernière mise à jour : 19 novembre 2026 (prompt 03).
+Dernière mise à jour : 22 novembre 2026 (prompt 04).
 
 Ce document montre comment les tables se tiennent, ce que la base garantit elle-même, et comment
 elle se comporte quand deux opérations arrivent en même temps. Le détail de chaque colonne est
@@ -37,7 +37,15 @@ erDiagram
   seller_invitations ||--o{ otp_challenges : "est vérifiée par"
   users ||--o{ otp_challenges : "vérifie son adresse par"
   seller_companies ||--o{ seller_payout_details : "est payée sur"
+  users ||--o| user_credentials : "se connecte avec"
+  users ||--o{ sessions : "ouvre"
+  seller_applications ||--o{ sessions : "est atteinte par (inscription)"
+  users ||--o{ password_reset_tokens : "récupère son accès par"
+  users ||--o| user_second_factors : "a pour second facteur"
+  users ||--o{ user_recovery_codes : "a pour codes de secours"
 ```
+
+`rate_limit_counters` n'a aucune relation : ses clés sont des empreintes ou des adresses réseau.
 
 ### Catalogue
 
@@ -221,6 +229,20 @@ pas réussir pour une autre raison.
 | Une notification n'est pas créée deux fois | `notifications_recipient_id_dedupe_key_key` | `traceability` › notifications › are not created twice |
 | Historique des états et journal d'audit sont permanents | `status_transitions_permanent`, `audit_logs_permanent` | `traceability` › status history and audit log |
 | Exactement trois rôles | type `user_role` | `conventions` › knows exactly the three business roles |
+
+### Authentification
+
+Règles de la migration `20261119120100_authentication_rules`. Tests :
+`tests/integration/schema/authentication.test.ts`.
+
+| Garantie | Règle |
+|----------|-------|
+| Aucun mot de passe, jeton, code ou secret n'est stocké en clair | `user_credentials_password_hash_check`, `sessions_token_hash_check`, `password_reset_tokens_token_hash_check`, `user_recovery_codes_code_hash_check`, `user_second_factors_secret_check` |
+| Une session appartient à un compte, ou atteint une seule candidature, jamais les deux | `sessions_scope_check` |
+| Une session ne change ni de compte, ni de nature, ni de fin ; une fermeture ne s'annule pas | `sessions_write_once` |
+| Un seul lien de récupération utilisable par compte, utilisable une fois | `password_reset_tokens_live_user_key`, `password_reset_tokens_write_once` |
+| Le secret et la confirmation d'un second facteur ne se remplacent pas | `user_second_factors_write_once` |
+| Un code de secours utilisé le reste | `user_recovery_codes_write_once` |
 
 ## 4. Scénarios concurrents
 

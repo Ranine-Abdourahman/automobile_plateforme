@@ -1,6 +1,8 @@
-import { checkDatabase, toHealthResponse } from "@/core/services/database-status";
+import { createHealthProbe } from "@/core/services/health-probe";
+
+const probe = createHealthProbe();
 
 /** Liveness probe for hosting and monitoring: 200 when the database answers, 503 otherwise. */
 export async function GET(): Promise<Response> {
-  return toHealthResponse(await checkDatabase());
+  return probe();
 }

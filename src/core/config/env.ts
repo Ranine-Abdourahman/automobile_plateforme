@@ -3,6 +3,8 @@ import { z } from "zod";
 /** An empty variable (`NAME=""`) means "not set". */
 const emptyAsUndefined = (value: unknown) => (value === "" ? undefined : value);
 
+const PROXY_HOPS_MESSAGE = "doit être un nombre entier entre 0 et 10";
+
 const envSchema = z.object({
   NODE_ENV: z.preprocess(
     emptyAsUndefined,
@@ -27,7 +29,50 @@ const envSchema = z.object({
     z.enum(["disabled", "local"], "doit valoir disabled ou local").default("disabled"),
   ),
   STORAGE_LOCAL_DIR: z.preprocess(emptyAsUndefined, z.string("doit être un chemin de dossier").default(".storage")),
-});
+  // Public address of the site, used to build the links sent by e-mail. It is
+  // never taken from the request: a forged Host header must not end up in a link.
+  APP_URL: z.preprocess(
+    emptyAsUndefined,
+    z
+      .string()
+      .refine((value) => URL.canParse(value) && ["http:", "https:"].includes(new URL(value).protocol), {
+        message: "doit être une adresse complète, en http:// ou https://",
+      })
+      .optional(),
+  ),
+  // Encrypts the secret of an administrator's authenticator app. Without it the
+  // second factor cannot be set up, and administrators cannot reach their space.
+  AUTH_ENCRYPTION_KEY: z.preprocess(
+    emptyAsUndefined,
+    z
+      .string()
+      .refine((value) => Buffer.from(value, "base64").length === 32, "doit être une clé de 32 octets écrite en base 64")
+      .optional(),
+  ),
+  // Number of proxies we run or rent in front of the application. Each one
+  // appends the address it saw to X-Forwarded-For, so the caller's address is
+  // that many entries from the end; everything before it was written by the
+  // caller and is ignored. 0 means the header is not believed at all: sign-in
+  // attempts are then counted per e-mail only, not per network address.
+  // Production must state it, even as 0, so that it is a decision and not an
+  // oversight.
+  TRUSTED_PROXY_HOPS: z.preprocess(
+    emptyAsUndefined,
+    z.coerce
+      .number(PROXY_HOPS_MESSAGE)
+      .int(PROXY_HOPS_MESSAGE)
+      .min(0, PROXY_HOPS_MESSAGE)
+      .max(10, PROXY_HOPS_MESSAGE)
+      .optional(),
+  ),
+}).superRefine((env, context) => {
+  if (env.NODE_ENV !== "production") return;
+  for (const name of ["AUTH_ENCRYPTION_KEY", "APP_URL", "TRUSTED_PROXY_HOPS"] as const) {
+    if (env[name] === undefined) {
+      context.addIssue({ code: "custom", path: [name], message: "est obligatoire en production" });
+    }
+  }
+}).transform((env) => ({ ...env, TRUSTED_PROXY_HOPS: env.TRUSTED_PROXY_HOPS ?? 0 }));
 
 export type Env = z.infer<typeof envSchema>;
 

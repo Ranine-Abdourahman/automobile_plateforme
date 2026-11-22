@@ -12,11 +12,12 @@ Le projet se construit lot par lot. L'état réel est dans [docs/progress.md](do
 | [docs/architecture.md](docs/architecture.md) | Pile, structure, règles techniques, services |
 | [docs/data-model.md](docs/data-model.md) | Relations entre tables, garanties de la base, scénarios concurrents |
 | [docs/data-dictionary.md](docs/data-dictionary.md) | Chaque table, chaque colonne, chaque règle |
+| [docs/permissions.md](docs/permissions.md) | Qui peut faire quoi, authentification, accès renforcé de l'administration |
 | [docs/progress.md](docs/progress.md) | Avancement des 27 lots, vérifications, limites |
 
 ## Où en est le projet
 
-Dernier lot terminé : **lot 03, schéma de données et contraintes** (19 novembre 2026).
+Dernier lot terminé : **lot 04, authentification et contrôle des accès** (22 novembre 2026).
 
 Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 
@@ -25,11 +26,14 @@ Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 | 01 | Cadrage et décisions métier | Fait |
 | 02 | Architecture et environnement | Fait |
 | 03 | Schéma de données et contraintes | Fait, à vérifier par le porteur |
-| 04 | Authentification et contrôle des accès | Prochain lot. Attend la réponse à CT-05 et la confirmation de PR-11 |
-| 05 à 27 | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
+| 04 | Authentification et contrôle des accès | Fait, à vérifier par le porteur |
+| 05 | Système visuel et navigation | Prochain lot. Attend BD-11 (langues) et BD-12 (marque) |
+| 06 à 27 | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
 
-Ce qui existe : le socle technique, la base de données complète (41 tables et les règles qu'elle
-applique elle-même) et des données fictives. Aucun écran ni service métier n'existe encore.
+Ce qui existe : le socle technique, la base de données (47 tables et les règles qu'elle applique
+elle-même), des données fictives, la connexion des trois rôles avec leurs espaces et la matrice
+des droits appliquée côté serveur. Aucun service métier (annonces, commandes, paiements) n'existe
+encore.
 
 Pour reprendre le projet sur un nouveau poste :
 
@@ -63,6 +67,12 @@ DATABASE_URL="postgresql://postgres:MOT_DE_PASSE@localhost:5434/marketplace_dev"
 TEST_DATABASE_URL="postgresql://postgres:MOT_DE_PASSE@localhost:5434/marketplace_test"
 ```
 
+Générer aussi la clé `AUTH_ENCRYPTION_KEY` (la commande est dans `.env.example`) : sans elle, un
+administrateur ne peut pas configurer sa double authentification. Pour se connecter avec le
+client et le vendeur fictifs, choisir un `SEED_DEMO_PASSWORD` avant `pnpm db:seed`. Le compte
+administrateur fictif ne reçoit pas de mot de passe : un administrateur se crée avec
+`pnpm admin:create`.
+
 Démarrer ensuite la base locale dans un terminal dédié, qui doit rester ouvert :
 
 ```bash
@@ -72,9 +82,10 @@ pnpm db:start
 Puis, dans un autre terminal :
 
 ```bash
-pnpm db:deploy   # applique les migrations
-pnpm db:seed     # facultatif : données fictives de démonstration
-pnpm dev         # http://localhost:3000
+pnpm db:deploy     # applique les migrations
+pnpm db:seed       # facultatif : données fictives de démonstration
+pnpm admin:create  # crée un administrateur (aucun n'existe par défaut)
+pnpm dev           # http://localhost:3000
 ```
 
 ## Commandes
@@ -97,6 +108,7 @@ pnpm dev         # http://localhost:3000
 | `pnpm worker` | Délivre les événements métier après validation en base |
 | `pnpm worker --once` | Même traitement, une seule passe |
 | `pnpm services:check` | État réel de la base, de l'e-mail et du stockage |
+| `pnpm admin:create` | Crée un administrateur depuis le serveur. Le mot de passe est saisi, masqué, jamais passé en argument |
 
 ## Services externes
 

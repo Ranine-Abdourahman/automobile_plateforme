@@ -7,6 +7,7 @@
  * there so that demo prices can exist (BD-11 is open). It creates no rate, fee,
  * payment method, delay, reservation or sale. Running it again changes nothing.
  */
+import { hashPassword } from "@/core/security/password-hash";
 import type { AttributeDataType, PrismaClient, VehicleIdentifierType } from "@/generated/prisma/client";
 
 type Labels = { fr: string; en: string };
@@ -152,8 +153,14 @@ const CATEGORIES: CategorySeed[] = [
 ];
 
 const DEMO_SELLER_EMAIL = "vendeur@example.test";
+/**
+ * The demo accounts that can be given a password. The demo administrator is
+ * not one of them: an administrator who can sign in is created with
+ * `pnpm admin:create`, with a password of its own.
+ */
+const DEMO_SIGN_IN_EMAILS = ["client@example.test", DEMO_SELLER_EMAIL];
 
-export type SeedSummary = { categories: number; attributes: number; vehicles: number };
+export type SeedSummary = { categories: number; attributes: number; vehicles: number; passwordsSet: number };
 
 async function seedReferenceData(db: PrismaClient): Promise<void> {
   for (const [code, minorUnitDigits] of [
@@ -315,14 +322,34 @@ async function seedVehicles(db: PrismaClient, sellerCompanyId: string, sellerUse
   }
 }
 
-export async function seedDemoData(db: PrismaClient): Promise<SeedSummary> {
+/**
+ * Gives the demo customer and the demo seller a password, so that one can sign
+ * in locally. The password is chosen by whoever runs the seed
+ * (SEED_DEMO_PASSWORD): none is written in the repository. An account that
+ * already has a password keeps it.
+ */
+async function seedDemoPasswords(db: PrismaClient, password: string): Promise<number> {
+  const passwordHash = await hashPassword(password);
+  const accounts = await db.user.findMany({
+    where: { email: { in: DEMO_SIGN_IN_EMAILS }, credential: null },
+    select: { id: true },
+  });
+  for (const account of accounts) {
+    await db.userCredential.create({ data: { userId: account.id, passwordHash } });
+  }
+  return accounts.length;
+}
+
+export async function seedDemoData(db: PrismaClient, options: { demoPassword?: string } = {}): Promise<SeedSummary> {
   await seedReferenceData(db);
   const { company, sellerUser } = await seedPeople(db);
   await seedVehicles(db, company.id, sellerUser.id);
+  const passwordsSet = options.demoPassword ? await seedDemoPasswords(db, options.demoPassword) : 0;
 
   return {
     categories: await db.vehicleCategory.count(),
     attributes: await db.attributeDefinition.count(),
     vehicles: await db.vehicle.count(),
+    passwordsSet,
   };
 }

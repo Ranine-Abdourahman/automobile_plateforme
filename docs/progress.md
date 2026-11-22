@@ -1,6 +1,6 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 19 novembre 2026 (prompt 03).
+Dernière mise à jour : 22 novembre 2026 (prompt 04).
 
 ## État des lots
 
@@ -12,7 +12,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 01 | Cadrage et décisions métier | Cahier v2.0 | Aucune | Fait le 17 novembre 2026, accepté par le porteur le 18 |
 | 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
-| 04 | Authentification et contrôle des accès | 03 | CT-05 ; PR-11 ; BD-07 pour les accès après suspension | Non démarré |
+| 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
 | 05 | Système visuel et navigation | 02, 04 | BD-11 pour les langues ; BD-12 pour la marque | Non démarré |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Non démarré |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
@@ -40,9 +40,11 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 Les lots 02 à 13 peuvent avancer sans réponse aux décisions financières. Le lot 14 est le premier
 à exiger une décision commerciale (BD-05).
 
-Code livré à ce jour : le socle technique du lot 02, puis le modèle de données du lot 03 (41
-tables, trois migrations, les règles que la base applique elle-même, des données fictives). Aucune
-fonction métier n'existe encore : aucun écran, aucun service ne lit ni n'écrit ces tables.
+Code livré à ce jour : le socle technique du lot 02 ; le modèle de données du lot 03 (41 tables,
+les règles que la base applique elle-même, des données fictives) ; l'authentification et le
+contrôle des accès du lot 04 (6 tables de plus, connexion, sessions, récupération d'accès, double
+authentification des administrateurs, matrice des droits). Les seuls écrans sont ceux de la
+connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vente n'existe encore.
 
 ## Existant et risques de migration
 
@@ -71,6 +73,196 @@ fonction métier n'existe encore : aucun écran, aucun service ne lit ni n'écri
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 22 novembre 2026 — Prompt 04, authentification et contrôle des accès
+
+**Décisions du porteur, prises le 22 novembre 2026**
+
+| Décision | Réponse |
+|----------|---------|
+| CT-05, connexion | Adresse e-mail et mot de passe ; sessions tenues en base |
+| PR-09, accès renforcé de l'administration | Application d'authentification (TOTP) obligatoire, avec codes de secours |
+| PR-11, un compte et un rôle | Confirmée : un compte a un seul rôle, qui ne change pas |
+| BD-07, accès après suspension (partie accès seulement) | Un vendeur suspendu ou refusé garde une lecture seule de son dossier, de ses ventes passées, de ses reversements et de ses documents |
+
+**Changements**
+
+- Connexion par e-mail et mot de passe, déconnexion, « fermer les autres sessions », changement de
+  mot de passe. Le mot de passe est stocké sous forme d'empreinte scrypt ; la session est un jeton
+  aléatoire dont la base ne garde que l'empreinte.
+- Récupération d'accès par lien à usage unique, valable 30 minutes. Elle est écrite et testée,
+  mais aucun message ne part : aucun fournisseur d'e-mails n'est choisi (CT-03). L'écran le dit.
+- Double authentification obligatoire pour les administrateurs : application d'authentification,
+  dix codes de secours, secret chiffré en base. Avant ce second facteur, une session
+  d'administrateur n'a accès à rien et ne peut rien changer au compte.
+- Création du premier administrateur par `pnpm admin:create`, depuis le serveur. Aucun
+  administrateur ni mot de passe par défaut.
+- Matrice des droits appliquée sur le serveur : rôle, propriétaire, état du compte. Un vendeur en
+  attente n'a que son dossier ; un vendeur suspendu ne peut plus publier ni vendre et garde une
+  lecture seule. Détail dans `docs/permissions.md`.
+- Fichiers privés : route `GET /api/files/<identifiant>`, dont les droits découlent de la ligne
+  qui référence le fichier. Le fichier d'un autre reçoit la même réponse qu'un fichier absent.
+- Session restreinte de l'inscription vendeur, séparée de la session de compte : deux lecteurs,
+  deux cookies, aucun passage de l'une à l'autre. Elle sera ouverte par le code du lot 08.
+- Essais répétés limités (connexion, récupération, code, mot de passe actuel), comptés en base
+  avant d'être vérifiés. Sonde de santé protégée d'un appel en boucle : une réponse de la base
+  sert tous les appelants pendant deux secondes.
+- Traces d'audit : création d'administrateur, changement et redéfinition de mot de passe,
+  activation du second facteur, chaque session d'administrateur validée, usage d'un code de secours.
+- Écrans : connexion, vérification du code, configuration de l'application, mot de passe oublié,
+  réinitialisation, sécurité du compte, et une page d'accueil vide par espace (`/compte`,
+  `/vendeur`, `/admin`). Leur mise en forme est provisoire : le système visuel est le lot 05.
+- Données fictives : `pnpm db:seed` peut donner un mot de passe, choisi localement, au client et
+  au vendeur fictifs. Jamais à l'administrateur fictif.
+
+**Fichiers concernés**
+
+- Base : `prisma/schema.prisma`, `prisma/migrations/20261119120000_authentication/`,
+  `prisma/migrations/20261119120100_authentication_rules/`, `prisma/seed.ts`,
+  `prisma/seed/demo-data.ts`
+- Socle : `src/core/security/` (empreinte de mot de passe, jetons, TOTP, chiffrement du secret,
+  compteurs d'essais, adresse de l'appelant), `src/core/audit/audit-log.ts`,
+  `src/core/services/health-probe.ts`, `src/core/config/env.ts`, `src/core/errors/app-error.ts`,
+  `src/core/mail/mail-transport.ts`
+- Module : `src/modules/identity/` (appelant, droits, sessions, connexion, mots de passe, second
+  facteur, administrateurs, accès aux fichiers)
+- Écrans et routes : `src/app/_auth/`, `src/app/_ui/`, `src/app/connexion/`,
+  `src/app/mot-de-passe-oublie/`, `src/app/reinitialisation/`, `src/app/securite/`,
+  `src/app/compte/`, `src/app/vendeur/`, `src/app/admin/`, `src/app/api/files/`,
+  `src/app/api/health/route.ts`, `src/proxy.ts`
+- Scripts : `scripts/create-admin.ts`, `package.json` (script `admin:create`)
+- Tests : `tests/unit/` (3 nouveaux fichiers, 2 complétés), `tests/integration/identity/` (5
+  fichiers et leurs aides), `tests/integration/schema/authentication.test.ts`,
+  `tests/integration/schema/simple-rules.test.ts`, `tests/integration/health.test.ts`,
+  `tests/integration/seed.test.ts`
+- Configuration : `.env.example` (`APP_URL`, `AUTH_ENCRYPTION_KEY`, `TRUSTED_PROXY_HOPS`,
+  `SEED_DEMO_PASSWORD`)
+- Documents : `docs/permissions.md` (nouveau), `docs/architecture.md`, `docs/data-dictionary.md`,
+  `docs/data-model.md`, `docs/business-decisions.md`, `docs/requirements.md`, `README.md`, ce
+  fichier
+
+Aucune dépendance n'a été ajoutée : tout repose sur le module `crypto` de Node.
+
+**Migrations**
+
+| Migration | Contenu |
+|-----------|---------|
+| `20261119120000_authentication` | Générée depuis le schéma Prisma : 1 type, 6 tables (`user_credentials`, `sessions`, `password_reset_tokens`, `user_second_factors`, `user_recovery_codes`, `rate_limit_counters`), 6 clés étrangères |
+| `20261119120100_authentication_rules` | Écrite à la main : 12 contraintes `CHECK`, 1 index unique partiel, 5 déclencheurs qui réutilisent les fonctions du lot 03 |
+
+Additives : elles ne modifient ni ne suppriment rien de l'existant et ne créent aucune ligne.
+Mises au point sur une base jetable, appliquées une seule fois à `marketplace_dev` après les deux
+relectures ; appliquées à `marketplace_test` par les tests.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build), après toutes les corrections | Code de sortie 0 |
+| Tests, dans `pnpm check` | 680 réussis, 39 fichiers : 239 unitaires, 441 d'intégration sur `marketplace_test` |
+| `pnpm db:deploy` sur `marketplace_dev` | 2 migrations appliquées ; `pnpm db:status` : « Database schema is up to date! » |
+| `prisma migrate diff` entre `marketplace_dev` et le schéma | « This is an empty migration » : aucun écart |
+| `pnpm db:seed` sur `marketplace_dev`, deux fois de suite | 6 catégories, 18 attributs, 6 véhicules, 3 comptes, aucun mot de passe (aucun n'était demandé) ; mêmes nombres à la seconde exécution |
+| Tests écrits avant le code, exécutés sans lui | Échec pour la bonne raison à chaque tour, dont 14 échecs au dernier tour de corrections ; 0 après |
+| Rafale de 12 connexions simultanées avec un mauvais mot de passe | 5 refusées pour mot de passe incorrect, 7 pour trop d'essais, aucune de plus |
+| `pnpm admin:create` sans terminal, lancé réellement par un test | Compte créé à partir de trois lignes ; échec bruyant s'il en manque une ; mot de passe jamais affiché |
+| Contrôle des documents contre la base | 47 tables et toutes leurs colonnes décrites ; aucun nom inconnu ; toutes les règles du lot citées |
+| Recherche de `INSERT`, `DROP`, `TRUNCATE` et `DELETE` dans les deux migrations | Aucun |
+
+Parcours faits dans Chrome, sur le build de production (`next start`) et une base jetable :
+
+| Parcours | Constat |
+|----------|---------|
+| Client : connexion, mauvais mot de passe, accès à `/admin` | Connexion vers `/compte` ; message d'erreur unique ; `/admin` répond 404 |
+| Client : sécurité du compte, mauvais mot de passe actuel | « Le mot de passe actuel est incorrect. » ; l'essai reste compté en base |
+| Administrateur créé par `pnpm admin:create`, première connexion | Renvoyé vers la configuration de l'application ; `/securite` y renvoie aussi tant qu'elle n'est pas faite |
+| Configuration de l'application, puis déconnexion et reconnexion | Dix codes de secours affichés une fois ; le code est redemandé ; accès à `/admin` après le code |
+| Code de secours ; compte désactivé pendant une session | Code accepté une fois ; session perdue à la requête suivante |
+| Traces en base après ces parcours | `identity.admin.created`, `identity.second_factor.enabled`, `identity.second_factor.verified` avec la session |
+| `/connexion?motif=constructor` | Page normale, sans message |
+| Mot de passe oublié | « L'envoi d'e-mails n'est pas configuré. » |
+| 150 appels en boucle à `/api/health` | 150 réponses 200, sans cache |
+
+Vus au premier passage seulement, avant les corrections de relecture : le mauvais mot de passe à
+la connexion, le 404 du client sur `/admin`, le code de secours et le compte désactivé. Les
+autres parcours ont été refaits après les corrections. Ce qui n'a pas été testé : aucun envoi
+réel d'e-mail (aucun fournisseur), aucun hébergement réel, aucun navigateur autre que Chrome,
+aucun téléphone.
+
+**Relectures indépendantes**
+
+Le code a été relu deux fois par l'agent `code-reviewer`, sans lui donner mes conclusions. Chaque
+constat retenu a d'abord été reproduit par un test qui échouait, puis corrigé.
+
+| Constat de la première relecture | Correction |
+|----------------------------------|------------|
+| Les limites d'essais vérifiaient puis comptaient : une rafale de requêtes simultanées passait toute sous la limite | L'essai est compté d'abord, en une instruction, et rendu s'il réussit |
+| Une session d'administrateur sans second facteur pouvait changer le mot de passe et fermer les sessions du vrai administrateur | Refusé tant que le second facteur n'est pas passé |
+| L'adresse réseau venait d'un en-tête que l'appelant écrit lui-même | Seule l'entrée ajoutée par nos relais est lue (`TRUSTED_PROXY_HOPS`) ; rien n'est cru par défaut |
+| Relever plus tard le coût des empreintes aurait rendu invalides tous les mots de passe | Les paramètres sont lus dans chaque empreinte ; réécriture à la connexion suivante |
+| Deux demandes de récupération simultanées provoquaient une erreur 500, qui révélait l'existence du compte ; un lien demandé avant un changement de mot de passe restait utilisable | L'erreur est absorbée ; changer de mot de passe annule les liens en attente |
+| Le temps de réponse d'une demande de récupération dépendait de l'existence du compte | Tout ce qui dépend du compte se fait après la réponse |
+| `/connexion?motif=constructor` faisait planter la page | Seule une clé réellement prévue est lue |
+| La session d'inscription et la session de compte passaient par le même lecteur | Deux lecteurs, deux cookies |
+| Durcissements : secret du second facteur déplaçable d'un compte à l'autre ; aucune trace des sessions d'administrateur validées ; mot de passe commun donné au compte administrateur fictif ; fichier servi pouvant s'exécuter comme une page | Secret lié à son compte ; trace d'audit ; l'administrateur fictif n'a plus de mot de passe ; bac à sable sur les fichiers servis |
+
+| Constat de la seconde relecture | Correction |
+|---------------------------------|------------|
+| Ma correction de la sonde de santé comptait tous les appelants ensemble : n'importe qui pouvait faire refuser la sonde de l'hébergeur | Plus de refus : une réponse de la base sert tous les appelants pendant deux secondes |
+| Sans relais déclaré, aucune limite par adresse réseau, sans que rien ne le signale | La production refuse de démarrer sans `TRUSTED_PROXY_HOPS`, même égal à 0 ; limite documentée |
+| Adresses IPv6 comptées une par une, alors qu'un appelant en possède des milliards | Comptées par réseau (/64) |
+| La réécriture d'une empreinte à la connexion pouvait écraser un mot de passe changé au même instant | Réécriture seulement si l'empreinte vérifiée est encore en place |
+| Un échec du nettoyage des compteurs faisait échouer la requête qui le portait | L'échec est journalisé, la requête continue |
+| Deux configurations du second facteur lancées au même instant : erreur 500 | Message clair, une seule configuration en attente |
+
+Constats laissés tels quels, parce qu'ils sont le prix d'un choix ou dépendent de l'hébergement :
+blocage d'un compte par quelqu'un qui échoue exprès, annulation d'un lien de récupération par un
+tiers, coût d'une attaque massive tant que l'adresse réseau est inconnue. Ils sont décrits dans
+`docs/permissions.md`, section 10. Les corrections de la seconde relecture n'ont pas été relues
+une troisième fois ; elles sont couvertes par des tests.
+
+Défaut trouvé hors relecture, en préparant la vérification dans le navigateur : sans terminal,
+`pnpm admin:create` s'arrêtait après la deuxième question avec un code de sortie 0, sans créer le
+compte. Corrigé et couvert par un test qui lance réellement le script.
+
+**Critères de sortie du prompt 04**
+
+| Critère | Constat |
+|---------|---------|
+| Aucune fuite entre propriétaires | Vendeur A contre vendeur B, client A contre client B, accès direct par identifiant, téléchargement privé : testés sur les règles et sur la route des fichiers. Les services métier n'existent pas encore ; chacun devra appeler ces règles et ajouter ses propres tests |
+| Suspension effective côté serveur | L'état du compte est relu à chaque requête : un compte désactivé perd sa session à la requête suivante, un vendeur suspendu passe en lecture seule sans se reconnecter. Les deux sont testés ; la perte de session d'un compte désactivé a aussi été vue dans le navigateur |
+| Compte en attente limité à son dossier | Un vendeur non actif n'a que son dossier ; ni annonces, ni ventes, ni reversements. Testé sur la matrice |
+| Session OTP d'inscription séparée du compte | Type de session distinct, lecteur distinct, aucun droit de vendeur. Le code lui-même arrive au lot 08 |
+| Premier administrateur sans mot de passe par défaut | `pnpm admin:create` ; aucun compte ni mot de passe par défaut |
+| Changements sensibles protégés et tracés | Mot de passe et second facteur : oui. Adresse e-mail, coordonnées de reversement, suspension : à faire avec les lots 09 et 23 |
+
+**Limites**
+
+- Aucun e-mail ne part : la récupération d'accès ne fonctionne qu'en test tant qu'aucun
+  fournisseur n'est choisi (CT-03). L'écran le dit.
+- Aucune fonction métier n'utilise encore la matrice des droits, hors téléchargement de fichiers.
+- Rien ne crée encore de compte client ni de compte vendeur : seuls les comptes fictifs et les
+  administrateurs créés par script peuvent se connecter. Clients au lot 13, vendeurs aux lots 06
+  à 09.
+- Les écrans sont nus : le système visuel est le lot 05. La politique de contenu du site autorise
+  encore les scripts en ligne ; son durcissement est reporté au lot 05.
+- Hébergement non choisi : `TRUSTED_PROXY_HOPS` vaut 0, donc aucune limite par adresse réseau.
+  Les limites par adresse e-mail et par compte s'appliquent. L'envoi après la réponse (`after`)
+  est à vérifier sur l'hébergement retenu.
+- Un administrateur qui perd son application et ses codes de secours ne peut être rétabli que par
+  une intervention en base. Un administrateur tout juste créé doit configurer son application
+  aussitôt : d'ici là, son mot de passe seul suffit à la configurer.
+- Vérifié sur Windows avec PostgreSQL 18.6 et Chrome uniquement.
+- Pendant une exécution des tests, un vidage de tables a mis plus de 60 secondes, une seule fois.
+  Le journal de PostgreSQL ne montre ni verrou ni interblocage pendant ce temps, et les deux
+  exécutions complètes suivantes ont réussi. Cause non établie ; probablement la machine.
+- Les autres limites de sécurité connues sont dans `docs/permissions.md`, section 10.
+
+**Prochaine étape**
+
+Prompt 05, système visuel et navigation. Il demande deux réponses du porteur : BD-11 (le site
+est-il en français seulement, ou en français et en anglais ?) et BD-12 pour la marque (le nom
+reste un paramètre ; aucun logo n'est repris).
 
 ### 19 novembre 2026 — Prompt 03, schéma de données et contraintes
 

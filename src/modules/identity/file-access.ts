@@ -1,0 +1,93 @@
+import { getDb } from "@/core/db/client";
+import { NotFoundError } from "@/core/errors/app-error";
+import { can } from "./policies";
+import type { Principal } from "./principal";
+
+export type ReadableFile = {
+  id: string;
+  storageKey: string;
+  contentType: string;
+  byteSize: bigint;
+  originalName: string | null;
+  /** True when anyone may read the file: the photo of a published listing. */
+  isPublic: boolean;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Tells whether the caller may read a stored file, and returns what is needed
+ * to serve it. A file has no rights of its own: they follow from the rows that
+ * point to it.
+ *
+ *   - the photo of the approved revision of a published vehicle is public;
+ *   - a document is read by its recipient;
+ *   - the proof of a payment or of a delivery, by the customer of the order;
+ *   - the proof of a payout and the media of a listing, by their seller;
+ *   - everything, by an administrator who passed the second factor.
+ *
+ * In every other case the file does not exist for the caller: the answer for
+ * "not yours" is the same as for "no such file".
+ */
+export async function authorizeFileRead(principal: Principal, fileId: string): Promise<ReadableFile> {
+  if (!UUID.test(fileId)) throw new NotFoundError();
+
+  const file = await getDb().storedFile.findUnique({
+    where: { id: fileId },
+    select: {
+      id: true,
+      storageKey: true,
+      contentType: true,
+      byteSize: true,
+      originalName: true,
+      document: { select: { customerId: true, sellerCompanyId: true } },
+      paymentProofs: { select: { order: { select: { customerId: true } } } },
+      deliveryProofs: { select: { order: { select: { customerId: true } } } },
+      payoutProofs: { select: { sellerCompanyId: true } },
+      listingMedia: {
+        select: {
+          kind: true,
+          listingRevisionId: true,
+          revision: {
+            select: { vehicle: { select: { sellerCompanyId: true, publicationStatus: true, currentRevisionId: true } } },
+          },
+        },
+      },
+    },
+  });
+  if (!file) throw new NotFoundError();
+
+  const isPublic = file.listingMedia.some(
+    (media) =>
+      media.kind === "PHOTO" &&
+      media.revision.vehicle.publicationStatus === "APPROVED" &&
+      media.revision.vehicle.currentRevisionId === media.listingRevisionId,
+  );
+
+  const customerIds = [
+    file.document?.customerId,
+    ...file.paymentProofs.map((payment) => payment.order.customerId),
+    ...file.deliveryProofs.map((delivery) => delivery.order.customerId),
+  ];
+  const sellerCompanyIds = [
+    file.document?.sellerCompanyId,
+    ...file.payoutProofs.map((payout) => payout.sellerCompanyId),
+    ...file.listingMedia.map((media) => media.revision.vehicle.sellerCompanyId),
+  ];
+
+  const allowed =
+    isPublic ||
+    can.administer(principal) ||
+    customerIds.some((customerId) => customerId && can.viewCustomerResource(principal, customerId)) ||
+    sellerCompanyIds.some((companyId) => companyId && can.viewSellerResource(principal, companyId));
+  if (!allowed) throw new NotFoundError();
+
+  return {
+    id: file.id,
+    storageKey: file.storageKey,
+    contentType: file.contentType,
+    byteSize: file.byteSize,
+    originalName: file.originalName,
+    isPublic,
+  };
+}

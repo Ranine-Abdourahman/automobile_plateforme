@@ -24,6 +24,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "worker": "tsx scripts/outbox-worker.ts",
     "services:check": "tsx scripts/services-check.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

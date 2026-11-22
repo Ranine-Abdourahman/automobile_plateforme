@@ -1,0 +1,20 @@
+/**
+ * Identity: accounts, sessions, sign-in, access recovery, second factor and
+ * the permission matrix. The only entry point of the module.
+ */
+export { ANONYMOUS } from "./principal";
+export type { AccountPrincipal, AdminPrincipal, Principal, SellerPrincipal } from "./principal";
+export { assertActiveSeller, assertAdministrator, assertCan, can, sellerAccessFor } from "./policies";
+export type { SellerAccess } from "./policies";
+export { resolveOnboardingSession, resolvePrincipal, revokeOtherSessions, signOut } from "./sessions";
+export type { IssuedSession } from "./sessions";
+export { signIn } from "./sign-in";
+export type { SignInInput, SignInResult } from "./sign-in";
+export { changePassword, requestPasswordReset, resetPassword } from "./passwords";
+export type { RecoveryDependencies } from "./passwords";
+export { beginSecondFactorEnrollment, confirmSecondFactorEnrollment, verifySecondFactor } from "./second-factor";
+export type { SecondFactorDependencies } from "./second-factor";
+export { createAdministrator } from "./administrators";
+export type { NewAdministrator } from "./administrators";
+export { authorizeFileRead } from "./file-access";
+export type { ReadableFile } from "./file-access";

@@ -1,8 +1,8 @@
 # Dictionnaire de données — Marketplace automobile Djibouti
 
-Dernière mise à jour : 19 novembre 2026 (prompt 03).
+Dernière mise à jour : 22 novembre 2026 (prompt 04).
 
-Ce document décrit les 41 tables de la base : à quoi sert chacune, ce que contient chaque
+Ce document décrit les 47 tables de la base : à quoi sert chacune, ce que contient chaque
 colonne, et les règles que la base applique elle-même. Le diagramme des relations, la liste des
 garanties et les scénarios concurrents sont dans `data-model.md`.
 
@@ -111,6 +111,7 @@ Chaque axe d'état a son propre type. Changer un état ne modifie jamais un autr
 | `claim_status` | `OPEN`, `IN_REVIEW`, `AWAITING_REPLY`, `RESOLVED`, `CLOSED` | Réclamation : ouverte, en examen, en attente de réponse, résolue, clôturée. |
 | `document_type` | `QUOTE`, `ORDER_CONFIRMATION`, `PAYMENT_RECEIPT`, `INVOICE`, `CREDIT_NOTE`, `REFUND_RECEIPT`, `DELIVERY_NOTE`, `SELLER_STATEMENT` | Devis, confirmation de commande, justificatif d'encaissement, facture, avoir, justificatif de remboursement, bon de livraison, relevé vendeur. |
 | `transition_entity_type` | `USER`, `SELLER_APPLICATION`, `SELLER_INVITATION`, `SELLER_COMPANY`, `PAYOUT_DETAILS`, `VEHICLE_PUBLICATION`, `VEHICLE_COMMERCIAL`, `LISTING_REVISION`, `QUOTE_VERSION`, `RESERVATION`, `ORDER`, `PAYMENT`, `REFUND`, `PAYOUT`, `CLAIM` | Objet dont `status_transitions` garde l'historique. |
+| `session_scope` | `ACCOUNT`, `SELLER_ONBOARDING` | Nature d'une session : compte connecté par mot de passe, ou session restreinte d'une inscription vendeur, ouverte par le code à usage unique. |
 | `outbox_status` | `PENDING`, `PROCESSING`, `DONE`, `FAILED` | Événement sortant : en attente, en cours, délivré, en échec. |
 
 ## 3. Référentiels
@@ -1006,13 +1007,114 @@ qu'il annonce, puis délivré après validation. Voir `architecture.md`, section
 Règles : `outbox_events_dedupe_key_key` ; `outbox_events_attempts_check` ;
 `outbox_events_lock_check` ; `outbox_events_processed_check`.
 
-## 11. Tables reportées
+## 11. Authentification
+
+Tables du prompt 04 (migrations `20261119120000_authentication` et
+`20261119120100_authentication_rules`). Aucun secret n'y est stocké en clair. Les règles d'usage
+sont décrites dans `permissions.md`.
+
+### `user_credentials` — mots de passe
+
+Le mot de passe d'un compte, à part de `users` : lire un utilisateur ne lit jamais un secret.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `user_id` | `uuid` | Clé primaire et compte → `users`. |
+| `password_hash` | `text` | Empreinte scrypt salée du mot de passe, avec ses paramètres. |
+| `password_changed_at` | `timestamptz` | Instant du dernier changement. |
+
+Règles : `user_credentials_password_hash_check` (une empreinte scrypt, jamais un mot de passe en
+clair) ; `user_credentials_write_once` (le compte ne change pas).
+
+### `sessions` — sessions
+
+Un navigateur connecté. Le cookie porte un jeton aléatoire ; seule son empreinte est stockée.
+Révoquer la ligne ferme la session immédiatement.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `scope` | `session_scope` | Session de compte, ou session restreinte d'une inscription vendeur. |
+| `user_id` | `uuid?` | Compte, pour une session de compte → `users`. |
+| `seller_application_id` | `uuid?` | Seule candidature qu'une session d'inscription peut atteindre → `seller_applications`. |
+| `token_hash` | `text` | Empreinte SHA-256 du jeton. Unique. |
+| `authenticated_at` | `timestamptz` | Dernière vérification du mot de passe dans cette session. |
+| `second_factor_verified_at` | `timestamptz?` | Instant où un administrateur a passé la double authentification dans cette session. |
+| `expires_at` | `timestamptz` | Fin absolue de la session, quelle que soit son activité. |
+| `last_seen_at` | `timestamptz` | Dernière activité, écrite au plus une fois par minute. |
+| `revoked_at` | `timestamptz?` | Instant de fermeture. |
+| `revoke_reason` | `text?` | Raison de la fermeture : `sign_out`, `password_changed`, `password_reset`, `signed_out_elsewhere`. |
+
+Règles : `sessions_token_hash_key` ; `sessions_token_hash_check` (l'empreinte, jamais le jeton) ;
+`sessions_scope_check` (une session de compte a un compte ; une session d'inscription a une
+candidature et aucun compte) ; `sessions_validity_check` ; `sessions_revocation_check` (une
+fermeture a une raison) ; `sessions_write_once` (une session garde son compte, sa nature et sa
+fin ; une fermeture ne s'annule pas).
+
+### `password_reset_tokens` — liens de récupération
+
+Le lien envoyé pour retrouver l'accès. Seule l'empreinte de son jeton est stockée.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `user_id` | `uuid` | Compte concerné → `users`. |
+| `token_hash` | `text` | Empreinte SHA-256 du jeton du lien. Unique. |
+| `expires_at` | `timestamptz` | Fin de validité. |
+| `used_at` | `timestamptz?` | Instant d'utilisation, ou de remplacement par un lien plus récent. |
+
+Règles : `password_reset_tokens_token_hash_key` ; `password_reset_tokens_token_hash_check` ;
+`password_reset_tokens_live_user_key` (un seul lien utilisable par compte) ;
+`password_reset_tokens_validity_check` ; `password_reset_tokens_write_once` (un lien utilisé le
+reste).
+
+### `user_second_factors` — double authentification
+
+L'application d'authentification d'un administrateur (TOTP).
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `user_id` | `uuid` | Clé primaire et compte → `users`. |
+| `secret_ciphertext` | `text` | Secret partagé avec l'application, chiffré avec la clé du serveur et lié à ce compte : copié sur une autre ligne, il ne se déchiffre plus. |
+| `confirmed_at` | `timestamptz?` | Instant où l'administrateur a prouvé que l'application fonctionne. Avant, le facteur est inactif. |
+| `last_used_step` | `bigint?` | Dernière tranche de trente secondes acceptée : un code ne sert qu'une fois. |
+
+Règles : `user_second_factors_secret_check` (le secret chiffré, jamais en clair) ;
+`user_second_factors_step_check` ; `user_second_factors_write_once` (secret et confirmation ne
+changent pas : changer d'application, c'est tout reconfigurer).
+
+### `user_recovery_codes` — codes de secours
+
+Un code à usage unique qui remplace l'application quand elle est perdue.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `user_id` | `uuid` | Compte → `users`. |
+| `code_hash` | `text` | Empreinte SHA-256 du code. |
+| `used_at` | `timestamptz?` | Instant d'utilisation. |
+
+Règles : `user_recovery_codes_user_id_code_hash_key` ; `user_recovery_codes_code_hash_check` ;
+`user_recovery_codes_write_once` (un code utilisé le reste).
+
+### `rate_limit_counters` — compteurs de tentatives
+
+Les essais comptés par clé et par fenêtre de temps, pour freiner les devinettes.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `key` | `text` | Ce qui est compté. Une adresse e-mail y figure sous forme d'empreinte. Clé primaire avec `window_start`. |
+| `window_start` | `timestamptz` | Début de la fenêtre de temps. |
+| `count` | `integer` | Nombre d'essais dans la fenêtre. Un essai qui réussit est rendu ; le dernier essai rendu supprime la ligne. |
+
+Règles : `rate_limit_counters_key_check` ; `rate_limit_counters_count_check`. Les lignes de plus
+d'un jour sont supprimées par l'application au fil de l'eau.
+
+## 12. Tables reportées
 
 Elles seront ajoutées par une migration du lot qui les utilise, sans modifier l'existant.
 
 | Sujet | Lot |
 |-------|-----|
-| Mots de passe, sessions, permissions internes des administrateurs | 04 |
+| Permissions internes limitant certains administrateurs | 23 |
+| Création du compte client et vérification de son adresse | 13 |
 | Notes internes d'une candidature | 06 |
 | Journal des e-mails envoyés et de leurs échecs | 07 ou 21 |
 | Pièces justificatives du dossier vendeur et leurs types (BD-07), catégories déclarées par le vendeur | 09 |

@@ -383,7 +383,9 @@ describe("rule coverage", () => {
     const tests = readdirSync(__dirname)
       .map((file) => readFileSync(`${__dirname}/${file}`, "utf8"))
       .join("\n");
-    const sql = readFileSync("prisma/migrations/20261119070100_integrity_rules/migration.sql", "utf8");
+    const sql = ["20261119070100_integrity_rules", "20261119120100_authentication_rules"]
+      .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
+      .join("\n");
     const rules = new Set([
       ...[...sql.matchAll(/ADD CONSTRAINT "([a-z_]+)"/g)].map((match) => match[1] ?? ""),
       ...[...sql.matchAll(/CREATE UNIQUE INDEX "([a-z_]+)"/g)].map((match) => match[1] ?? ""),

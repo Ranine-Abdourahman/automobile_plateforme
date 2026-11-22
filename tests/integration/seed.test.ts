@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getDb } from "@/core/db/client";
+import { signIn } from "@/modules/identity";
 import { seedDemoData } from "../../prisma/seed/demo-data";
 
 const db = getDb();
@@ -71,6 +72,25 @@ describe("demo data", () => {
     expect(users.every((user) => user.email.endsWith("@example.test"))).toBe(true);
     expect(companies.every((company) => /démo/i.test(company.legalName))).toBe(true);
     expect(vehicles.every((vehicle) => vehicle.reference.startsWith("VEH-DEMO"))).toBe(true);
+  });
+
+  it("creates no password unless one is chosen locally", async () => {
+    const summary = await seedDemoData(db);
+
+    expect(summary.passwordsSet).toBe(0);
+    expect(await db.userCredential.count()).toBe(0);
+  });
+
+  it("gives the demo accounts the password chosen locally, and keeps it at the next run", async () => {
+    const first = await seedDemoData(db, { demoPassword: "mot-de-passe-demo-1" });
+    const second = await seedDemoData(db, { demoPassword: "un-autre-mot-de-passe-2" });
+
+    expect(first.passwordsSet).toBe(2);
+    expect(second.passwordsSet).toBe(0);
+    await expect(signIn({ email: "client@example.test", password: "mot-de-passe-demo-1", ip: null })).resolves.toMatchObject({
+      role: "CUSTOMER",
+      next: "ready",
+    });
   });
 
   it("decides nothing for the business: no rate, fee, payment method, setting, reservation or sale", async () => {

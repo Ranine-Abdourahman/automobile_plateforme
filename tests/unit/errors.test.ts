@@ -5,6 +5,7 @@ import {
   ForbiddenError,
   NotFoundError,
   ServiceUnavailableError,
+  TooManyRequestsError,
   UnauthorizedError,
   ValidationError,
 } from "@/core/errors/app-error";
@@ -63,6 +64,23 @@ describe("toErrorResponse", () => {
 
     expect(error.service).toBe("storage");
     expect(toErrorResponse(error).status).toBe(503);
+  });
+
+  it("says when the second factor cannot work because the server has no encryption key", () => {
+    const response = toErrorResponse(new ServiceUnavailableError("second_factor"));
+
+    expect(response.status).toBe(503);
+    expect(response.body.error.message).toMatch(/double authentification/i);
+  });
+
+  it("tells a caller who tries too often to wait, and for how long", () => {
+    const error = new TooManyRequestsError(90);
+    const response = toErrorResponse(error);
+
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe("TOO_MANY_REQUESTS");
+    expect(error.retryAfterSeconds).toBe(90);
+    expect(response.body.error.message).toContain("2 minutes");
   });
 });
 

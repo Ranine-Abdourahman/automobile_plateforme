@@ -1,6 +1,6 @@
 # Architecture — Marketplace automobile Djibouti
 
-Dernière mise à jour : 19 novembre 2026 (prompt 03). Architecture proposée puis validée par le
+Dernière mise à jour : 22 novembre 2026 (prompt 04). Architecture proposée puis validée par le
 porteur du projet le 18 novembre 2026. Le modèle de données est décrit dans `data-model.md` et
 `data-dictionary.md`.
 
@@ -43,7 +43,10 @@ ligne de Prisma ; son bon fonctionnement est établi par les tests d'intégratio
 ```
 src/
   app/          Routes Next.js. Aucune règle métier : une route valide l'entrée,
-                appelle un module, renvoie le résultat.
+                appelle un module, renvoie le résultat. _auth/ lit la session et
+                porte les actions de connexion ; _ui/ les composants partagés.
+  proxy.ts      Renvoie vers la connexion un visiteur sans cookie de session
+                (l'ancien « middleware » de Next.js). Simple confort, pas une protection.
   modules/      Règles métier, une par domaine. Testables sans interface.
   core/         Socle technique partagé, sans connaissance du métier.
   generated/    Client Prisma généré (non commité).
@@ -135,6 +138,54 @@ Maximums : 100 lignes par page et page 10 000 ; au-delà la requête est refusé
 `accessToken`, `refreshToken`, `otp`, `otpCode`, `secret`, `authorization` et `cookie` sont
 masqués au premier niveau et jusqu'à deux niveaux en dessous (`req.headers.authorization`).
 Au-delà, rien n'est masqué : on ne journalise pas un objet profond en entier. Aucun `console.log`.
+
+### Authentification et droits
+
+Le détail fonctionnel est dans `permissions.md`. Côté code :
+
+- **Qui appelle.** `getPrincipal()` (`src/app/_auth/session.ts`) lit le cookie de session et
+  interroge la base, une fois par requête. Il renvoie l'appelant : visiteur, client, vendeur avec
+  l'état actuel de son compte, ou administrateur avec l'état de sa double authentification. Rien
+  n'est gardé en mémoire entre deux requêtes. La session restreinte d'une inscription vendeur se
+  lit ailleurs (`resolveOnboardingSession`, autre cookie, lot 08) : elle ne passe jamais pour un
+  compte.
+- **Entrée des espaces.** `requireCustomer()`, `requireSeller()`, `requireAdministrator()` et
+  `requireAccount()` ouvrent une page privée ou redirigent. Un autre rôle reçoit un 404.
+  `requireVerifiedAccount()` ouvre les réglages du compte : un administrateur doit d'abord avoir
+  passé la double authentification.
+- **Droits.** Toute décision passe par `can`, `assertCan`, `assertAdministrator` et
+  `assertActiveSeller` du module `identity`. Un service métier reçoit l'appelant en paramètre et
+  appelle ces fonctions avant de lire ou d'écrire : jamais de contrôle fait seulement dans une page.
+- **Actions.** Chaque fonction exportée d'un fichier `"use server"` est une adresse publique : elle
+  valide son entrée avec zod, relit l'appelant, puis appelle le module. Elle n'accepte jamais un
+  identifiant d'utilisateur venu du formulaire.
+- **Essais répétés.** `takeAttempt` (`src/core/security/rate-limit.ts`) compte l'essai en base en
+  une seule instruction, puis décide d'après le compte obtenu ; `releaseAttempt` rend l'essai
+  quand il réussit. Compter après avoir vérifié laisserait passer une rafale de requêtes
+  simultanées. Le compte vaut pour toutes les instances du serveur.
+- **Adresse de l'appelant.** `clientIpFrom` (`src/core/security/client-ip.ts`) ne lit dans
+  `X-Forwarded-For` que l'entrée ajoutée par nos propres relais, selon `TRUSTED_PROXY_HOPS`. Une
+  adresse IPv6 est ramenée à son réseau (/64). Le résultat ne sert qu'aux compteurs, jamais à
+  accorder un droit.
+- **Traces.** `recordAudit(tx, …)` (`src/core/audit/audit-log.ts`) écrit la trace dans la même
+  transaction que l'action sensible.
+- **Secrets.** Mots de passe : empreinte scrypt, dont les paramètres sont écrits à côté de
+  l'empreinte (relever le coût plus tard ne casse aucun compte). Jetons de session et de
+  récupération, codes de secours : empreinte SHA-256 d'une valeur aléatoire longue. Secret de la
+  double authentification : chiffré avec `AUTH_ENCRYPTION_KEY` et lié à son compte (copié sur une
+  autre ligne, il ne se déchiffre plus). Aucun n'est écrit dans les journaux ni dans l'audit.
+- **Travail après la réponse.** Une demande de récupération d'accès ne fait que compter l'essai ;
+  la recherche du compte, la création du lien et l'envoi passent par `after` de Next, une fois la
+  réponse rendue. Sur un hébergement sans serveur, la plateforme doit prolonger l'exécution
+  jusqu'à la fin de ce travail (`waitUntil`) ; à vérifier quand l'hébergement sera choisi.
+
+Trois variables s'ajoutent, toutes obligatoires en production : `APP_URL`, l'adresse publique du
+site, seule source des liens envoyés par e-mail (jamais l'en-tête de la requête) ;
+`AUTH_ENCRYPTION_KEY`, 32 octets en base 64, à générer une fois par environnement et à ne plus
+changer : la changer rendrait illisibles les secrets déjà enregistrés ; `TRUSTED_PROXY_HOPS`, le
+nombre de relais placés devant l'application. Hors production elle vaut 0 par défaut : l'en-tête
+`X-Forwarded-For` n'est alors pas cru du tout. En production elle doit être écrite, même à 0,
+pour que ce soit un choix et non un oubli.
 
 ### Montants
 
@@ -251,6 +302,7 @@ Chaque service passe par une interface. Un service non configuré lève une
 | E-mail | `MailTransport` | Non configuré. Fournisseur à choisir (CT-03) avant le lot 07 |
 | Stockage privé | `ObjectStorage` | Pilote `local` pour le développement et les tests. Service de production à choisir (CT-04) avant la mise en service |
 | Paiement | Aucune | Dépend de BD-03 (lot 15) |
+| Double authentification | Clé `AUTH_ENCRYPTION_KEY` | Sans la clé, la configuration échoue avec une erreur explicite ; obligatoire en production |
 
 Le dépôt d'un fichier refuse d'écraser un objet existant : remplacer un document demande une
 suppression explicite. Les clés sont construites par l'application, jamais reprises d'un nom de
@@ -260,8 +312,10 @@ quel que soit le système. Le pilote `local` n'écrit pas de façon atomique : u
 d'écriture peut laisser un fichier tronqué. Il est réservé au développement et aux tests.
 
 `pnpm services:check` affiche l'état réel. `GET /api/health` répond 200 si la base répond, 503
-sinon, sans cache et sans rien révéler de la configuration. La route est publique et n'est pas
-encore limitée en fréquence ; cette protection arrive avec le lot 04.
+sinon, sans cache HTTP et sans rien révéler de la configuration. La route est publique : pour
+qu'un appel en boucle ne charge pas la base, une réponse de la base sert tous les appelants
+pendant deux secondes. Un processus du serveur interroge donc la base au plus une fois toutes les
+deux secondes pour cette route, et la sonde de l'hébergeur n'est jamais refusée.
 
 ## 6. Environnements
 
@@ -280,8 +334,11 @@ En production, le worker doit tourner en continu ou être lancé à intervalle r
   d'encadrement, `nosniff`, politique de référent, HSTS. L'en-tête `X-Powered-By` est retiré.
 - Limite connue de cette politique de contenu : elle autorise les scripts en ligne
   (`'unsafe-inline'`), dont Next.js a besoin sans jeton par requête. Elle ne bloque donc pas un
-  script injecté dans la page. Passer à un jeton par requête rend toutes les pages dynamiques : le
-  choix est à faire au lot 04, avant l'authentification.
+  script injecté dans la page. Le passage à un jeton par requête sur les espaces privés est reporté
+  au lot 05, où il sera vérifié dans un navigateur avec la vraie interface.
+- Sessions en base, révocables ; cookie `HttpOnly`, `SameSite=Lax`, et en production `Secure` avec
+  le préfixe `__Host-`. Double authentification obligatoire pour les administrateurs.
+- Essais limités sur la connexion, la récupération d'accès, les codes et la route de santé.
 - Aucun secret dans le dépôt : `.env` est ignoré par Git, `.env.example` ne contient aucune valeur.
 - Indexation par les moteurs désactivée tant que le catalogue public n'existe pas (lot 12).
 
@@ -289,8 +346,9 @@ En production, le worker doit tourner en continu ou être lancé à intervalle r
 
 | Sujet | Lot | Décision liée |
 |-------|-----|---------------|
-| Authentification, sessions, premier administrateur, accès renforcé | 04 | CT-05 |
-| Politique de contenu avec jeton par requête, limitation de fréquence des routes publiques | 04 | CT-05 |
+| Politique de contenu avec jeton par requête sur les espaces privés | 05 | |
+| Création de compte client, vérification de l'adresse e-mail | 13 | CT-03 |
+| Permissions internes des administrateurs, désactivation et suspension depuis l'interface | 23 | |
 | Composants d'interface, langues, textes traduisibles | 05 | BD-11 |
 | Transport d'e-mail réel et transport de test | 06, 07 | CT-03 |
 | Service de stockage de production | 09 au plus tard | CT-04 |
