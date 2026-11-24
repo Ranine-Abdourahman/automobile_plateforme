@@ -19,6 +19,10 @@ Le projet se construit lot par lot. L'état réel est dans [docs/progress.md](do
 
 Dernier lot terminé : **lot 04, authentification et contrôle des accès** (22 novembre 2026).
 
+**Point d'arrêt au 24 novembre 2026 : le travail s'arrête après le lot 04. Le lot 05 n'est pas
+commencé, aucun code de ce lot n'est écrit.** La reprise se fait au prompt 05 du Guide de
+réalisation. Le détail est dans [docs/progress.md](docs/progress.md), section « Point d'arrêt ».
+
 Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 
 | Lot | Contenu | État |
@@ -27,7 +31,7 @@ Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 | 02 | Architecture et environnement | Fait |
 | 03 | Schéma de données et contraintes | Fait, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | Fait, à vérifier par le porteur |
-| 05 | Système visuel et navigation | En cours. Langues : français et anglais (BD-11). Le nom de marque reste un paramètre (BD-12) |
+| 05 | Système visuel et navigation | Prochain lot, non démarré. Décisions prêtes : français et anglais (BD-11) ; le nom de marque reste un paramètre (BD-12) |
 | 06 à 27 | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
 
 Ce qui existe : le socle technique, la base de données (47 tables et les règles qu'elle applique

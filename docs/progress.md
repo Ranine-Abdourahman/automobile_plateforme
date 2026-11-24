@@ -1,6 +1,35 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 22 novembre 2026 (prompt 04).
+Dernière mise à jour : 24 novembre 2026 (point d'arrêt après le prompt 04).
+
+## Point d'arrêt — 24 novembre 2026
+
+Le travail s'arrête ici après le lot 04. La suite est reprise par la collaboratrice du porteur.
+
+- **Dernier lot terminé** : lot 04, authentification et contrôle des accès, vérifié le
+  22 novembre 2026 (commit `bc3df86`). Son compte rendu est plus bas dans ce fichier.
+- **Lot 05, système visuel et navigation** : non commencé. Aucun code de ce lot n'est écrit. Le
+  dépôt contient exactement l'état de fin du lot 04.
+- **Reprise** : prompt 05 du Guide de réalisation v2.0, après les étapes « Pour reprendre le
+  projet sur un nouveau poste » du `README.md`.
+- **Décisions déjà prises pour le lot 05** : le site est en français et en anglais (BD-11,
+  22 novembre 2026). Le nom de marque reste un paramètre, `APP_NAME` ; BD-12 reste ouverte.
+- **Aucun choix technique n'est arrêté pour le lot 05** : la bibliothèque de composants, la police
+  et la façon de porter la langue dans l'adresse restent à proposer au porteur.
+
+Ce que le lot 05 trouvera en place :
+
+- Les textes des écrans, les messages d'erreur et l'e-mail de réinitialisation sont écrits en
+  français dans le code : pages sous `src/app/`, erreurs dans `src/core/errors/` et
+  `src/modules/identity/`, e-mail dans `src/modules/identity/passwords.ts`. Les rendre
+  traduisibles fait partie du lot 05 (exigence UI-08).
+- Les cinq couleurs de référence sont déjà des jetons dans `src/app/globals.css`. Les contrastes
+  mesurés sont dans `docs/requirements.md`, section 2.
+- `src/app/_ui/` contient trois composants provisoires du lot 04 (deux cadres de page et un
+  formulaire), à remplacer par le système visuel.
+- La colonne `users.locale` existe, mais rien ne la renseigne encore.
+- Next.js 16 diffère des versions précédentes (voir `AGENTS.md`). Son guide sur les langues est
+  dans `node_modules/next/dist/docs/01-app/02-guides/internationalization.md`.
 
 ## État des lots
 
@@ -13,7 +42,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
-| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 22 novembre 2026 |
+| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | Non démarré : prochain lot |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Non démarré |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Non démarré |
@@ -262,7 +291,8 @@ compte. Corrigé et couvert par un test qui lance réellement le script.
 
 Prompt 05, système visuel et navigation. Le porteur a répondu le 22 novembre 2026 : le site est
 en français et en anglais (BD-11, pour les langues). Pour la marque (BD-12), le nom reste un
-paramètre ; aucun logo n'est repris.
+paramètre ; aucun logo n'est repris. Le lot 05 n'est pas commencé : voir « Point d'arrêt » en
+tête de ce fichier.
 
 ### 19 novembre 2026 — Prompt 03, schéma de données et contraintes
 
