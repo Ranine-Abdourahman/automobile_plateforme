@@ -121,7 +121,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
-| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 26 novembre 2026 : voir « État au 26 novembre 2026 » |
+| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 26 novembre 2026 ; points restants faits le 2 décembre 2026, reste à faire valider (voir « État au 2 décembre 2026 ») |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Partiel, écrit en avance le 26 novembre 2026 |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Non démarré |
@@ -181,6 +181,104 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 2 décembre 2026 — Prompt 05, suite : messages, langue du compte, formulaires à étapes, politique de contenu
+
+**Changements**
+
+- Messages du serveur en anglais : les modules écrivent toujours en français (langue par défaut) ;
+  la traduction se fait à l'affichage, la phrase française servant de clé
+  (`src/app/_i18n/server-messages.ts`, appelée par `toFormError(error, locale)`). Les messages à
+  nombre ou à devise ont un modèle. Les messages de confirmation des actions de connexion et de
+  sécurité sont passés dans les dictionnaires.
+- Langue du compte : `users.locale` est renseignée à la connexion quand le navigateur a choisi une
+  langue, et par le sélecteur de langue d'un compte connecté. Un navigateur qui n'a rien choisi
+  reprend la langue du compte. Un administrateur ne change rien à son compte avant le second
+  facteur. Nouvelle règle de base `users_locale_check` (`fr` ou `en`).
+- E-mail de réinitialisation dans la langue du compte (français par défaut).
+- UI-06 : composant `StepForm` (étapes numérotées avec leur état écrit, contrôle de chaque étape,
+  erreurs près des champs, focus sur le premier champ fautif puis sur le titre de l'étape suivante,
+  retour à l'étape du premier champ refusé par le serveur) ; brouillon conservé sur l'appareil
+  sept jours, jamais les mots de passe ni les champs déclarés sensibles, proposé à la visite
+  suivante (« Reprendre le brouillon » ou « Effacer le brouillon »), effacé après l'envoi ;
+  `ConfirmDialog` (fenêtre modale native, focus de départ sur « Annuler »). Le brouillon du dossier
+  vendeur, qui doit suivre son propriétaire d'un appareil à l'autre, sera tenu en base au lot 09.
+- Politique de contenu : jeton par requête posé par `src/proxy.ts` ; plus de script ni de style en
+  ligne en production. Les quatre styles en ligne des pages sont devenus des classes
+  (`glow-*` dans `globals.css`). Les routes `/api` gardent une politique fixe sans rien en ligne.
+- Page de démonstration `/composants` (boutons, statuts, messages, états vide et chargement,
+  formulaire à étapes avec confirmation), absente en production.
+
+**Fichiers concernés**
+
+- Base : `prisma/migrations/20261202100000_user_locale_rule/`
+- Socle : `src/core/security/content-security-policy.ts` (nouveau), `src/proxy.ts`, `next.config.ts`
+- Module : `src/modules/identity/locale.ts` (nouveau), `sign-in.ts`, `passwords.ts`, `index.ts`
+- Écrans : `src/app/_i18n/server-messages.ts` (nouveau), `src/app/_i18n/locale.ts`,
+  `src/app/_i18n/actions.ts`, les deux dictionnaires, `src/app/_auth/actions.ts`,
+  `src/app/_auth/form-state.ts`, `src/app/_ui/step-form.tsx`, `confirm-dialog.tsx`,
+  `form-draft.ts` (nouveaux), `src/app/(public)/composants/` (nouveau), `globals.css`,
+  `vehicle-card.tsx`, `auth-shell.tsx`, `(public)/page.tsx`, `(public)/devenir-vendeur/`
+- Tests : `tests/unit/server-messages.test.ts`, `tests/unit/content-security-policy.test.ts`,
+  `tests/unit/form-draft.test.ts`, `tests/integration/identity/account-locale.test.ts` (nouveaux),
+  `tests/integration/schema/simple-rules.test.ts`
+- Documents : `architecture.md` (section 7), `permissions.md`, `data-dictionary.md`, ce fichier
+
+Aucune dépendance ajoutée.
+
+**Migration**
+
+| Migration | Contenu |
+|-----------|---------|
+| `20261202100000_user_locale_rule` | Écrite à la main : 1 contrainte `CHECK`. Additive ; aucune ligne créée, modifiée ou supprimée (la colonne était vide partout) |
+
+Appliquée à `marketplace_test` par les tests, puis à `marketplace_dev` par `pnpm db:deploy` ;
+`pnpm db:status` : « Database schema is up to date! ».
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 |
+| Tests, dans `pnpm check` | 736 réussis, 45 fichiers (698 avant ce travail, 38 nouveaux) |
+| Build | 20 routes, toutes rendues à la demande (ƒ), ce que le jeton exige |
+| Traduction retirée exprès (`Ce code n’est pas valable.`) | Le test de couverture échoue et nomme la phrase et son fichier ; traduction remise |
+| Test « suit le sélecteur de langue » | Échouait d'abord : en SQL, `NULL <> 'en'` n'est pas vrai, la langue d'un compte vide n'était jamais écrite. Corrigé |
+| Production (`next start`, `TRUSTED_PROXY_HOPS=0`) : en-têtes | Pages : jeton, sans `unsafe-inline` ni `unsafe-eval` ; `/api/health` : politique fixe |
+| Production, navigateur : accueil, catalogue, « Devenir vendeur » | Aucun message en console ; 14 scripts sur 14 portent le jeton ; envoi du formulaire vide : erreurs affichées, aucune violation de la politique |
+| Production : `/composants` | Page « introuvable » (noindex) au lieu de la démonstration |
+
+Vu dans le navigateur de l'application (Chromium), en développement :
+
+| Parcours | Constat |
+|----------|---------|
+| Formulaire à étapes, étape vide | Erreur sous le champ, focus sur le champ |
+| Entrée au clavier, étape suivante | Le titre de l'étape prend le focus ; l'étape porte `aria-current` et son état écrit |
+| Rechargement de la page | « Reprendre le brouillon » proposé avec sa date en heure de Djibouti ; valeurs reprises |
+| Champ sensible saisi | Absent du brouillon enregistré |
+| Envoi | Confirmation, focus sur « Annuler » ; refus du serveur affiché près du champ de la dernière étape ; second envoi réussi, brouillon effacé |
+| Connexion en anglais | « Some information is not valid. », « The e-mail address is required. », « Incorrect e-mail address or password. » |
+| `/composants` en 768 et 375 px | Aucun défilement horizontal |
+
+**Limites**
+
+- Parcours complet au clavier de toutes les pages : non fait ; seuls le formulaire à étapes, la
+  confirmation et la connexion l'ont été.
+- Un seul navigateur (Chromium). Aucun lecteur d'écran essayé.
+- Une page introuvable dans une section qui a un écran de chargement répond avec le statut 200
+  (comportement de Next.js en flux) ; le contenu est bien la page « introuvable », non indexée.
+  Déjà le cas avant ce travail.
+- Un message du serveur sans traduction s'afficherait en français ; le test de couverture
+  l'empêche pour les phrases écrites dans les sources, pas pour un message venant d'ailleurs.
+- La redirection d'un visiteur sans session vers la connexion est couverte par les tests unitaires
+  du proxy ; elle n'a pas été rejouée sur le build de production.
+
+**Prochaine étape**
+
+Faire confirmer par le porteur les choix techniques du lot 05 (langue par cookie, aucune
+bibliothèque de composants, police du système, signe de la marque, dessins à la place des photos),
+puis clore le lot 05 par un parcours au clavier de toutes les pages. Ensuite : reste du lot 06
+(accusé de réception, administration des candidatures).
 
 ### 22 novembre 2026 — Prompt 04, authentification et contrôle des accès
 
