@@ -252,10 +252,46 @@ toujours ouverte).
 | Premier `pnpm check` | Échec d'un test : la migration générée avait des fins de ligne Windows. Convertie en LF ; son empreinte a été mise à jour dans `marketplace_dev`, où elle venait d'être appliquée ; `pnpm db:status` : à jour |
 | `pnpm db:deploy` puis `pnpm referential:load` sur `marketplace_dev` | 2 migrations appliquées ; « 6 catégories, 18 champs » |
 
+**Vu dans le navigateur de l'application (Chromium), le 2 décembre 2026**, sur le build de
+production (`next start`, `TRUSTED_PROXY_HOPS=0`) et `marketplace_dev`, avec le vendeur fictif,
+l'administrateur de test et un parcours complet sur une candidature de test « Garage Lot Neuf
+SARL ». Le lien et le code ont été lus dans la file d'événements par un outil local temporaire
+(aucun fournisseur d'e-mails), supprimé ensuite. Les pièces ont été jointes au champ de fichier
+par la page, faute de sélecteur de fichiers dans ce navigateur, puis envoyées par le vrai
+formulaire.
+
+| Parcours | Constat |
+|----------|---------|
+| Annonce : année 1800, VIN « ABC123 », prix « 1500,50 » DJF | Trois erreurs près de leurs champs ; saisie conservée |
+| Annonce corrigée puis enregistrée | Brouillon créé, socle complet, renvoi au lot 11 pour la soumission |
+| Changement de catégorie (voiture vers moto) | Avant l'enregistrement : « Portes » annoncé comme non conservé ; champs de la moto seuls |
+| Candidature, acceptation par l'administrateur | Invitation « Envoyée », valable jusqu'au 5 décembre 11:53 (72 h, CT-07) |
+| Lien : mauvaise adresse, puis bonne adresse | Refus près du champ ; code « valable 10 minutes » |
+| Code faux, puis juste | « Essais restants : 4 » ; puis page du dossier |
+| Accès, dossier, catégorie, reversement | Accès créé ; brouillon enregistré ; seules les deux pièces manquent |
+| Pièce HTML nommée `.pdf` | « Formats acceptés : PDF, JPEG ou PNG. » |
+| Registre (PDF) et identité (PNG) | Ajoutées ; « Votre dossier est complet » |
+| Soumission | Confirmation (focus sur « Annuler ») ; état « En attente de validation » et phrase du cahier ; champs verrouillés |
+| Fiche administrateur | Société, compte, catégorie, coordonnées « À valider », deux pièces ; le PDF s'ouvre (`private, no-store`) |
+| Activation | Confirmation ; « Compte actif », coordonnées « Validées », historique complet, e-mail en file |
+| Référentiels | Six catégories ; « Portes » retiré puis remis |
+| Vendeur activé | « Nouvelle annonce » disponible ; sa propre pièce : 404 |
+
+**Défauts trouvés au navigateur et corrigés le jour même** (vérifiés après reconstruction, sauf
+le dernier, un texte) : le message après changement de catégorie nommait le champ par son code
+(`doors`) ; l'avertissement des champs non conservés restait affiché après l'enregistrement ; le
+titre masqué du bloc de complétude disait « il manque » même quand rien ne manquait ; le message
+« Brouillon enregistré » restait affiché après la soumission du dossier ; l'introduction de la page
+du dossier ne changeait pas une fois le dossier soumis, et son texte de lecture seule parlait
+d'examen même pour un compte actif. `pnpm check` relancé ensuite : 831 tests réussis, build réussi.
+
 **Limites**
 
-- **Non vu dans le navigateur** : ni le dossier, ni la validation finale, ni le formulaire
-  d'annonce, ni les référentiels. Les parcours sont couverts par les tests d'intégration seulement.
+- Le tableau de bord du vendeur actif indique « Modifier mon dossier : Autorisé » (matrice du lot
+  04), alors que le dossier ne se modifie plus après la soumission : les changements après
+  activation (coordonnées de reversement comprises) sont prévus au lot 23. À harmoniser.
+- Le clic sur le nom d'une société dans la liste des dossiers, en largeur réduite où le tableau
+  défile, n'a pas ouvert la fiche lors de l'essai ; l'adresse directe fonctionne. À revoir.
 - Stockage de production non choisi (CT-04) : les pièces vont dans le dossier local privé.
 - Pas d'antivirus sur les pièces ; le contrôle porte sur le type réel et la taille.
 - Un changement de coordonnées de reversement après activation (lot 23) n'a pas encore d'écran.

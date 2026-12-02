@@ -83,6 +83,14 @@ export function ListingForm({ action, categories, currencies, countries, values,
   const errors = state.status === "error" ? state.fieldErrors : {};
 
   const known = new Set(category?.fields.map((field) => field.code) ?? []);
+
+  // Once saved, the values of fields that do not belong to the category are gone on the server: forget them here too.
+  const [answered, setAnswered] = useState(state);
+  if (state !== answered) {
+    setAnswered(state);
+    if (state.status === "done") setTyped((previous) => Object.fromEntries(Object.entries(previous).filter(([code]) => known.has(code))));
+  }
+
   const allFields = new Map(categories.flatMap((c) => c.fields.map((f) => [f.code, f.label] as const)));
   const dropped = Object.entries(typed)
     .filter(([code, value]) => value.trim() !== "" && !known.has(code))

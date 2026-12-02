@@ -172,7 +172,8 @@ export function DossierForm({
 
   return (
     <form onSubmit={keepFields(formAction)} noValidate className="flex flex-col gap-8">
-      <Outcome state={state} errorPrefix={words.errorPrefix} />
+      {/* Once the file is submitted, the message of the last draft save no longer applies. */}
+      {!readOnly && <Outcome state={state} errorPrefix={words.errorPrefix} />}
       <fieldset disabled={readOnly} className="flex flex-col gap-4">
         <legend className="mb-2 text-lg font-bold">{words.sections.company}</legend>
         <Field name="legalName" label={l.legalName!} value={values.legalName} errors={errors.legalName} autoComplete="organization" {...field} />

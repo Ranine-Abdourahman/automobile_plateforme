@@ -80,7 +80,7 @@ export default async function ListingDraftPage({
 
       <section aria-labelledby="completude" className="card flex flex-col gap-2 p-5 text-sm">
         <h2 id="completude" className="sr-only">
-          {t.listing.missingTitle}
+          {t.listing.completenessTitle}
         </h2>
         {listing.missing.length > 0 ? (
           <>

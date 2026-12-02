@@ -529,6 +529,7 @@ export const en: typeof fr = {
     saved: "Draft saved.",
     droppedDone: "Fields not kept: {fields}.",
     duplicate: "A vehicle with the same identifier exists at another seller. Our team will check it during the review.",
+    completenessTitle: "Completeness of the listing",
     missingTitle: "Before submitting the listing, this is missing:",
     missing: {
       categoryId: "the category",
@@ -549,7 +550,7 @@ export const en: typeof fr = {
   dossier: {
     title: "Complete my registration",
     lead: "Fill in your file. It is saved as you go; you submit it once it is complete.",
-    readOnlyLead: "Your file is saved. It cannot be changed while our team examines it.",
+    readOnlyLead: "Your file is saved and can no longer be changed here. For a change, contact our team.",
     changesTitle: "Corrections asked by our team",
     accessTitle: "1. Your access",
     accessIntro: "Choose a password: you will be able to sign in with your e-mail address to resume your file later.",

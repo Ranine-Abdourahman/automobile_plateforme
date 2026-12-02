@@ -15,7 +15,12 @@ export default async function SellerDossierPage() {
   const { t } = await getI18n();
 
   return (
-    <AccountShell space="seller" active="dossier" title={t.seller.nav.dossier} lead={t.dossier.lead}>
+    <AccountShell
+      space="seller"
+      active="dossier"
+      title={t.seller.nav.dossier}
+      lead={["REGISTRATION_IN_PROGRESS", "CHANGES_REQUESTED"].includes(principal.companyStatus) ? t.dossier.lead : t.dossier.readOnlyLead}
+    >
       <DossierView principal={principal} />
     </AccountShell>
   );

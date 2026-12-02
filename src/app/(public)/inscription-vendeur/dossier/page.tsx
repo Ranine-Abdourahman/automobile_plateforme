@@ -50,7 +50,9 @@ export default async function OnboardingDossierPage() {
             {words.company} · {registration.companyName}
           </p>
           <h1 className="text-3xl font-bold">{t.dossier.title}</h1>
-          <p className="leading-relaxed text-ink-soft">{t.dossier.lead}</p>
+          <p className="leading-relaxed text-ink-soft">
+            {["REGISTRATION_IN_PROGRESS", "CHANGES_REQUESTED"].includes(registration.status) ? t.dossier.lead : t.dossier.readOnlyLead}
+          </p>
         </div>
         <form action={leaveOnboardingAction}>
           <button type="submit" className="btn btn-secondary">

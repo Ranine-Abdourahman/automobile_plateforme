@@ -530,6 +530,7 @@ export const fr = {
     saved: "Brouillon enregistré.",
     droppedDone: "Champs non conservés : {fields}.",
     duplicate: "Un véhicule avec le même identifiant existe chez un autre vendeur. Notre équipe le vérifiera lors de l’examen.",
+    completenessTitle: "Complétude de l’annonce",
     missingTitle: "Avant de soumettre l’annonce, il manque :",
     missing: {
       categoryId: "la catégorie",
@@ -550,7 +551,7 @@ export const fr = {
   dossier: {
     title: "Compléter mon inscription",
     lead: "Renseignez votre dossier. Il est enregistré au fur et à mesure ; vous le soumettrez quand il sera complet.",
-    readOnlyLead: "Votre dossier est enregistré. Il n’est plus modifiable tant que notre équipe l’examine.",
+    readOnlyLead: "Votre dossier est enregistré et ne se modifie plus ici. Pour un changement, contactez notre équipe.",
     changesTitle: "Corrections demandées par notre équipe",
     accessTitle: "1. Votre accès",
     accessIntro: "Choisissez un mot de passe : vous pourrez vous connecter avec votre adresse e-mail pour reprendre votre dossier plus tard.",

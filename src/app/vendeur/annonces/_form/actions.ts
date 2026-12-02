@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { type FormState, toFormError } from "@/app/_auth/form-state";
 import { getPrincipal } from "@/app/_auth/session";
-import { fill, getI18n } from "@/app/_i18n/locale";
-import { type ListingInput, type SavedListing, createListingDraft, updateListingDraft } from "@/modules/catalog";
+import { fill, getI18n, pickLabel } from "@/app/_i18n/locale";
+import { type ListingInput, type SavedListing, createListingDraft, getListingFormReferential, updateListingDraft } from "@/modules/catalog";
 
 /** Reads the form: the common base, and the fields of the category named `attr:<code>`. */
 function readListing(formData: FormData): ListingInput {
@@ -36,9 +36,14 @@ function readListing(formData: FormData): ListingInput {
 }
 
 async function savedMessage(saved: SavedListing): Promise<string> {
-  const { t } = await getI18n();
+  const { locale, t } = await getI18n();
   const parts = [t.listing.saved];
-  if (saved.dropped.length) parts.push(fill(t.listing.droppedDone, { fields: saved.dropped.join(", ") }));
+  if (saved.dropped.length) {
+    // The fields are named as the seller saw them, not by their internal code.
+    const { categories } = await getListingFormReferential();
+    const labels = new Map(categories.flatMap((category) => category.fields.map((field) => [field.code, pickLabel(field.labels, locale, field.code)] as const)));
+    parts.push(fill(t.listing.droppedDone, { fields: saved.dropped.map((code) => labels.get(code) ?? code).join(", ") }));
+  }
   if (saved.duplicateElsewhere) parts.push(t.listing.duplicate);
   return parts.join(" ");
 }
