@@ -23,11 +23,7 @@ export default async function HomePage() {
   return (
     <>
       <section
-        className="bg-brand-navy text-surface"
-        style={{
-          backgroundImage:
-            "radial-gradient(ellipse at 95% 0%, rgb(1 135 206 / 0.55), transparent 55%), radial-gradient(circle at 0% 110%, rgb(221 124 2 / 0.28), transparent 40%)",
-        }}
+        className="glow-hero bg-brand-navy text-surface"
       >
         <div className="page-width grid gap-10 py-14 sm:py-20 lg:grid-cols-[1.25fr_1fr] lg:items-end">
           <div className="flex flex-col gap-6">

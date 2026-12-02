@@ -172,7 +172,7 @@ les sessions arrivent au lot 04.
 | `status` | `user_status` | Compte actif ou désactivé. |
 | `full_name` | `text` | Nom affiché. |
 | `phone` | `text?` | Téléphone au format international. |
-| `locale` | `text?` | Langue préférée. |
+| `locale` | `text?` | Langue préférée : `fr` ou `en` (règle `users_locale_check`, lot 05). Vide tant que la personne n'a rien choisi ; renseignée à la connexion et par le sélecteur de langue. Sert à la langue des e-mails. |
 | `email_verified_at` | `timestamptz?` | Instant de vérification de l'adresse. Absent : adresse non vérifiée. |
 | `seller_company_id` | `uuid?` | Société du vendeur → `seller_companies`. Renseigné pour un vendeur, et pour lui seul. |
 

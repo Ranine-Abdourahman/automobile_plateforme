@@ -23,11 +23,7 @@ export async function AuthShell({ title, children }: { title: string; children: 
         </div>
       </main>
       <aside
-        className="hidden flex-col justify-end gap-6 bg-brand-navy p-12 text-surface lg:flex"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 90% 10%, rgb(1 135 206 / 0.5), transparent 50%), radial-gradient(circle at 0% 100%, rgb(221 124 2 / 0.3), transparent 45%)",
-        }}
+        className="glow-auth hidden flex-col justify-end gap-6 bg-brand-navy p-12 text-surface lg:flex"
       >
         <Icon name="shield" className="size-12 text-brand-orange" />
         <p className="max-w-md font-display text-4xl font-bold leading-tight">{t.auth.asideTitle}</p>

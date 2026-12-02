@@ -12,11 +12,7 @@ export function VehicleVisual({ categoryCode, className = "" }: { categoryCode: 
   return (
     <div
       aria-hidden="true"
-      className={`relative flex items-center justify-center overflow-hidden bg-brand-navy text-surface ${className}`}
-      style={{
-        backgroundImage:
-          "radial-gradient(circle at 85% 15%, rgb(1 135 206 / 0.55), transparent 55%), radial-gradient(circle at 10% 100%, rgb(221 124 2 / 0.35), transparent 45%)",
-      }}
+      className={`glow-card relative flex items-center justify-center overflow-hidden bg-brand-navy text-surface ${className}`}
     >
       <Icon name={categoryIcon(categoryCode)} className="size-2/5 opacity-90" />
     </div>

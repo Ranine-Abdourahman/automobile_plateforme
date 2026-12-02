@@ -330,12 +330,15 @@ En production, le worker doit tourner en continu ou être lancé à intervalle r
 
 ## 7. Sécurité déjà en place
 
-- En-têtes sur toutes les réponses : politique de contenu limitée à l'origine, interdiction
-  d'encadrement, `nosniff`, politique de référent, HSTS. L'en-tête `X-Powered-By` est retiré.
-- Limite connue de cette politique de contenu : elle autorise les scripts en ligne
-  (`'unsafe-inline'`), dont Next.js a besoin sans jeton par requête. Elle ne bloque donc pas un
-  script injecté dans la page. Le passage à un jeton par requête sur les espaces privés est reporté
-  au lot 05, où il sera vérifié dans un navigateur avec la vraie interface.
+- En-têtes sur toutes les réponses : interdiction d'encadrement, `nosniff`, politique de référent,
+  HSTS. L'en-tête `X-Powered-By` est retiré.
+- Politique de contenu des pages (lot 05, `src/proxy.ts` et
+  `src/core/security/content-security-policy.ts`) : un jeton aléatoire (nonce) neuf à chaque
+  requête. Seuls les scripts et les styles qui le portent s'exécutent ; Next.js le pose sur les
+  siens. Aucun script ni style en ligne n'est autorisé en production ; le développement ajoute ce
+  que l'outil d'erreurs de React demande (`eval`, styles en ligne). Toutes les pages sont rendues à
+  chaque requête (la mise en page racine lit le cookie de langue), ce qu'un jeton exige. Les routes
+  `/api` ont une politique fixe, sans rien en ligne (`next.config.ts`).
 - Sessions en base, révocables ; cookie `HttpOnly`, `SameSite=Lax`, et en production `Secure` avec
   le préfixe `__Host-`. Double authentification obligatoire pour les administrateurs.
 - Essais limités sur la connexion, la récupération d'accès, les codes et la route de santé.

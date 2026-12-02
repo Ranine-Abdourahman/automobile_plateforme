@@ -132,6 +132,7 @@ const CASES: Case[] = [
 
   // Identity
   { rule: "users_full_name_check", write: () => createAdmin({ fullName: "   " }) },
+  { rule: "users_locale_check", write: () => createAdmin({ locale: "de" }) },
   {
     rule: "customer_profiles_country_format_check",
     write: async () => {
@@ -383,7 +384,7 @@ describe("rule coverage", () => {
     const tests = readdirSync(__dirname)
       .map((file) => readFileSync(`${__dirname}/${file}`, "utf8"))
       .join("\n");
-    const sql = ["20261119070100_integrity_rules", "20261119120100_authentication_rules"]
+    const sql = ["20261119070100_integrity_rules", "20261119120100_authentication_rules", "20261202100000_user_locale_rule"]
       .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
       .join("\n");
     const rules = new Set([

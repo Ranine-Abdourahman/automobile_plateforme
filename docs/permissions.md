@@ -212,8 +212,8 @@ suspension et réactivation d'un vendeur, désactivation d'un compte (lot 23).
 - **Dossier d'un vendeur en attente (lot 09).** Les pièces justificatives d'une inscription
   n'existent pas encore. Quand elles arriveront, leur lecture devra passer par la règle
   `viewSellerDossier`, et non par celle des opérations du vendeur.
-- La politique de contenu du site autorise encore les scripts en ligne. Son durcissement est
-  reporté au lot 05, avec la mise en place de l'interface, pour être vérifié dans un navigateur.
+- La politique de contenu des pages n'autorise plus aucun script en ligne depuis le lot 05
+  (jeton par requête, voir `architecture.md`, section 7).
 - La création de compte client et la vérification de son adresse e-mail arrivent au lot 13.
 - Un administrateur qui perd à la fois son application et ses codes de secours ne peut être
   rétabli que par une intervention en base : aucune commande n'est encore prévue pour cela.

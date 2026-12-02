@@ -166,6 +166,31 @@
     border-color: var(--color-brand-navy);
   }
 
+  /*
+   * Glows of the navy panels, built from the palette. Kept here rather than in
+   * style attributes: the content security policy forbids inline styles.
+   */
+  .glow-hero {
+    background-image:
+      radial-gradient(ellipse at 95% 0%, rgb(1 135 206 / 0.55), transparent 55%),
+      radial-gradient(circle at 0% 110%, rgb(221 124 2 / 0.28), transparent 40%);
+  }
+  .glow-seller {
+    background-image:
+      radial-gradient(ellipse at 100% 0%, rgb(1 135 206 / 0.5), transparent 50%),
+      radial-gradient(circle at 0% 100%, rgb(221 124 2 / 0.25), transparent 40%);
+  }
+  .glow-auth {
+    background-image:
+      radial-gradient(circle at 90% 10%, rgb(1 135 206 / 0.5), transparent 50%),
+      radial-gradient(circle at 0% 100%, rgb(221 124 2 / 0.3), transparent 45%);
+  }
+  .glow-card {
+    background-image:
+      radial-gradient(circle at 85% 15%, rgb(1 135 206 / 0.55), transparent 55%),
+      radial-gradient(circle at 10% 100%, rgb(221 124 2 / 0.35), transparent 45%);
+  }
+
   .eyebrow {
     font-size: 0.75rem;
     font-weight: 700;

@@ -14,6 +14,8 @@ export { changePassword, requestPasswordReset, resetPassword } from "./passwords
 export type { RecoveryDependencies } from "./passwords";
 export { beginSecondFactorEnrollment, confirmSecondFactorEnrollment, verifySecondFactor } from "./second-factor";
 export type { SecondFactorDependencies } from "./second-factor";
+export { ACCOUNT_LOCALES, isAccountLocale, rememberAccountLocale } from "./locale";
+export type { AccountLocale } from "./locale";
 export { createAdministrator } from "./administrators";
 export type { NewAdministrator } from "./administrators";
 export { authorizeFileRead } from "./file-access";

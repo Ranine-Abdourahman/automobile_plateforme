@@ -1,24 +1,11 @@
 import type { NextConfig } from "next";
-
-const isDev = process.env.NODE_ENV === "development";
+import { API_POLICY } from "./src/core/security/content-security-policy";
 
 /**
- * Static policy: everything is served from this origin. Inline scripts are
- * allowed because Next.js emits them; development also needs eval for React's
- * error overlay.
+ * Security headers. The content security policy of the pages carries a nonce
+ * per request: it is set by the proxy (src/proxy.ts), not here. The API routes,
+ * where no page runs, get a fixed policy without anything inline.
  */
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
-  "font-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
-
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
@@ -26,13 +13,16 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          { key: "Content-Security-Policy", value: contentSecurityPolicy },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
+      },
+      {
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: API_POLICY }],
       },
     ];
   },

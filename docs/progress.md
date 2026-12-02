@@ -1,6 +1,24 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 26 novembre 2026 (lot 05 en cours ; écrans écrits pour une présentation).
+Dernière mise à jour : 2 décembre 2026 (lot 05 : reste du lot fait ; à faire valider par le porteur).
+
+## État au 2 décembre 2026 — suite du lot 05
+
+Le travail a repris là où s'arrêtait l'état du 26 novembre, sur les points restants du lot 05.
+Détail dans le journal ci-dessous (« 2 décembre 2026 »).
+
+| Point restant au 26 novembre | Fait le 2 décembre 2026 |
+|------------------------------|-------------------------|
+| Messages d'erreur du serveur en français seulement | Traduits à l'affichage : les modules écrivent en français, `src/app/_i18n/server-messages.ts` donne l'anglais. Un test lit les sources et échoue si une phrase française n'a pas d'anglais |
+| E-mail de réinitialisation en français | En anglais pour un compte qui a choisi l'anglais, en français sinon |
+| `users.locale` jamais renseignée | Renseignée à la connexion (langue choisie sur le navigateur) et par le sélecteur de langue ; règle `users_locale_check` (`fr` ou `en`) |
+| Formulaires à étapes et brouillons (UI-06) | Composant `StepForm` : étapes, erreurs près des champs, brouillon sur l'appareil (jamais les champs sensibles), confirmation avant l'envoi ; `ConfirmDialog` réutilisable |
+| Durcissement de la politique de contenu | Jeton par requête (nonce) ; plus aucun script ni style en ligne en production |
+| Page de démonstration des composants (prompt 05) | `/composants`, absente en production |
+
+**Restent ouverts pour clore le lot 05** : les choix techniques ci-dessous à confirmer par le porteur ;
+un parcours complet au clavier de toutes les pages (seuls le formulaire à étapes, la boîte de
+confirmation et la connexion ont été faits au clavier) ; un navigateur autre que Chromium.
 
 ## État au 26 novembre 2026
 

@@ -19,11 +19,7 @@ export default async function BecomeSellerPage() {
 
   return (
     <div
-      className="bg-brand-navy"
-      style={{
-        backgroundImage:
-          "radial-gradient(ellipse at 100% 0%, rgb(1 135 206 / 0.5), transparent 50%), radial-gradient(circle at 0% 100%, rgb(221 124 2 / 0.25), transparent 40%)",
-      }}
+      className="glow-seller bg-brand-navy"
     >
       <div className="page-width grid gap-10 py-12 lg:grid-cols-[1fr_1fr] lg:items-start lg:py-16">
         <div className="flex flex-col gap-8 text-surface">

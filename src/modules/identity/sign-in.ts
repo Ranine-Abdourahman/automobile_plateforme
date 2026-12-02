@@ -5,6 +5,7 @@ import { releaseAttempt, takeAttempt } from "@/core/security/rate-limit";
 import { hashToken } from "@/core/security/tokens";
 import type { UserRole } from "@/generated/prisma/client";
 import { type IssuedSession, createAccountSession } from "./sessions";
+import { type AccountLocale, isAccountLocale } from "./locale";
 import { LIMITS } from "./settings";
 
 export type SignInInput = {
@@ -12,10 +13,14 @@ export type SignInInput = {
   password: string;
   /** Network address of the caller, when it is known and trusted: guessing is also counted per address. */
   ip: string | null;
+  /** Language the person chose on this browser, if they chose one: it becomes the account's language. */
+  locale?: AccountLocale;
 };
 
 export type SignInResult = IssuedSession & {
   role: UserRole;
+  /** Language of the account after sign-in, or null when none was ever chosen. */
+  locale: AccountLocale | null;
   /**
    * `ready`: the session is fully usable.
    * `second_factor`: an administrator must now give the code of the authenticator app.
@@ -64,6 +69,7 @@ export async function signIn(input: SignInInput, now: Date = new Date()): Promis
       id: true,
       role: true,
       status: true,
+      locale: true,
       credential: { select: { passwordHash: true } },
       secondFactor: { select: { confirmedAt: true } },
     },
@@ -94,8 +100,16 @@ export async function signIn(input: SignInInput, now: Date = new Date()): Promis
     });
   }
 
+  // A language chosen on this browser wins; otherwise the account keeps the one it had.
+  // An administrator changes nothing on the account before the second factor.
+  let locale: AccountLocale | null = isAccountLocale(user.locale) ? user.locale : null;
+  if (input.locale && input.locale !== locale && user.role !== "ADMIN") {
+    await db.user.update({ where: { id: user.id }, data: { locale: input.locale } });
+    locale = input.locale;
+  }
+
   const session = await createAccountSession(db, user, now);
   const next =
     user.role !== "ADMIN" ? "ready" : user.secondFactor?.confirmedAt ? "second_factor" : "second_factor_enrollment";
-  return { ...session, role: user.role, next };
+  return { ...session, role: user.role, locale, next };
 }

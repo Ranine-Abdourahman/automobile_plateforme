@@ -16,7 +16,7 @@ const text = (formData: FormData, name: string): string => {
  * them again before it writes anything.
  */
 export async function submitSellerApplicationAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const { t } = await getI18n();
+  const { locale, t } = await getI18n();
   const words = t.becomeSeller;
   const input = { companyName: text(formData, "companyName"), email: text(formData, "email"), phone: text(formData, "phone") };
 
@@ -35,7 +35,7 @@ export async function submitSellerApplicationAction(_previous: FormState, formDa
   try {
     await submitSellerApplication({ ...input, ip: await clientIp() });
   } catch (error) {
-    return toFormError(error);
+    return toFormError(error, locale);
   }
   // The exact sentence of the specification (VEN-04), in French; its translation in English.
   return { status: "done", message: words.doneBody };

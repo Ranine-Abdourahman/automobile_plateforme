@@ -1,22 +1,52 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { buildPagePolicy, generateNonce } from "@/core/security/content-security-policy";
 
 /**
- * Spares a visitor who has no session cookie the load of a private page: the
- * request is sent to the sign-in page at once.
+ * Runs before every page.
  *
- * This is a convenience, not a protection. A cookie proves nothing here: every
- * private page, action and route checks the session against the database
- * (see src/app/_auth/session.ts) and applies the permission matrix.
+ * 1. Content security policy: a new nonce per request, passed to Next.js in the
+ *    request headers (it puts it on its own scripts) and sent to the browser.
+ * 2. A visitor without a session cookie is sent to the sign-in page before a
+ *    private page is even loaded. This is a convenience, not a protection: a
+ *    cookie proves nothing here. Every private page, action and route checks
+ *    the session against the database (src/app/_auth/session.ts) and applies
+ *    the permission matrix.
  */
 const SESSION_COOKIES = ["__Host-session", "session"];
+const PRIVATE_PREFIXES = ["/admin", "/vendeur", "/compte", "/securite"];
+
+export function isPrivatePath(pathname: string): boolean {
+  return PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 export function proxy(request: NextRequest): NextResponse {
-  const hasSessionCookie = SESSION_COOKIES.some((name) => request.cookies.has(name));
-  if (hasSessionCookie) return NextResponse.next();
+  const nonce = generateNonce();
+  const policy = buildPagePolicy({ nonce, development: process.env.NODE_ENV === "development" });
 
-  return NextResponse.redirect(new URL("/connexion", request.url));
+  const hasSessionCookie = SESSION_COOKIES.some((name) => request.cookies.has(name));
+  if (!hasSessionCookie && isPrivatePath(request.nextUrl.pathname)) {
+    const redirect = NextResponse.redirect(new URL("/connexion", request.url));
+    redirect.headers.set("Content-Security-Policy", policy);
+    return redirect;
+  }
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", policy);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/vendeur/:path*", "/compte/:path*", "/securite/:path*"],
+  // Every page; not the API routes (their own policy, next.config.ts) nor the static files.
+  matcher: [
+    {
+      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
 };

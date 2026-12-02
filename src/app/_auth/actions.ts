@@ -18,7 +18,8 @@ import {
   signOut,
   verifySecondFactor,
 } from "@/modules/identity";
-import { type FormState, toFormError } from "./form-state";
+import { fill, getChosenLocale, getI18n, getLocale, writeLocaleCookie } from "@/app/_i18n/locale";
+import { type FormState, toFormError as toLocalizedFormError } from "./form-state";
 import {
   SECOND_FACTOR_ENROLLMENT_PATH,
   SECOND_FACTOR_PATH,
@@ -40,6 +41,9 @@ const HOME = { CUSTOMER: "/compte", SELLER: "/vendeur", ADMIN: "/admin" } as con
 
 const text = (formData: FormData, name: string): unknown => formData.get(name) ?? "";
 
+/** The error, in the language of the page. */
+const toFormError = async (error: unknown): Promise<FormState> => toLocalizedFormError(error, await getLocale());
+
 function secondFactorDependencies() {
   return { encryptionKey: getEnv().AUTH_ENCRYPTION_KEY, issuer: brand.name };
 }
@@ -54,10 +58,13 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
   try {
     const input = parseInput(signInSchema, { email: text(formData, "email"), password: text(formData, "password") });
     const previousToken = await readSessionToken();
-    const session = await signIn({ ...input, ip: await clientIp() });
+    const chosen = await getChosenLocale();
+    const session = await signIn({ ...input, ip: await clientIp(), locale: chosen ?? undefined });
     // A browser holds one session: the one it had before, if any, ends here.
     await signOut(previousToken);
     await setSessionCookie(session);
+    // A browser that never chose a language takes the one of the account.
+    if (!chosen && session.locale) await writeLocaleCookie(session.locale);
     destination =
       session.next === "second_factor"
         ? SECOND_FACTOR_PATH
@@ -81,9 +88,10 @@ export async function signOutAction(): Promise<void> {
 export async function signOutElsewhereAction(): Promise<FormState> {
   try {
     const ended = await revokeOtherSessions(await getPrincipal());
+    const { t } = await getI18n();
     return {
       status: "done",
-      message: ended === 0 ? "Aucune autre session n’était ouverte." : `Sessions fermées sur les autres appareils : ${ended}.`,
+      message: ended === 0 ? t.security.noOtherSessions : fill(t.security.otherSessionsClosed, { count: ended }),
     };
   } catch (error) {
     return toFormError(error);
@@ -115,7 +123,7 @@ export async function beginEnrollmentAction(): Promise<EnrollmentState> {
     const { secret, uri } = await beginSecondFactorEnrollment(await getPrincipal(), secondFactorDependencies());
     return { step: "confirm", secret, uri };
   } catch (error) {
-    const failure = toFormError(error);
+    const failure = await toFormError(error);
     return { step: "start", error: failure.status === "error" ? failure.message : undefined };
   }
 }
@@ -128,7 +136,7 @@ export async function confirmEnrollmentAction(previous: EnrollmentState, formDat
     const { recoveryCodes } = await confirmSecondFactorEnrollment(await getPrincipal(), code, secondFactorDependencies());
     return { step: "done", recoveryCodes };
   } catch (error) {
-    const failure = toFormError(error);
+    const failure = await toFormError(error);
     const fieldError = failure.status === "error" ? failure.fieldErrors.code?.join(" ") : undefined;
     return { ...previous, error: fieldError ?? (failure.status === "error" ? failure.message : undefined) };
   }
@@ -149,10 +157,7 @@ export async function requestPasswordResetAction(_previous: FormState, formData:
       { mail: createMailTransport(env), baseUrl: env.APP_URL ?? "http://localhost:3000", defer: after },
     );
     // The same answer whether an account exists or not.
-    return {
-      status: "done",
-      message: "Si un compte existe pour cette adresse, un lien de réinitialisation vient de lui être envoyé.",
-    };
+    return { status: "done", message: (await getI18n()).t.auth.resetLinkSent };
   } catch (error) {
     return toFormError(error);
   }
@@ -194,7 +199,7 @@ export async function changePasswordAction(_previous: FormState, formData: FormD
       confirmation: text(formData, "confirmation"),
     });
     await changePassword(await getPrincipal(), input);
-    return { status: "done", message: "Mot de passe modifié. Les autres sessions de ce compte ont été fermées." };
+    return { status: "done", message: (await getI18n()).t.security.passwordChanged };
   } catch (error) {
     return toFormError(error);
   }

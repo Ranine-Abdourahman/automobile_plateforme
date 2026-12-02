@@ -8,6 +8,7 @@ import type { MailTransport } from "@/core/mail/mail-transport";
 import { hashPassword, verifyAgainstNothing, verifyPassword } from "@/core/security/password-hash";
 import { releaseAttempt, takeAttempt } from "@/core/security/rate-limit";
 import { generateToken, hashToken } from "@/core/security/tokens";
+import { type AccountLocale, isAccountLocale } from "./locale";
 import type { Principal } from "./principal";
 import { assertAccount, revokeSessionsOfUser } from "./sessions";
 import { LIMITS, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_RESET_LINK_MINUTES } from "./settings";
@@ -146,7 +147,7 @@ export async function requestPasswordReset(
 }
 
 async function sendRecoveryLink(email: string, dependencies: RecoveryDependencies, now: Date): Promise<void> {
-  const user = await getDb().user.findUnique({ where: { email }, select: { id: true, status: true } });
+  const user = await getDb().user.findUnique({ where: { email }, select: { id: true, status: true, locale: true } });
   if (!user || user.status !== "ACTIVE") return;
 
   const token = generateToken();
@@ -172,8 +173,26 @@ async function sendRecoveryLink(email: string, dependencies: RecoveryDependencie
 
   // The token exists only here and in the message: it is not stored and not queued.
   const link = new URL(`/reinitialisation/${token}`, dependencies.baseUrl).toString();
-  await dependencies.mail.send({
-    to: email,
+  await dependencies.mail.send({ to: email, ...recoveryMessage(link, isAccountLocale(user.locale) ? user.locale : "fr") });
+}
+
+/** The recovery e-mail, in the language of the account; French when none was chosen. */
+export function recoveryMessage(link: string, locale: AccountLocale): { subject: string; text: string } {
+  if (locale === "en") {
+    return {
+      subject: "Reset your password",
+      text: [
+        "Hello,",
+        "",
+        "A password reset was requested for your account.",
+        `This link is valid for ${PASSWORD_RESET_LINK_MINUTES} minutes and works only once:`,
+        link,
+        "",
+        "If you did not make this request, ignore this message: your password stays unchanged.",
+      ].join("\n"),
+    };
+  }
+  return {
     subject: "Réinitialisation de votre mot de passe",
     text: [
       "Bonjour,",
@@ -184,7 +203,7 @@ async function sendRecoveryLink(email: string, dependencies: RecoveryDependencie
       "",
       "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe reste inchangé.",
     ].join("\n"),
-  });
+  };
 }
 
 const INVALID_LINK = "Ce lien n’est plus valable. Demandez-en un nouveau.";
