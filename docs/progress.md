@@ -1,6 +1,13 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 2 décembre 2026 (lot 06 fait ; lot 05 à faire valider par le porteur).
+Dernière mise à jour : 2 décembre 2026 (lots 07 et 08 écrits et testés ; désactivés tant que CT-07 n'est pas fixée).
+
+## État au 2 décembre 2026 — lots 07 et 08
+
+Acceptation, invitation par lien, code de vérification et session restreinte d'inscription sont
+écrits et couverts par les tests. Ils restent **désactivés** tant que les quatre paramètres de
+CT-07 ne sont pas enregistrés (`pnpm settings:onboarding`) : le porteur n'a pas encore choisi de
+valeurs, et aucune n'est écrite dans le code. Détail dans le journal (« Prompts 07 et 08 »).
 
 ## État au 2 décembre 2026 — lot 06
 
@@ -131,8 +138,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
 | 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 26 novembre 2026 ; points restants faits le 2 décembre 2026, reste à faire valider (voir « État au 2 décembre 2026 ») |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Fait le 2 décembre 2026, à vérifier par le porteur ; les e-mails attendent CT-03 |
-| 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
-| 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Non démarré |
+| 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Écrit et testé le 2 décembre 2026 ; désactivé tant que CT-07 n'est pas fixée ; envoi réel attend CT-03 |
+| 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Écrit et testé le 2 décembre 2026 ; désactivé tant que CT-07 n'est pas fixée |
 | 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Non démarré |
 | 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Non démarré |
 | 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Non démarré |
@@ -189,6 +196,77 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 2 décembre 2026 — Prompts 07 et 08, invitation et code de vérification
+
+**Décision CT-07** : demandée au porteur le 2 décembre 2026, sans réponse (« pas de préférence »).
+Aucune valeur n'est donc écrite. Les quatre paramètres (durée du lien en heures, durée du code en
+minutes, essais par code, secondes entre deux codes) se lisent dans `platform_settings` ; tant que
+l'un manque, l'acceptation, l'invitation et le code sont refusés avec un message, et la fiche de la
+candidature le dit. Ils s'enregistrent par `pnpm settings:onboarding <h> <min> <essais> <s>`
+(bornes techniques contre les fautes de frappe : 1-720 h, 1-60 min, 1-10 essais, 0-3600 s), avec
+une trace d'audit. L'écran de réglage est le lot 23.
+
+**Changements**
+
+- Lot 07 (`src/modules/admissions/invitations.ts`) : premier accord (`ACCEPTED`, auteur et date),
+  qui crée une invitation et la place en file d'envoi ; aucune société ni compte vendeur n'est
+  créé. Nouveau lien (révoque le précédent et son code ; possible tant que le dossier n'est pas
+  soumis) ; révocation. Le jeton n'est jamais stocké : son empreinte en base, et une copie chiffrée
+  (AES-GCM, liée à l'invitation) dans l'événement, que le gestionnaire déchiffre au moment de
+  l'envoi. Un lien révoqué avant son envoi n'est pas envoyé.
+- Page du lien `/inscription-vendeur/<jeton>` : un lien inconnu, expiré, révoqué ou déjà utilisé
+  affiche la même page, avec la démarche pour en obtenir un nouveau. Adresse et référent non
+  transmis (`noindex`, `no-referrer`).
+- Lot 08 : ressaisie de l'adresse de la demande (une autre est refusée), puis code à six chiffres
+  envoyé à cette adresse. Empreinte HMAC du code avec la clé du serveur ; copie chiffrée dans
+  l'événement seulement. Délai entre deux codes ; un nouveau code invalide l'ancien ; essais
+  comptés et plafonnés ; expiration. Essais limités par adresse réseau et par lien.
+- Code juste : consommé dans l'écriture même qui vérifie qu'il est encore valable, lien utilisé,
+  société créée au statut « Inscription en cours » si elle n'existe pas, session restreinte ouverte
+  (cookie `inscription`, propre à elle). Ni l'OTP ni le lien n'activent un vendeur.
+- Page `/inscription-vendeur/dossier` : la candidature vient de la session, jamais de l'adresse ;
+  le formulaire complet est le lot 09. « Quitter » ferme la session en base.
+- Reprise après expiration de la session : l'administrateur envoie un nouveau lien ; la société et
+  le brouillon sont conservés (testé).
+- Administration : « Accepter et envoyer l'invitation », « Envoyer un nouveau lien », « Révoquer le
+  lien en cours », chacun avec confirmation ; liste des invitations et état de l'inscription.
+
+**Fichiers concernés** : `src/modules/admissions/` (`invitations.ts`, `onboarding-settings.ts`
+nouveaux ; `events.ts`, `review.ts`, `index.ts`), `src/modules/identity/` (`sessions.ts`,
+`settings.ts`, `index.ts`), `src/modules/event-handlers.ts`, `src/core/security/tokens.ts`,
+`src/core/errors/app-error.ts`, `src/app/_auth/session.ts`, `src/app/(public)/inscription-vendeur/`
+(nouveau), `src/app/admin/candidatures/[id]/`, les dictionnaires, `server-messages.ts`,
+`scripts/set-onboarding-settings.ts`, `package.json` (script `settings:onboarding`),
+`tests/integration/admissions/invitations.test.ts` (nouveau), `tests/unit/server-messages.test.ts`.
+Aucune migration : les tables existaient depuis le lot 03. Aucune dépendance ajoutée.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| Tests (`pnpm check`) | 790 réussis, 48 fichiers (23 nouveaux pour ces lots) |
+| `pnpm typecheck`, `pnpm lint`, `pnpm build` | Réussis ; routes `/inscription-vendeur/[token]` et `/inscription-vendeur/dossier` |
+| Gardes « code encore valable » et « lien encore actif » retirées exprès | Le test des deux vérifications simultanées échoue (deux sessions) ; gardes remises |
+| Paramètres CT-07 absents | Acceptation refusée, candidature et invitations inchangées |
+
+Le premier `pnpm check` a échoué à cause d'un outil local temporaire (lecture du lien en file pour
+un essai au navigateur), compilé par le build ; l'outil a été supprimé, puis typecheck et build
+relancés avec succès.
+
+**Limites**
+
+- **Non vu dans le navigateur** : la vérification au navigateur a été interrompue pour valider le
+  travail. Les parcours sont couverts par les tests d'intégration seulement.
+- Désactivé tant que CT-07 n'est pas fixée ; aucun e-mail ne part tant que CT-03 est ouvert (le
+  lien et le code ne peuvent donc pas encore atteindre un candidat réel).
+- La copie chiffrée du jeton ou du code reste dans l'événement après l'envoi ; elle ne se lit
+  qu'avec la clé du serveur.
+- La session restreinte dure au plus 8 heures et se ferme après 60 minutes d'inactivité (réglages
+  techniques de `identity/settings.ts`, pas CT-07).
+
+**Prochaine étape** : fixer CT-07 (`pnpm settings:onboarding`), vérifier le parcours au navigateur,
+puis le lot 09 (dossier complet et validation finale).
 
 ### 2 décembre 2026 — Prompt 06, candidature publique des vendeurs
 

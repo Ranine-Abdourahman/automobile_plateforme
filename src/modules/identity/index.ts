@@ -6,7 +6,14 @@ export { ANONYMOUS } from "./principal";
 export type { AccountPrincipal, AdminPrincipal, Principal, SellerPrincipal } from "./principal";
 export { assertActiveSeller, assertAdministrator, assertCan, can, sellerAccessFor } from "./policies";
 export type { SellerAccess } from "./policies";
-export { resolveOnboardingSession, resolvePrincipal, revokeOtherSessions, signOut } from "./sessions";
+export {
+  createOnboardingSession,
+  endOnboardingSession,
+  resolveOnboardingSession,
+  resolvePrincipal,
+  revokeOtherSessions,
+  signOut,
+} from "./sessions";
 export type { IssuedSession } from "./sessions";
 export { signIn } from "./sign-in";
 export type { SignInInput, SignInResult } from "./sign-in";

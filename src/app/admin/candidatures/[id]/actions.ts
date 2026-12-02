@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { type FormState, toFormError } from "@/app/_auth/form-state";
 import { getPrincipal } from "@/app/_auth/session";
 import { getI18n } from "@/app/_i18n/locale";
-import { addApplicationNote, reviewApplication } from "@/modules/admissions";
+import { ValidationError } from "@/core/errors/app-error";
+import { acceptApplication, addApplicationNote, resendInvitation, reviewApplication, revokeInvitation } from "@/modules/admissions";
 
 const text = (formData: FormData, name: string): string => {
   const value = formData.get(name);
@@ -24,6 +25,24 @@ export async function addNoteAction(applicationId: string, _previous: FormState,
     return toFormError(error, locale);
   }
   revalidatePath(`/admin/candidatures/${applicationId}`);
+  return { status: "done", message: t.admin.review.done };
+}
+
+/** Lot 07: first acceptance, new link, revocation. Each confirmed on the page first. */
+export async function invitationAction(applicationId: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const { locale, t } = await getI18n();
+  try {
+    const principal = await getPrincipal();
+    const action = text(formData, "action");
+    if (action === "accept") await acceptApplication(principal, applicationId, { expected: text(formData, "expected") });
+    else if (action === "resend") await resendInvitation(principal, applicationId);
+    else if (action === "revoke") await revokeInvitation(principal, applicationId);
+    else throw new ValidationError("Action inconnue.");
+  } catch (error) {
+    return toFormError(error, locale);
+  }
+  revalidatePath(`/admin/candidatures/${applicationId}`);
+  revalidatePath("/admin/candidatures");
   return { status: "done", message: t.admin.review.done };
 }
 

@@ -4,7 +4,7 @@ import { ForbiddenError, UnauthorizedError } from "@/core/errors/app-error";
 import { generateToken, hashToken } from "@/core/security/tokens";
 import type { SessionScope, UserRole } from "@/generated/prisma/client";
 import { ANONYMOUS, type AccountPrincipal, type Principal } from "./principal";
-import { ONBOARDING_IDLE_MINUTES, SESSION_LIFETIMES, SESSION_TOUCH_INTERVAL_SECONDS } from "./settings";
+import { ONBOARDING_ABSOLUTE_MINUTES, ONBOARDING_IDLE_MINUTES, SESSION_LIFETIMES, SESSION_TOUCH_INTERVAL_SECONDS } from "./settings";
 
 const MINUTE = 60_000;
 
@@ -33,6 +33,37 @@ export async function createAccountSession(
     },
   });
   return { sessionToken, expiresAt };
+}
+
+/**
+ * Opens the restricted session of a seller registration (lot 08). The caller
+ * has just consumed a valid code for this application. The session reaches
+ * this application only and belongs to no account: it gives no seller right.
+ */
+export async function createOnboardingSession(tx: DbTransaction, sellerApplicationId: string, now: Date): Promise<IssuedSession> {
+  const sessionToken = generateToken();
+  const expiresAt = new Date(now.getTime() + ONBOARDING_ABSOLUTE_MINUTES * MINUTE);
+  await tx.session.create({
+    data: {
+      scope: "SELLER_ONBOARDING",
+      sellerApplicationId,
+      tokenHash: hashToken(sessionToken),
+      authenticatedAt: now,
+      lastSeenAt: now,
+      createdAt: now,
+      expiresAt,
+    },
+  });
+  return { sessionToken, expiresAt };
+}
+
+/** Ends a restricted registration session. Unknown or already ended tokens are ignored. */
+export async function endOnboardingSession(sessionToken: string | undefined, now: Date = new Date()): Promise<void> {
+  if (!sessionToken) return;
+  await getDb().session.updateMany({
+    where: { tokenHash: hashToken(sessionToken), scope: "SELLER_ONBOARDING", revokedAt: null },
+    data: { revokedAt: now, revokeReason: "sign_out" },
+  });
 }
 
 /**

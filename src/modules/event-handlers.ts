@@ -9,8 +9,9 @@ import { admissionEventHandlers } from "@/modules/admissions";
  * here, with the services they need.
  */
 export function buildEventHandlers(): OutboxHandlers {
-  const mail = createMailTransport(getEnv());
+  const env = getEnv();
+  const mail = createMailTransport(env);
   return {
-    ...admissionEventHandlers({ mail }),
+    ...admissionEventHandlers({ mail, encryptionKey: env.AUTH_ENCRYPTION_KEY, baseUrl: env.APP_URL }),
   };
 }

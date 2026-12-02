@@ -61,6 +61,27 @@ const EXACT: Record<string, string> = {
   "Indiquez les informations demandées.": "Say what information is needed.",
   "Cette action n’est pas possible dans l’état actuel de la candidature.": "This action is not possible in the current state of the application.",
   "Cette candidature a changé entre-temps. Rechargez la page.": "This application changed in the meantime. Please reload the page.",
+  // src/modules/admissions (invitation and code, lots 07 and 08)
+  "La clé de chiffrement du serveur n’est pas configurée.": "The server encryption key is not configured.",
+  "Les paramètres de sécurité de l’invitation et du code (décision CT-07) ne sont pas encore fixés.":
+    "The security settings of the invitation and of the code (decision CT-07) are not set yet.",
+  "Ce lien d’inscription n’est plus valable. Contactez notre équipe pour en recevoir un nouveau.":
+    "This registration link is no longer valid. Contact our team to receive a new one.",
+  "Une invitation vient d’être envoyée pour cette candidature. Rechargez la page.":
+    "An invitation has just been sent for this application. Please reload the page.",
+  "Une invitation ne s’envoie qu’à une candidature acceptée.": "An invitation is sent to an accepted application only.",
+  "Le dossier a déjà été soumis : une nouvelle invitation n’est plus utile.":
+    "The file has already been submitted: a new invitation is no longer needed.",
+  "Cette invitation a changé entre-temps. Rechargez la page.": "This invitation changed in the meantime. Please reload the page.",
+  "Aucune invitation en cours pour cette candidature.": "No invitation is in progress for this application.",
+  "Cette adresse ne correspond pas à celle de la demande.": "This address does not match the one of the application.",
+  "Un code vient d’être envoyé. Consultez votre messagerie avant d’en demander un autre.":
+    "A code has just been sent. Check your mailbox before asking for another one.",
+  "Le code comporte six chiffres.": "The code has six digits.",
+  "Aucun code n’est en cours : demandez-en un.": "No code is in progress: ask for one.",
+  "Ce code a expiré : demandez-en un nouveau.": "This code has expired: ask for a new one.",
+  "Trop d’essais pour ce code : demandez-en un nouveau.": "Too many attempts for this code: ask for a new one.",
+  "Code incorrect. Ce code ne fonctionne plus : demandez-en un nouveau.": "Wrong code. This code no longer works: ask for a new one.",
   // src/app/_auth/actions.ts (form validation)
   "L’adresse e-mail est obligatoire.": "The e-mail address is required.",
   "Adresse e-mail trop longue.": "E-mail address too long.",
@@ -86,6 +107,14 @@ const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = 
   {
     french: /^Le mot de passe ne peut pas dépasser (\d+) caractères\.$/,
     english: (count) => `The password cannot be longer than ${count} characters.`,
+  },
+  {
+    french: /^Code incorrect\. Essais restants : (\d+)\.$/,
+    english: (left) => `Wrong code. Attempts left: ${left}.`,
+  },
+  {
+    french: /^Nombre entier entre (\d+) et (\d+) attendu\.$/,
+    english: (min, max) => `A whole number between ${min} and ${max} is expected.`,
   },
   {
     french: /^La note ne peut pas dépasser (\d+) caractères\.$/,

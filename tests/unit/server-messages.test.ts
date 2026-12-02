@@ -18,6 +18,7 @@ const NOT_SHOWN = new Set([
   "Une réinitialisation du mot de passe a été demandée pour votre compte.",
   "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe reste inchangé.",
   "Votre demande a bien été reçue. Notre équipe vous contactera afin d’étudier votre candidature.",
+  "Votre compte vendeur ne sera actif qu’après la validation de votre dossier complet par notre équipe.",
 ]);
 
 function filesUnder(dir: string): string[] {

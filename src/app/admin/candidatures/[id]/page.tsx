@@ -10,9 +10,9 @@ import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
 import type { SellerApplicationStatus } from "@/generated/prisma/client";
-import { NOTE_CHANNELS, availableReviewActions, getApplicationReview } from "@/modules/admissions";
+import { NOTE_CHANNELS, availableReviewActions, getApplicationReview, invitationActions, readOnboardingSettings } from "@/modules/admissions";
 import { applicationTone } from "../status-tone";
-import { addNoteAction, reviewAction } from "./actions";
+import { addNoteAction, invitationAction, reviewAction } from "./actions";
 import { NoteForm, ReviewActionForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -38,6 +38,9 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
   const statusLabel = (status: string) => t.admin.applicationStatus[status as SellerApplicationStatus] ?? status;
   const common = { errorPrefix: t.common.errorPrefix, pending: t.common.pending, cancel: t.form.cancel };
   const actions = availableReviewActions(application.status);
+  const invitation = invitationActions(application);
+  const settings = await readOnboardingSettings();
+  const now = new Date();
   const emailLabel = (type: string) => (words.emailTypes as Record<string, string>)[type] ?? type;
 
   return (
@@ -83,6 +86,24 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
         </Panel>
 
         <Panel id="actions" title={words.actions}>
+          {invitation.accept &&
+            (settings ? (
+              <ReviewActionForm
+                action={invitationAction.bind(null, application.id)}
+                reviewAction="accept"
+                expected={application.status}
+                title={words.accept}
+                note={words.acceptNote}
+                submitLabel={words.accept}
+                confirm={{ title: words.acceptConfirmTitle, body: words.acceptConfirmBody, confirmLabel: words.acceptConfirm }}
+                words={common}
+              />
+            ) : (
+              <p role="note" className="flex items-start gap-2 rounded-xl border-2 border-brand-navy bg-brand-orange-tint p-3 text-sm font-semibold">
+                <Icon name="alert" className="mt-0.5 size-4" />
+                {words.settingsMissing}
+              </p>
+            ))}
           {actions.length === 0 ? (
             <p className="text-sm text-ink-soft">{words.noActions}</p>
           ) : (
@@ -124,12 +145,74 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
               )}
             </div>
           )}
-          <p className="flex items-start gap-2 text-sm text-ink-soft">
-            <Icon name="alert" className="mt-0.5 size-4" />
-            {words.acceptLater}
-          </p>
         </Panel>
       </div>
+
+      <Panel id="invitations" title={words.invitations}>
+        {application.company && (
+          <p className="text-sm font-semibold">
+            {fill(words.companyStatus, { status: t.seller.status[application.company.status].label })}
+          </p>
+        )}
+        {application.invitations.length === 0 ? (
+          <p className="text-sm text-ink-soft">{words.noInvitations}</p>
+        ) : (
+          <ul className="flex flex-col gap-3 text-sm">
+            {application.invitations.map((item) => {
+              const shown = item.status === "SENT" && item.expiresAt <= now ? "EXPIRED" : item.status;
+              return (
+                <li key={item.id} className="flex flex-col gap-1 rounded-xl border border-line p-3">
+                  <span>
+                    <Badge tone={shown === "SENT" ? "blue" : shown === "CONSUMED" ? "navy" : "neutral"}>{words.invitationStatus[shown]}</Badge>
+                  </span>
+                  <span className="text-ink-soft">
+                    {fill(words.invitationLine, {
+                      created: formatDateTime(item.createdAt, locale),
+                      name: item.createdBy.fullName,
+                      expires: formatDateTime(item.expiresAt, locale),
+                    })}
+                  </span>
+                  {item.consumedAt && <span>{fill(words.invitationUsed, { date: formatDateTime(item.consumedAt, locale) })}</span>}
+                  {item.revokedAt && <span>{fill(words.invitationRevoked, { date: formatDateTime(item.revokedAt, locale) })}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {(invitation.resend || invitation.revoke) && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {invitation.resend &&
+              (settings ? (
+                <ReviewActionForm
+                  action={invitationAction.bind(null, application.id)}
+                  reviewAction="resend"
+                  expected={application.status}
+                  title={words.resend}
+                  note={words.resendNote}
+                  submitLabel={words.resend}
+                  confirm={{ title: words.resendConfirmTitle, body: words.resendConfirmBody, confirmLabel: words.resendConfirm }}
+                  words={common}
+                />
+              ) : (
+                <p role="note" className="text-sm font-semibold">
+                  {words.settingsMissing}
+                </p>
+              ))}
+            {invitation.revoke && (
+              <ReviewActionForm
+                action={invitationAction.bind(null, application.id)}
+                reviewAction="revoke"
+                expected={application.status}
+                title={words.revoke}
+                submitLabel={words.revoke}
+                tone="secondary"
+                confirm={{ title: words.revokeConfirmTitle, body: words.revokeConfirmBody, confirmLabel: words.revokeConfirm }}
+                words={common}
+              />
+            )}
+          </div>
+        )}
+      </Panel>
 
       <Panel id="notes" title={words.notes}>
         <p className="flex items-start gap-2 rounded-xl border border-brand-navy bg-brand-orange-tint p-3 text-sm font-semibold">

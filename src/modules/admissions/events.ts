@@ -1,4 +1,6 @@
 import { getDb } from "@/core/db/client";
+import { ServiceUnavailableError } from "@/core/errors/app-error";
+import { decryptSecret } from "@/core/security/secret-box";
 import type { OutboxEventEnvelope, OutboxHandlers } from "@/core/events/outbox";
 import type { MailMessage, MailTransport } from "@/core/mail/mail-transport";
 
@@ -13,6 +15,13 @@ export const APPLICATION_EVENTS = {
   infoRequested: "admissions.application.info_requested",
   /** An administrator rejected the application: the decision and its reason are e-mailed. */
   rejected: "admissions.application.rejected",
+} as const;
+
+export const INVITATION_EVENTS = {
+  /** An invitation link was created: it is e-mailed to the address of the application. */
+  sent: "admissions.invitation.sent",
+  /** A code was asked on the page of the link: it is e-mailed to the same address. */
+  codeRequested: "admissions.invitation.code_requested",
 } as const;
 
 export type ApplicantLocale = "fr" | "en";
@@ -64,6 +73,44 @@ export function applicantMessage(
   };
 }
 
+/** The invitation and the code. The link and the code appear here only, never in a log. */
+export function onboardingMessage(
+  kind: "invitation" | "code",
+  application: { companyName: string; locale: string | null },
+  secret: { link?: string; code?: string; validUntil: Date },
+): Omit<MailMessage, "to"> {
+  const locale = localeOf(application.locale);
+  const when = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Djibouti" }).format(secret.validUntil);
+  if (locale === "en") {
+    if (kind === "invitation") {
+      return {
+        subject: "Complete your seller registration",
+        text:
+          `Hello,\n\nOur team accepted the application of ${application.companyName}. To complete your registration, open this personal link:\n\n${secret.link}\n\n` +
+          `It works until ${when} (Djibouti time). You will type the e-mail address of your application again, then a code sent to it.\n\n` +
+          "Your seller account will be active only after our team validates your complete file.",
+      };
+    }
+    return {
+      subject: "Your verification code",
+      text: `Hello,\n\nYour verification code is: ${secret.code}\n\nIt works until ${when} (Djibouti time). Never give it to anyone, including our team.`,
+    };
+  }
+  if (kind === "invitation") {
+    return {
+      subject: "Complétez votre inscription vendeur",
+      text:
+        `Bonjour,\n\nNotre équipe a accepté la candidature de ${application.companyName}. Pour compléter votre inscription, ouvrez ce lien personnel :\n\n${secret.link}\n\n` +
+        `Il fonctionne jusqu’au ${when} (heure de Djibouti). Vous ressaisirez l’adresse e-mail de votre demande, puis un code envoyé à cette adresse.\n\n` +
+        "Votre compte vendeur ne sera actif qu’après la validation de votre dossier complet par notre équipe.",
+    };
+  }
+  return {
+    subject: "Votre code de vérification",
+    text: `Bonjour,\n\nVotre code de vérification est : ${secret.code}\n\nIl fonctionne jusqu’au ${when} (heure de Djibouti). Ne le communiquez à personne, pas même à notre équipe.`,
+  };
+}
+
 function applicationIdOf(event: OutboxEventEnvelope): string {
   const payload = event.payload as { applicationId?: unknown } | null;
   if (typeof payload?.applicationId !== "string") throw new Error(`Event ${event.id} carries no application.`);
@@ -88,8 +135,49 @@ async function loadApplication(id: string) {
  * transport refuses: the event is retried, then marked failed, and the
  * administration shows it. The application itself is never affected.
  */
-export function admissionEventHandlers(dependencies: { mail: MailTransport }): OutboxHandlers {
+export function admissionEventHandlers(dependencies: { mail: MailTransport; encryptionKey?: string; baseUrl?: string }): OutboxHandlers {
+  const key = () => {
+    if (!dependencies.encryptionKey) throw new ServiceUnavailableError("encryption");
+    return dependencies.encryptionKey;
+  };
+  const field = (event: OutboxEventEnvelope, name: string): string => {
+    const value = (event.payload as Record<string, unknown> | null)?.[name];
+    if (typeof value !== "string") throw new Error(`Event ${event.id} carries no ${name}.`);
+    return value;
+  };
+
   return {
+    async [INVITATION_EVENTS.sent](event) {
+      const invitationId = field(event, "invitationId");
+      const invitation = await getDb().sellerInvitation.findUniqueOrThrow({
+        where: { id: invitationId },
+        select: { status: true, expiresAt: true, application: { select: { email: true, companyName: true, locale: true } } },
+      });
+      // A link revoked or replaced before it left is not sent at all.
+      if (invitation.status !== "SENT") return;
+      const token = decryptSecret(field(event, "sealedToken"), key(), invitationId);
+      const link = new URL(`/inscription-vendeur/${token}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
+      await dependencies.mail.send({
+        to: invitation.application.email,
+        ...onboardingMessage("invitation", invitation.application, { link, validUntil: invitation.expiresAt }),
+      });
+    },
+
+    async [INVITATION_EVENTS.codeRequested](event) {
+      const challengeId = field(event, "challengeId");
+      const challenge = await getDb().otpChallenge.findUniqueOrThrow({
+        where: { id: challengeId },
+        select: { email: true, expiresAt: true, consumedAt: true, invalidatedAt: true, invitation: { select: { application: { select: { companyName: true, locale: true } } } } },
+      });
+      // A code already replaced or used is not worth sending.
+      if (challenge.consumedAt || challenge.invalidatedAt || !challenge.invitation) return;
+      const code = decryptSecret(field(event, "sealedCode"), key(), challengeId);
+      await dependencies.mail.send({
+        to: challenge.email,
+        ...onboardingMessage("code", challenge.invitation.application, { code, validUntil: challenge.expiresAt }),
+      });
+    },
+
     async [APPLICATION_EVENTS.received](event) {
       const application = await loadApplication(applicationIdOf(event));
       // The administrators first: a second delivery finds the same key and adds nothing.

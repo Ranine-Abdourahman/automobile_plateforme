@@ -10,6 +10,7 @@ import {
   type IssuedSession,
   type Principal,
   type SellerPrincipal,
+  resolveOnboardingSession,
   resolvePrincipal,
 } from "@/modules/identity";
 
@@ -20,6 +21,12 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
  * refuses it unless it is Secure, bound to this exact host and to the path "/".
  */
 export const SESSION_COOKIE = IS_PRODUCTION ? "__Host-session" : "session";
+
+/**
+ * The restricted session of a seller registration (lot 08) has its own cookie,
+ * read by its own reader: it never stands in for an account session.
+ */
+export const ONBOARDING_COOKIE = IS_PRODUCTION ? "__Host-inscription" : "inscription";
 
 export const SIGN_IN_PATH = "/connexion";
 export const SECOND_FACTOR_PATH = "/connexion/verification";
@@ -51,6 +58,28 @@ export async function setSessionCookie(session: IssuedSession): Promise<void> {
 
 export async function clearSessionCookie(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+export async function readOnboardingToken(): Promise<string | undefined> {
+  return (await cookies()).get(ONBOARDING_COOKIE)?.value;
+}
+
+/** The registration this browser may complete, checked against the database; anonymous otherwise. */
+export const getOnboardingPrincipal = cache(async (): Promise<Principal> => resolveOnboardingSession(await readOnboardingToken()));
+
+/** Only in a Server Function or a Route Handler. */
+export async function setOnboardingCookie(session: IssuedSession): Promise<void> {
+  (await cookies()).set(ONBOARDING_COOKIE, session.sessionToken, {
+    httpOnly: true,
+    secure: IS_PRODUCTION,
+    sameSite: "lax",
+    path: "/",
+    expires: session.expiresAt,
+  });
+}
+
+export async function clearOnboardingCookie(): Promise<void> {
+  (await cookies()).delete(ONBOARDING_COOKIE);
 }
 
 /**

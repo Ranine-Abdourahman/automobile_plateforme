@@ -73,12 +73,13 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
-export type ExternalService = "mail" | "storage" | "second_factor";
+export type ExternalService = "mail" | "storage" | "second_factor" | "encryption";
 
 const UNAVAILABLE_MESSAGES: Record<ExternalService, string> = {
   mail: "L’envoi d’e-mails n’est pas configuré.",
   storage: "Le stockage des fichiers n’est pas configuré.",
   second_factor: "La double authentification n’est pas configurée sur ce serveur.",
+  encryption: "La clé de chiffrement du serveur n’est pas configurée.",
 };
 
 /** An external service is missing or not configured. Never replaced by a simulated success. */

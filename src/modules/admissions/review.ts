@@ -103,6 +103,19 @@ export async function getApplicationReview(principal: Principal, applicationId: 
       decidedAt: true,
       createdAt: true,
       decidedBy: { select: { fullName: true } },
+      company: { select: { status: true } },
+      invitations: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          status: true,
+          expiresAt: true,
+          createdAt: true,
+          consumedAt: true,
+          revokedAt: true,
+          createdBy: { select: { fullName: true } },
+        },
+      },
       notes: {
         orderBy: { createdAt: "desc" },
         select: { id: true, channel: true, body: true, createdAt: true, author: { select: { fullName: true } } },
@@ -161,6 +174,20 @@ const TO: Record<ReviewAction, SellerApplicationStatus> = {
   request_information: "INFO_REQUESTED",
   reject: "REJECTED",
 };
+
+/** What can be done with the invitation of an application in this state (lot 07). */
+export function invitationActions(application: {
+  status: SellerApplicationStatus;
+  company: { status: string } | null;
+  invitations: { status: string }[];
+}): { accept: boolean; resend: boolean; revoke: boolean } {
+  const registrationOpen = !application.company || application.company.status === "REGISTRATION_IN_PROGRESS";
+  return {
+    accept: ["RECEIVED", "IN_REVIEW", "INFO_REQUESTED"].includes(application.status),
+    resend: application.status === "ACCEPTED" && registrationOpen,
+    revoke: application.invitations.some((invitation) => invitation.status === "SENT"),
+  };
+}
 
 /** The actions an administrator may take on an application in this state. */
 export function availableReviewActions(status: SellerApplicationStatus): ReviewAction[] {

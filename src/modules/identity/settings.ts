@@ -21,6 +21,8 @@ export const SESSION_LIFETIMES: Record<UserRole, SessionLifetime> = {
 
 /** The restricted session of a seller registration ends after this inactivity. */
 export const ONBOARDING_IDLE_MINUTES = 60;
+/** ...and at the latest this long after the code opened it (lot 08). */
+export const ONBOARDING_ABSOLUTE_MINUTES = 8 * 60;
 
 /** `last_seen_at` is written at most this often, not at every request. */
 export const SESSION_TOUCH_INTERVAL_SECONDS = 60;
