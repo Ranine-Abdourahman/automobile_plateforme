@@ -77,6 +77,20 @@ les éléments d'interface.
 | Orange sur blanc | 3,02:1 | Élément d'interface seulement, pas de texte |
 | Orange sur `#F0F6FA` | 2,77:1 | Insuffisant |
 
+Jetons dérivés, ajoutés au lot 05 et mesurés le 26 novembre 2026 (`src/app/globals.css`) :
+
+| Jeton dérivé | Origine | Usage | Ratio mesuré |
+|--------------|---------|-------|--------------|
+| `#0169A3` bleu assombri | Bleu principal | Liens et texte bleu sur fond clair | 5,91:1 sur blanc ; 5,43:1 sur `#F0F6FA` |
+| `#46546A` | Bleu marine éclairci | Texte secondaire, bord des champs | 7,67:1 sur blanc ; 7,04:1 sur `#F0F6FA` |
+| `#DCEDF8` | Bleu principal éclairci | Fond d'étiquette, sous du texte bleu marine | 15,56:1 |
+| `#FBECD6` | Orange éclairci | Fond d'alerte, sous du texte bleu marine | 16,06:1 |
+| `#0B2545` | Bleu marine éclairci | Panneau sur fond bleu marine | Blanc 15,39:1 ; orange 5,10:1 |
+| `#CFDDE8` | Bleu marine éclairci | Filet décoratif des cartes, jamais seul porteur d'une information | 1,39:1 sur blanc |
+
+Les boutons principaux sont en blanc sur bleu marine, l'appel à l'action en bleu marine sur orange :
+le blanc sur bleu principal (3,92:1) n'est pas utilisé pour du texte.
+
 Conséquences : les liens en texte courant sur fond clair demandent un bleu assombri dérivé de
 `#0187CE` ; le texte posé sur de l'orange est en bleu marine ; l'orange ne porte jamais seul une
 information sur fond clair.

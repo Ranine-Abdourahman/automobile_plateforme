@@ -1,0 +1,156 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { getI18n, pickLabel } from "@/app/_i18n/locale";
+import { formatAttributeValue, formatLocation, formatPrice, listingTitle } from "@/app/_ui/format";
+import { Icon } from "@/app/_ui/icons";
+import { Badge, VehicleCard, VehicleVisual } from "@/app/_ui/vehicle-card";
+import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
+import { getPublicListing, searchPublicListings } from "@/modules/catalog";
+
+type Props = { params: Promise<{ reference: string }> };
+
+/** Read once per request, for the title and for the page. A malformed reference is not even looked up. */
+const loadListing = cache(async (reference: string) => (PUBLIC_REFERENCE_PATTERN.test(reference) ? getPublicListing(reference) : null));
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { reference } = await params;
+  const [{ locale, t }, listing] = await Promise.all([getI18n(), loadListing(reference)]);
+  if (!listing) return { title: t.common.notFoundTitle };
+  return { title: listingTitle(listing, pickLabel(listing.categoryLabels, locale)) };
+}
+
+export default async function VehiclePage({ params }: Props) {
+  const { reference } = await params;
+  const [{ locale, t }, listing] = await Promise.all([getI18n(), loadListing(reference)]);
+  // A listing that is not public answers exactly like one that does not exist (CLI-01).
+  if (!listing) notFound();
+
+  const categoryLabel = pickLabel(listing.categoryLabels, locale);
+  const title = listingTitle(listing, categoryLabel);
+  const location = formatLocation(listing.locationCity, listing.locationCountryCode, locale);
+  const similar = (await searchPublicListings({ categoryCode: listing.categoryCode, sort: "recent" }, { page: 1, pageSize: 4 })).items
+    .filter((other) => other.reference !== listing.reference)
+    .slice(0, 3);
+
+  const facts = [
+    { label: t.vehicle.year, value: listing.modelYear ? String(listing.modelYear) : "" },
+    { label: t.catalog.condition, value: listing.condition ? t.vehicle.condition[listing.condition] : "" },
+    { label: t.vehicle.location, value: location },
+    ...listing.attributes.map((attribute) => ({
+      label: pickLabel(attribute.labels, locale, attribute.code),
+      value: formatAttributeValue(attribute, locale, { yes: t.common.yes, no: t.common.no }),
+    })),
+  ].filter((fact) => fact.value);
+
+  return (
+    <div className="page-width flex flex-col gap-8 py-8">
+      <p>
+        <Link href="/vehicules" className="text-link inline-flex items-center gap-1.5 text-sm">
+          <Icon name="arrow-left" className="size-4" />
+          {t.vehicle.backToCatalog}
+        </Link>
+      </p>
+
+      <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+        <div className="flex flex-col gap-8">
+          <figure className="flex flex-col gap-2">
+            <VehicleVisual categoryCode={listing.categoryCode} className="aspect-[16/9] rounded-3xl" />
+            <figcaption className="text-sm text-ink-soft">{t.vehicle.photoPlaceholder}</figcaption>
+          </figure>
+
+          <section aria-labelledby="caracteristiques" className="flex flex-col gap-4">
+            <h2 id="caracteristiques" className="text-2xl font-bold">
+              {t.vehicle.specs}
+            </h2>
+            <div className="overflow-hidden rounded-2xl border border-line">
+            <dl className="-mb-px grid sm:grid-cols-2">
+              {facts.map((fact) => (
+                <div key={fact.label} className="flex items-baseline justify-between gap-4 border-b border-line px-4 py-3 sm:odd:border-r">
+                  <dt className="text-sm text-ink-soft">{fact.label}</dt>
+                  <dd className="text-right font-semibold">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+            </div>
+          </section>
+
+          {listing.description && (
+            <section aria-labelledby="description" className="flex flex-col gap-3">
+              <h2 id="description" className="text-2xl font-bold">
+                {t.vehicle.description}
+              </h2>
+              <p className="max-w-prose whitespace-pre-line leading-relaxed">{listing.description}</p>
+            </section>
+          )}
+
+          <section aria-labelledby="defauts" className="flex flex-col gap-3">
+            <h2 id="defauts" className="text-2xl font-bold">
+              {t.vehicle.knownDefects}
+            </h2>
+            <p className="max-w-prose whitespace-pre-line leading-relaxed">{listing.knownDefects?.trim() || t.vehicle.noDefects}</p>
+          </section>
+        </div>
+
+        <aside className="flex h-fit flex-col gap-5 lg:sticky lg:top-24">
+          <div className="card flex flex-col gap-5 p-6 shadow-card">
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="blue">{categoryLabel}</Badge>
+              {listing.condition && <Badge>{t.vehicle.condition[listing.condition]}</Badge>}
+              <Badge tone={listing.commercialStatus === "AVAILABLE" ? "navy" : "orange"}>{t.vehicle.commercial[listing.commercialStatus]}</Badge>
+            </div>
+            <h1 className="text-3xl font-bold leading-tight">{title}</h1>
+            <div className="flex flex-col gap-1 border-y border-line py-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{t.vehicle.price}</p>
+              <p className="font-display text-4xl font-bold">{listing.price ? formatPrice(listing.price, locale) : t.space.emptyValue}</p>
+              <p className="text-sm leading-relaxed text-ink-soft">{t.vehicle.priceNote}</p>
+            </div>
+            <dl className="flex flex-col gap-3 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <dt className="flex items-center gap-2 text-ink-soft">
+                  <Icon name="building" className="size-4" />
+                  {t.vehicle.seller}
+                </dt>
+                <dd className="text-right font-semibold">{listing.sellerName}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="flex items-center gap-2 text-ink-soft">
+                  <Icon name="file" className="size-4" />
+                  {t.vehicle.reference}
+                </dt>
+                <dd className="font-mono font-semibold">{listing.reference}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl bg-brand-navy p-6 text-surface">
+            <h2 className="text-xl font-bold">{t.vehicle.requestTitle}</h2>
+            <p className="text-sm leading-relaxed text-surface/85">{t.vehicle.requestBody}</p>
+            <p className="flex items-start gap-2 rounded-xl bg-brand-navy-raised p-3 text-sm font-medium">
+              <Icon name="calendar" className="mt-0.5 size-4 text-brand-orange" />
+              <span>
+                <strong className="text-brand-orange">{t.common.comingSoon}.</strong> {t.vehicle.requestSoon}
+              </span>
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      {similar.length > 0 && (
+        <section aria-labelledby="similaires" className="flex flex-col gap-6 border-t border-line pt-8">
+          <h2 id="similaires" className="text-2xl font-bold">
+            {t.vehicle.similar}
+          </h2>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {similar.map((other) => (
+              <li key={other.reference}>
+                <VehicleCard listing={other} locale={locale} t={t} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

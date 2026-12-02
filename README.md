@@ -19,9 +19,10 @@ Le projet se construit lot par lot. L'état réel est dans [docs/progress.md](do
 
 Dernier lot terminé : **lot 04, authentification et contrôle des accès** (22 novembre 2026).
 
-**Point d'arrêt au 24 novembre 2026 : le travail s'arrête après le lot 04. Le lot 05 n'est pas
-commencé, aucun code de ce lot n'est écrit.** La reprise se fait au prompt 05 du Guide de
-réalisation. Le détail est dans [docs/progress.md](docs/progress.md), section « Point d'arrêt ».
+**Au 26 novembre 2026 : le lot 05 (système visuel et navigation) est avancé, pas terminé.** Le site
+public, les trois espaces et la bascule français / anglais existent. Une partie des lots 06 et 12 a
+été écrite en avance pour une présentation. Ce qui reste est listé dans
+[docs/progress.md](docs/progress.md), section « État au 26 novembre 2026 ».
 
 Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 
@@ -31,13 +32,16 @@ Les lots suivent, dans l'ordre, les prompts du Guide de réalisation v2.0.
 | 02 | Architecture et environnement | Fait |
 | 03 | Schéma de données et contraintes | Fait, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | Fait, à vérifier par le porteur |
-| 05 | Système visuel et navigation | Prochain lot, non démarré. Décisions prêtes : français et anglais (BD-11) ; le nom de marque reste un paramètre (BD-12) |
-| 06 à 27 | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
+| 05 | Système visuel et navigation | En cours : écrans et navigation faits, reste à terminer (voir progress.md) |
+| 06 | Candidature publique des vendeurs | Partiel, écrit en avance : formulaire et enregistrement seulement |
+| 12 | Catalogue public et fiches détaillées | Partiel, écrit en avance : lecture des annonces approuvées |
+| Autres | Voir [docs/progress.md](docs/progress.md) | Non démarrés |
 
 Ce qui existe : le socle technique, la base de données (47 tables et les règles qu'elle applique
 elle-même), des données fictives, la connexion des trois rôles avec leurs espaces et la matrice
-des droits appliquée côté serveur. Aucun service métier (annonces, commandes, paiements) n'existe
-encore.
+des droits appliquée côté serveur, le site public (accueil, catalogue en lecture, fiches, candidature
+vendeur) en français et en anglais. Aucun service de vente (devis, commandes, paiements) n'existe
+encore ; les annonces affichées sont les véhicules fictifs de `pnpm db:seed`.
 
 Pour reprendre le projet sur un nouveau poste :
 

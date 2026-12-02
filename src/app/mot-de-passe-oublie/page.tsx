@@ -1,24 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requestPasswordResetAction } from "@/app/_auth/actions";
+import { getI18n } from "@/app/_i18n/locale";
 import { ActionForm, type FormField } from "@/app/_ui/action-form";
 import { AuthShell } from "@/app/_ui/auth-shell";
 
-export const metadata: Metadata = { title: "Mot de passe oublié" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.auth.forgottenTitle };
+}
 
-const FIELDS: FormField[] = [{ name: "email", label: "Adresse e-mail du compte", type: "email", autoComplete: "username" }];
+export default async function ForgottenPasswordPage() {
+  const { t } = await getI18n();
+  const words = t.auth;
+  const fields: FormField[] = [{ name: "email", label: words.accountEmail, type: "email", autoComplete: "username" }];
 
-export default function ForgottenPasswordPage() {
   return (
-    <AuthShell title="Mot de passe oublié">
+    <AuthShell title={words.forgottenTitle}>
+      <p className="text-sm leading-relaxed text-ink-soft">{words.forgottenBody}</p>
+      <ActionForm
+        action={requestPasswordResetAction}
+        fields={fields}
+        submitLabel={words.forgottenSubmit}
+        words={{ errorPrefix: t.common.errorPrefix, pending: t.common.pending }}
+      />
       <p className="text-sm">
-        Indiquez l’adresse de votre compte. Si elle est connue, vous recevrez un lien valable trente minutes pour
-        choisir un nouveau mot de passe.
-      </p>
-      <ActionForm action={requestPasswordResetAction} fields={FIELDS} submitLabel="Recevoir le lien" />
-      <p className="text-sm">
-        <Link href="/connexion" className="underline">
-          Retour à la connexion
+        <Link href="/connexion" className="text-link">
+          {words.backToSignIn}
         </Link>
       </p>
     </AuthShell>

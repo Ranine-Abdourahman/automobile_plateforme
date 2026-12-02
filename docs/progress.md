@@ -1,8 +1,69 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 24 novembre 2026 (point d'arrêt après le prompt 04).
+Dernière mise à jour : 26 novembre 2026 (lot 05 en cours ; écrans écrits pour une présentation).
 
-## Point d'arrêt — 24 novembre 2026
+## État au 26 novembre 2026
+
+Le porteur a demandé, pour une présentation le jour même, tous les écrans du site. Le travail a
+repris au lot 05 et a pris de l'avance sur deux lots pour que les écrans montrent de vraies données.
+**Aucun lot n'est déclaré terminé par ce travail.**
+
+| Lot | Ce qui est fait | Ce qui reste |
+|-----|-----------------|--------------|
+| 05, système visuel et navigation | Jetons de couleur dérivés et mesurés ; composants (boutons, champs, cartes, étiquettes, icônes, cadres public, connexion et espaces) ; en-tête, pied de page, menu de chaque espace ; français et anglais par un cookie ; pages d'attente, d'erreur et 404 ; textes de tous les écrans dans deux dictionnaires | Messages d'erreur du serveur encore en français seulement (`src/core/errors/`, `src/modules/identity/`, `src/app/_auth/actions.ts`) ; e-mail de réinitialisation en français ; `users.locale` toujours non renseignée ; formulaires à étapes et brouillons (UI-06) ; durcissement de la politique de contenu ; parcours au clavier non refait ; choix à faire confirmer par le porteur (voir plus bas) |
+| 06, candidature publique des vendeurs | Page « Devenir vendeur », trois champs, validation, limite de demandes répétées, pas de doublon actif, message exact du cahier, 10 tests | Accusé de réception par e-mail, notification des administrateurs, écran d'administration des candidatures, notes internes, décision (VEN-04 en partie, VEN-05) |
+| 12, catalogue public et fiches | Lecture des annonces approuvées de vendeurs actifs ; filtres catégorie, texte, état ; tris ; pagination ; fiche détaillée ; 8 tests | Photos (lot 11), filtres restants de CLI-02 (année, prix, devise, énergie, transmission, localisation, disponibilité, attributs), inspection (CLI-04), délai estimatif, ouverture à l'indexation |
+| 13, compte client | Tableau de bord vide : aucun chiffre affiché | Tout le lot |
+| Espace vendeur | Tableau de bord et liste « Mes annonces » en lecture seule | Création et modification d'annonces (lots 10 et 11), dossier (lot 09) |
+| Administration | Vue d'ensemble : cinq compteurs lus en base et dernières candidatures | Chaque file de travail, avec son lot |
+
+Choix techniques pris pour avancer, **à confirmer par le porteur** (le point d'arrêt du 24 novembre
+les laissait ouverts) :
+
+- **Langue** : portée par un cookie (`locale`), pas par l'adresse. Les adresses existantes ne
+  changent pas. Conséquence : une page n'a qu'une adresse pour les deux langues.
+- **Bibliothèque de composants** : aucune. Composants écrits pour le projet avec Tailwind ; aucune
+  dépendance ajoutée.
+- **Police** : celle du système (Segoe UI sous Windows). Aucune police téléchargée.
+- **Marque** : un signe dessiné pour le projet (deux bandes inclinées, bleu et orange, sur fond bleu
+  marine), sans rapport avec l'image de référence (UI-02). Le nom reste `APP_NAME`.
+- **Photos** : aucune n'existe. Chaque annonce montre un dessin de sa catégorie, et la fiche le dit.
+
+Les rubriques qui n'existent pas encore apparaissent dans les menus avec la mention « À venir » et
+ne mènent nulle part. Aucun écran n'affiche de donnée inventée : les six véhicules sont ceux de
+`pnpm db:seed`, marqués « Démo ».
+
+Fichiers : `src/app/globals.css`, `src/app/_i18n/`, `src/app/_ui/`, `src/app/(public)/`,
+`src/app/vendeur/annonces/`, les pages existantes de `src/app/`, `src/modules/catalog/`,
+`src/modules/admissions/`, `tests/integration/catalog/`, `tests/integration/admissions/`. Aucune
+migration, aucune dépendance ajoutée.
+
+Vérifications du 26 novembre 2026 : `pnpm check` (typecheck, lint, tests, build) se termine avec le
+code de sortie 0 ; 698 tests réussis dans 41 fichiers, soit les 680 du lot 04 et 18 nouveaux
+(catalogue public et candidature vendeur) ; le build liste les 16 routes. Une retouche de mise en
+forme de la fiche véhicule a suivi, vérifiée par typecheck et lint seulement.
+
+Vu dans le navigateur de l'application (Chromium), en développement (`next dev`) : accueil,
+catalogue filtré par catégorie et trié, fiche d'un véhicule, référence inconnue (404), « Devenir
+vendeur » (deux refus avec message près du champ et saisie conservée, puis une demande acceptée),
+connexion du vendeur fictif, tableau de bord et annonces du vendeur, `/admin` refusé au vendeur
+(404), sécurité du compte, connexion du client fictif et son tableau de bord, bascule en anglais,
+largeur de téléphone (375 px) sans défilement horizontal sur l'accueil, l'espace vendeur et une
+fiche. **Non vu** : le tableau de bord de l'administration (il faut un administrateur avec son
+application d'authentification ; ses trois lectures en base ont été exécutées à part), les pages
+de récupération d'accès et de double authentification dans leur nouvelle mise en forme, la largeur
+tablette, le build de production dans le navigateur, un autre navigateur.
+
+Poste de travail : sur ce poste, les dépendances étaient incomplètes (serveur PostgreSQL local
+absent) ; `pnpm install --frozen-lockfile` les a rétablies, puis `pnpm db:start`, `pnpm db:deploy`
+et `pnpm db:seed` ont préparé une base neuve. `SEED_DEMO_PASSWORD` a été ajouté au fichier `.env`
+local pour pouvoir se connecter avec les comptes fictifs. Node est en 22.17.1, sous la version
+demandée (22.18.0) : avertissement seulement. Un fichier `package-lock.json` non suivi traîne à la
+racine ; le projet utilise pnpm. La base de développement contient une candidature d'essai,
+« Auto Test SARL ».
+
+
+## Point d'arrêt — 24 novembre 2026 (historique)
 
 Le travail s'arrête ici après le lot 04. La suite est reprise par la collaboratrice du porteur.
 
@@ -42,14 +103,14 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 02 | Architecture et environnement | 01 | CT-02, CT-06 tranchés ; CT-03 et CT-04 restent ouverts sans bloquer | Fait le 18 novembre 2026, à vérifier par le porteur |
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
-| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | Non démarré : prochain lot |
-| 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Non démarré |
+| 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 26 novembre 2026 : voir « État au 26 novembre 2026 » |
+| 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Partiel, écrit en avance le 26 novembre 2026 |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Non démarré |
 | 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Non démarré |
 | 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Non démarré |
 | 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Non démarré |
-| 12 | Catalogue public et fiches détaillées | 11 | Aucune | Non démarré |
+| 12 | Catalogue public et fiches détaillées | 11 | Aucune | Partiel, écrit en avance le 26 novembre 2026 (lecture seule) |
 | 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Non démarré |
 | 14 | Réservations et commandes concurrentes | 13 | BD-05 | Bloqué par décision |
 | 15 | Encaissements de la plateforme | 14 | BD-03 | Bloqué par décisions |

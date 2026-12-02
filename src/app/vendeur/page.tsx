@@ -1,70 +1,72 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireSeller } from "@/app/_auth/session";
-import { AccountShell } from "@/app/_ui/account-shell";
-import { type SellerPrincipal, sellerAccessFor } from "@/modules/identity";
+import { getI18n } from "@/app/_i18n/locale";
+import { AccountShell, Panel, StatCard } from "@/app/_ui/account-shell";
+import { Icon } from "@/app/_ui/icons";
+import { Badge } from "@/app/_ui/vehicle-card";
+import { listSellerVehicles } from "@/modules/catalog";
+import { type SellerAccess, sellerAccessFor } from "@/modules/identity";
 
-export const metadata: Metadata = { title: "Espace vendeur" };
+const RIGHTS: Array<keyof SellerAccess> = ["viewDossier", "editDossier", "viewOperations", "publish", "sell"];
 
-const STATUS: Record<SellerPrincipal["companyStatus"], { label: string; explanation: string }> = {
-  REGISTRATION_IN_PROGRESS: {
-    label: "Inscription en cours",
-    explanation: "Complétez votre dossier puis soumettez-le. Vous ne pouvez pas encore publier ni vendre.",
-  },
-  PENDING_VALIDATION: {
-    label: "En attente de validation",
-    explanation:
-      "Votre inscription est terminée. Votre compte est en attente de validation par notre équipe. Vous recevrez un e-mail dès son activation.",
-  },
-  CHANGES_REQUESTED: {
-    label: "Corrections demandées",
-    explanation: "Notre équipe attend des corrections sur votre dossier. Modifiez-le puis soumettez-le à nouveau.",
-  },
-  ACTIVE: {
-    label: "Compte actif",
-    explanation: "Vous pouvez gérer votre catalogue et vos ventes. Chaque annonce est examinée avant publication.",
-  },
-  SUSPENDED: {
-    label: "Compte suspendu",
-    explanation:
-      "Vous pouvez consulter votre dossier, vos ventes passées, vos reversements et vos documents. Vous ne pouvez plus créer d’annonce ni de vente. Notre équipe termine vos commandes en cours.",
-  },
-  REJECTED: {
-    label: "Dossier refusé",
-    explanation: "Vous pouvez consulter votre dossier. Vous ne pouvez ni publier ni vendre.",
-  },
-};
-
-const RIGHTS: Array<{ key: keyof ReturnType<typeof sellerAccessFor>; label: string }> = [
-  { key: "viewDossier", label: "Consulter mon dossier" },
-  { key: "editDossier", label: "Modifier mon dossier" },
-  { key: "viewOperations", label: "Consulter mes annonces, ventes, reversements et documents" },
-  { key: "publish", label: "Créer ou modifier une annonce" },
-  { key: "sell", label: "Participer à une nouvelle vente" },
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.seller.title };
+}
 
 export default async function SellerHomePage() {
   const principal = await requireSeller();
-  const status = STATUS[principal.companyStatus];
+  const { t } = await getI18n();
+  const status = t.seller.status[principal.companyStatus];
   const access = sellerAccessFor(principal.companyStatus);
+  // The matrix decides: a seller who may not see operations gets no figure at all.
+  const vehicles = access.viewOperations ? await listSellerVehicles(principal.sellerCompanyId) : null;
 
   return (
-    <AccountShell title="Espace vendeur">
-      <p className="text-base">
-        État du compte : <strong>{status.label}</strong>
-      </p>
-      <p className="text-sm">{status.explanation}</p>
-      <section aria-labelledby="droits" className="flex flex-col gap-2">
-        <h2 id="droits" className="text-lg font-semibold">
-          Ce que vous pouvez faire
+    <AccountShell space="seller" active="overview" title={t.seller.title}>
+      <section aria-labelledby="etat" className="flex flex-col gap-3 rounded-2xl bg-brand-navy p-6 text-surface">
+        <h2 id="etat" className="eyebrow text-brand-orange">
+          {t.seller.accountStatus}
         </h2>
-        <ul className="flex flex-col gap-1 text-sm">
+        <p className="font-display text-2xl font-bold">{status.label}</p>
+        <p className="max-w-prose text-sm leading-relaxed text-surface/85">{status.explanation}</p>
+      </section>
+
+      {vehicles && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard label={t.seller.cards.listings} value={vehicles.length} icon="car" />
+          <StatCard label={t.seller.cards.published} value={vehicles.filter((vehicle) => vehicle.publicationStatus === "APPROVED").length} icon="check" />
+          <StatCard
+            label={t.seller.cards.available}
+            value={vehicles.filter((vehicle) => vehicle.publicationStatus === "APPROVED" && vehicle.commercialStatus === "AVAILABLE").length}
+            icon="shield"
+          />
+        </div>
+      )}
+
+      <Panel id="droits" title={t.seller.rightsTitle}>
+        <ul className="flex flex-col divide-y divide-line">
           {RIGHTS.map((right) => (
-            <li key={right.key}>
-              {access[right.key] ? "Oui" : "Non"} — {right.label}
+            <li key={right} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+              <span className="font-medium">{t.seller.rights[right]}</span>
+              <Badge tone={access[right] ? "blue" : "neutral"}>
+                <Icon name={access[right] ? "check" : "close"} className="size-3.5" />
+                {access[right] ? t.seller.allowed : t.seller.denied}
+              </Badge>
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
+
+      {vehicles && (
+        <p>
+          <Link href="/vendeur/annonces" className="btn btn-primary">
+            {t.seller.nav.listings}
+            <Icon name="arrow-right" className="size-4" />
+          </Link>
+        </p>
+      )}
     </AccountShell>
   );
 }

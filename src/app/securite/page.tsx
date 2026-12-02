@@ -2,49 +2,49 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { changePasswordAction, signOutElsewhereAction } from "@/app/_auth/actions";
 import { homeOfPrincipal, requireVerifiedAccount } from "@/app/_auth/session";
-import { AccountShell } from "@/app/_ui/account-shell";
+import { getI18n } from "@/app/_i18n/locale";
+import { AccountShell, Panel, type Space } from "@/app/_ui/account-shell";
 import { ActionForm, type FormField } from "@/app/_ui/action-form";
+import { Icon } from "@/app/_ui/icons";
 
-export const metadata: Metadata = { title: "Sécurité du compte" };
-
-const PASSWORD_FIELDS: FormField[] = [
-  { name: "currentPassword", label: "Mot de passe actuel", type: "password", autoComplete: "current-password" },
-  {
-    name: "newPassword",
-    label: "Nouveau mot de passe",
-    type: "password",
-    autoComplete: "new-password",
-    hint: "Au moins 12 caractères.",
-  },
-  { name: "confirmation", label: "Confirmez le nouveau mot de passe", type: "password", autoComplete: "new-password" },
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.security.title };
+}
 
 export default async function SecurityPage() {
   const principal = await requireVerifiedAccount();
+  const { t } = await getI18n();
+  const words = t.security;
+  const formWords = { errorPrefix: t.common.errorPrefix, pending: t.common.pending };
+  const space: Space = principal.kind === "admin" ? "admin" : principal.kind === "seller" ? "seller" : "customer";
+
+  const passwordFields: FormField[] = [
+    { name: "currentPassword", label: words.currentPassword, type: "password", autoComplete: "current-password" },
+    { name: "newPassword", label: words.newPassword, type: "password", autoComplete: "new-password", hint: words.newPasswordHint },
+    { name: "confirmation", label: words.confirmNewPassword, type: "password", autoComplete: "new-password" },
+  ];
 
   return (
-    <AccountShell title="Sécurité du compte">
-      <p className="text-sm">
-        <Link href={homeOfPrincipal(principal)} className="underline">
-          Retour à mon espace
+    <AccountShell space={space} active="security" title={words.title}>
+      <p>
+        <Link href={homeOfPrincipal(principal)} className="text-link inline-flex items-center gap-1.5 text-sm">
+          <Icon name="arrow-left" className="size-4" />
+          {words.backToSpace}
         </Link>
       </p>
 
-      <section aria-labelledby="mot-de-passe" className="flex flex-col gap-3">
-        <h2 id="mot-de-passe" className="text-lg font-semibold">
-          Changer de mot de passe
-        </h2>
-        <p className="text-sm">Les autres sessions de ce compte seront fermées.</p>
-        <ActionForm action={changePasswordAction} fields={PASSWORD_FIELDS} submitLabel="Changer le mot de passe" />
-      </section>
+      <Panel id="mot-de-passe" title={words.changePassword}>
+        <p className="text-sm text-ink-soft">{words.changePasswordNote}</p>
+        <div className="max-w-md">
+          <ActionForm action={changePasswordAction} fields={passwordFields} submitLabel={words.changePasswordSubmit} words={formWords} />
+        </div>
+      </Panel>
 
-      <section aria-labelledby="sessions" className="flex flex-col gap-3">
-        <h2 id="sessions" className="text-lg font-semibold">
-          Autres appareils
-        </h2>
-        <p className="text-sm">Ferme toutes les sessions ouvertes ailleurs avec ce compte. Celle-ci reste ouverte.</p>
-        <ActionForm action={signOutElsewhereAction} fields={[]} submitLabel="Fermer les autres sessions" />
-      </section>
+      <Panel id="sessions" title={words.otherDevices}>
+        <p className="text-sm text-ink-soft">{words.otherDevicesNote}</p>
+        <ActionForm action={signOutElsewhereAction} fields={[]} submitLabel={words.closeOtherSessions} words={formWords} />
+      </Panel>
     </AccountShell>
   );
 }

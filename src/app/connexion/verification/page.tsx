@@ -2,21 +2,14 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { signOutAction, verifySecondFactorAction } from "@/app/_auth/actions";
 import { SECOND_FACTOR_ENROLLMENT_PATH, requireAccount } from "@/app/_auth/session";
+import { getI18n } from "@/app/_i18n/locale";
 import { ActionForm, type FormField } from "@/app/_ui/action-form";
 import { AuthShell } from "@/app/_ui/auth-shell";
 
-export const metadata: Metadata = { title: "Double authentification" };
-
-const FIELDS: FormField[] = [
-  {
-    name: "code",
-    label: "Code de vérification",
-    type: "text",
-    autoComplete: "one-time-code",
-    inputMode: "numeric",
-    hint: "Le code à six chiffres de votre application d’authentification, ou l’un de vos codes de secours.",
-  },
-];
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.auth.secondFactorTitle };
+}
 
 export default async function SecondFactorPage() {
   const principal = await requireAccount();
@@ -24,13 +17,24 @@ export default async function SecondFactorPage() {
   if (principal.secondFactor === "verified") redirect("/admin");
   if (principal.secondFactor === "not_enrolled") redirect(SECOND_FACTOR_ENROLLMENT_PATH);
 
+  const { t } = await getI18n();
+  const words = t.auth;
+  const fields: FormField[] = [
+    { name: "code", label: words.code, type: "text", autoComplete: "one-time-code", inputMode: "numeric", hint: words.codeHint },
+  ];
+
   return (
-    <AuthShell title="Double authentification">
-      <p className="text-sm">L’accès à l’administration demande un second code à chaque connexion.</p>
-      <ActionForm action={verifySecondFactorAction} fields={FIELDS} submitLabel="Valider" />
+    <AuthShell title={words.secondFactorTitle}>
+      <p className="text-sm leading-relaxed text-ink-soft">{words.secondFactorBody}</p>
+      <ActionForm
+        action={verifySecondFactorAction}
+        fields={fields}
+        submitLabel={words.validate}
+        words={{ errorPrefix: t.common.errorPrefix, pending: t.common.pending }}
+      />
       <form action={signOutAction}>
-        <button type="submit" className="text-sm underline">
-          Se déconnecter
+        <button type="submit" className="text-link text-sm">
+          {t.nav.signOut}
         </button>
       </form>
     </AuthShell>
