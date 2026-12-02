@@ -2,13 +2,18 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getI18n } from "@/app/_i18n/locale";
 import { brand } from "@/core/config/brand";
+import { isIndexingOpen, siteUrl } from "./_seo/indexing";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: brand.name, template: `%s · ${brand.name}` },
-  // The catalogue only holds fictitious listings: indexing opens with real ones (lot 12).
-  robots: { index: false, follow: false },
-};
+/** Indexing is closed unless the operator opens it (SEARCH_INDEXING, lot 12). */
+export function generateMetadata(): Metadata {
+  const open = isIndexingOpen();
+  return {
+    metadataBase: siteUrl(),
+    title: { default: brand.name, template: `%s · ${brand.name}` },
+    robots: open ? { index: true, follow: true } : { index: false, follow: false },
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { locale, t } = await getI18n();

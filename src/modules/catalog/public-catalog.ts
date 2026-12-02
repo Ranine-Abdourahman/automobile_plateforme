@@ -32,6 +32,8 @@ export type ListingAttribute = {
 
 export type PublicListing = {
   reference: string;
+  /** Photos of the approved revision, the cover first. Served by /api/files, public for this revision only. */
+  photoIds: string[];
   categoryCode: string;
   categoryLabels: unknown;
   brand: string | null;
@@ -46,6 +48,8 @@ export type PublicListing = {
 };
 
 export type PublicListingDetail = PublicListing & {
+  /** Inspection reports of the approved revision. Shown only when one exists (CLI-04). */
+  inspectionReportIds: string[];
   description: string | null;
   knownDefects: string | null;
   /** The trade name of the selling company, or its legal name. Nothing private. */
@@ -63,6 +67,16 @@ export type ListingSearch = {
   query?: string;
   condition?: VehicleCondition;
   sort?: ListingSort;
+  yearMin?: number;
+  yearMax?: number;
+  /** A price range only means something in one currency: amounts of two currencies are never compared. */
+  currencyCode?: string;
+  priceMinMinor?: bigint;
+  priceMaxMinor?: bigint;
+  city?: string;
+  availability?: "AVAILABLE" | "RESERVED";
+  /** Filterable list fields of the category: field code to option code. */
+  options?: Record<string, string>;
 };
 
 const ORDER_BY: Record<ListingSort, Prisma.VehicleOrderByWithRelationInput[]> = {
@@ -78,6 +92,7 @@ const listingInclude = {
   currentRevision: {
     include: {
       currency: { select: { minorUnitDigits: true } },
+      media: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { fileId: true, kind: true } },
       attributeValues: {
         include: { definition: { select: { code: true, labels: true, unit: true } }, option: { select: { labels: true } } },
       },
@@ -94,8 +109,11 @@ function toListing(row: VehicleRow): PublicListingDetail {
       ? { amountMinor: revision.priceAmountMinor, currencyCode: revision.currencyCode, minorUnitDigits: revision.currency.minorUnitDigits }
       : null;
 
+  const media = revision?.media ?? [];
   return {
     reference: row.reference,
+    photoIds: media.filter((item) => item.kind === "PHOTO").map((item) => item.fileId),
+    inspectionReportIds: media.filter((item) => item.kind === "INSPECTION_REPORT").map((item) => item.fileId),
     categoryCode: row.category.code,
     categoryLabels: row.category.labels,
     brand: revision?.brand ?? null,
@@ -135,14 +153,94 @@ function searchCondition(search: ListingSearch): Prisma.VehicleWhereInput {
     ];
   }
   if (search.condition) revision.condition = search.condition;
+  if (search.yearMin || search.yearMax) revision.modelYear = { gte: search.yearMin, lte: search.yearMax };
+  if (search.currencyCode) {
+    revision.currencyCode = search.currencyCode;
+    if (search.priceMinMinor != null || search.priceMaxMinor != null) {
+      revision.priceAmountMinor = { gte: search.priceMinMinor, lte: search.priceMaxMinor };
+    }
+  }
+  if (search.city) revision.locationCity = { equals: search.city, mode: "insensitive" };
+  const optionFilters = Object.entries(search.options ?? {}).map(([code, option]) => ({
+    attributeValues: { some: { definition: { code }, option: { code: option } } },
+  }));
 
   return {
     AND: [
       PUBLIC_VEHICLE,
       search.categoryCode ? { category: { code: search.categoryCode } } : {},
+      search.availability ? { commercialStatus: search.availability } : {},
       Object.keys(revision).length > 0 ? { currentRevision: { is: revision } } : {},
+      ...optionFilters.map((filter) => ({ currentRevision: { is: filter } })),
     ],
   };
+}
+
+export type CatalogFilters = {
+  cities: { value: string; count: number }[];
+  /** Filterable list fields of the chosen category (or of every category), with how many listings each option has. */
+  options: { code: string; labels: unknown; values: { code: string; labels: unknown; count: number }[] }[];
+};
+
+/**
+ * What the filters of the catalogue can offer, counted on the public listings
+ * that match the other filters (a field's own choice is left out of its count,
+ * so that changing it never shows an empty list).
+ */
+export async function getCatalogFilters(search: ListingSearch): Promise<CatalogFilters> {
+  const db = getDb();
+  // The cities are counted with every other filter, the city itself left out.
+  const rest: ListingSearch = { ...search, city: undefined };
+  const [cityRows, links] = await Promise.all([
+    db.listingRevision.groupBy({
+      by: ["locationCity"],
+      where: { currentOf: { some: searchCondition(rest) }, locationCity: { not: null } },
+      _count: { _all: true },
+      orderBy: { locationCity: "asc" },
+    }),
+    db.categoryAttribute.findMany({
+      where: {
+        isActive: true,
+        isFilterable: true,
+        category: { isActive: true, ...(search.categoryCode ? { code: search.categoryCode } : {}) },
+        definition: { isActive: true, dataType: "OPTION" },
+      },
+      orderBy: { sortOrder: "asc" },
+      select: { definition: { select: { id: true, code: true, labels: true, options: { where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, code: true, labels: true } } } } },
+    }),
+  ]);
+  const definitions = [...new Map(links.map((link) => [link.definition.code, link.definition])).values()];
+  const options = await Promise.all(
+    definitions.map(async (definition) => {
+      const others = Object.fromEntries(Object.entries(search.options ?? {}).filter(([code]) => code !== definition.code));
+      const counts = await db.listingAttributeValue.groupBy({
+        by: ["optionId"],
+        where: { attributeDefinitionId: definition.id, revision: { currentOf: { some: searchCondition({ ...search, options: others }) } } },
+        _count: { _all: true },
+      });
+      return {
+        code: definition.code,
+        labels: definition.labels,
+        values: definition.options
+          .map((option) => ({ code: option.code, labels: option.labels, count: counts.find((row) => row.optionId === option.id)?._count._all ?? 0 }))
+          .filter((option) => option.count > 0 || search.options?.[definition.code] === option.code),
+      };
+    }),
+  );
+  return {
+    cities: cityRows.map((row) => ({ value: row.locationCity!, count: row._count._all })),
+    options: options.filter((option) => option.values.length > 0),
+  };
+}
+
+/** The currencies a price filter can use: a range only means something in one currency. */
+export async function listCatalogCurrencies(): Promise<{ code: string; minorUnitDigits: number }[]> {
+  return getDb().currency.findMany({ orderBy: { code: "asc" }, select: { code: true, minorUnitDigits: true } });
+}
+
+/** The references of every public listing, for the sitemap when indexing is open. */
+export async function listPublicReferences(): Promise<{ reference: string; updatedAt: Date }[]> {
+  return getDb().vehicle.findMany({ where: PUBLIC_VEHICLE, select: { reference: true, updatedAt: true }, orderBy: { createdAt: "desc" }, take: 5000 });
 }
 
 /** The public catalogue, one page at a time. */

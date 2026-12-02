@@ -9,7 +9,7 @@ export type ReadableFile = {
   contentType: string;
   byteSize: bigint;
   originalName: string | null;
-  /** True when anyone may read the file: the photo of a published listing. */
+  /** True when anyone may read the file: a photo or inspection report of a public listing. */
   isPublic: boolean;
 };
 
@@ -20,7 +20,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * to serve it. A file has no rights of its own: they follow from the rows that
  * point to it.
  *
- *   - the photo of the approved revision of a published vehicle is public;
+ *   - the photos and inspection reports of the approved revision of a public
+ *     vehicle (approved, active category, active seller) are public (CLI-04);
  *   - a document is read by its recipient;
  *   - the proof of a payment or of a delivery, by the customer of the order;
  *   - the proof of a payout and the media of a listing, by their seller;
@@ -48,10 +49,19 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
       payoutProofs: { select: { sellerCompanyId: true } },
       listingMedia: {
         select: {
-          kind: true,
           listingRevisionId: true,
           revision: {
-            select: { vehicle: { select: { sellerCompanyId: true, publicationStatus: true, currentRevisionId: true } } },
+            select: {
+              vehicle: {
+                select: {
+                  sellerCompanyId: true,
+                  publicationStatus: true,
+                  currentRevisionId: true,
+                  category: { select: { isActive: true } },
+                  sellerCompany: { select: { status: true } },
+                },
+              },
+            },
           },
         },
       },
@@ -60,11 +70,13 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
   if (!file) throw new NotFoundError();
   if (file.sellerDocument && !can.administer(principal)) throw new NotFoundError();
 
+  // The same condition as the public catalogue: what it shows, anyone may open.
   const isPublic = file.listingMedia.some(
     (media) =>
-      media.kind === "PHOTO" &&
       media.revision.vehicle.publicationStatus === "APPROVED" &&
-      media.revision.vehicle.currentRevisionId === media.listingRevisionId,
+      media.revision.vehicle.currentRevisionId === media.listingRevisionId &&
+      media.revision.vehicle.category.isActive &&
+      media.revision.vehicle.sellerCompany.status === "ACTIVE",
   );
 
   const customerIds = [

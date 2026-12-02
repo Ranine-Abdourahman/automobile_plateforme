@@ -36,7 +36,13 @@ export function VehicleCard({ listing, locale, t, href }: { listing: PublicListi
 
   return (
     <article className="card group relative flex flex-col overflow-hidden shadow-card transition-transform hover:-translate-y-0.5">
-      <VehicleVisual categoryCode={listing.categoryCode} className="aspect-[16/10]" />
+      {listing.photoIds[0] ? (
+        // The cover photo of the approved version, served by /api/files (public for this version only).
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={`/api/files/${listing.photoIds[0]}`} alt="" loading="lazy" className="aspect-[16/10] w-full bg-surface-muted object-cover" />
+      ) : (
+        <VehicleVisual categoryCode={listing.categoryCode} className="aspect-[16/10]" />
+      )}
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="blue">{pickLabel(listing.categoryLabels, locale)}</Badge>

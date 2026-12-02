@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { buildPagePolicy, generateNonce } from "@/core/security/content-security-policy";
+import { isNotIndexedPath } from "@/app/_seo/indexing";
 
 /**
  * Runs before every page.
@@ -11,6 +12,8 @@ import { buildPagePolicy, generateNonce } from "@/core/security/content-security
  *    cookie proves nothing here. Every private page, action and route checks
  *    the session against the database (src/app/_auth/session.ts) and applies
  *    the permission matrix.
+ * 3. A private page, a sign-in page or a page reached by a token is never
+ *    indexed, even when indexing is open (lot 12).
  */
 const SESSION_COOKIES = ["__Host-session", "session"];
 const PRIVATE_PREFIXES = ["/admin", "/vendeur", "/compte", "/securite"];
@@ -35,6 +38,7 @@ export function proxy(request: NextRequest): NextResponse {
   requestHeaders.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", policy);
+  if (isNotIndexedPath(request.nextUrl.pathname)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 

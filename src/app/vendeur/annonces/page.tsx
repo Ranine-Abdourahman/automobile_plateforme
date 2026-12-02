@@ -76,11 +76,9 @@ export default async function SellerListingsPage() {
                           {words.viewPublic}
                         </Link>
                       )}
-                      {vehicle.publicationStatus === "DRAFT" && (
-                        <Link href={`/vendeur/annonces/${vehicle.reference}`} className="text-link text-xs">
-                          {words.editDraft}
+                      <Link href={`/vendeur/annonces/${vehicle.reference}`} className="text-link text-xs">
+                          {words.manageListing}
                         </Link>
-                      )}
                     </span>
                   </th>
                   <td className="px-4 py-3">{pickLabel(vehicle.categoryLabels, locale)}</td>

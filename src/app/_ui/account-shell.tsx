@@ -50,7 +50,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "overview", label: n.overview, icon: "grid", href: "/admin" },
       { key: "applications", label: n.applications, icon: "inbox", href: "/admin/candidatures" },
       { key: "sellers", label: n.sellers, icon: "building", href: "/admin/vendeurs" },
-      { key: "listings", label: n.listings, icon: "car" },
+      { key: "listings", label: n.listings, icon: "car", href: "/admin/annonces" },
       { key: "referentials", label: n.referentials, icon: "list", href: "/admin/referentiels" },
       { key: "orders", label: n.orders, icon: "package" },
       { key: "payments", label: n.payments, icon: "wallet" },

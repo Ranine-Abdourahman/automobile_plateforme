@@ -1,6 +1,16 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 2 décembre 2026 (lots 07 et 08 écrits et testés ; CT-07 fixée et enregistrée dans `marketplace_dev`).
+Dernière mise à jour : 2 décembre 2026 (lots 11 et 12 écrits, testés et vus au navigateur ; PR-02, PR-12 et PR-16 tranchées).
+
+## État au 2 décembre 2026 — lots 11 et 12
+
+Les annonces ont maintenant leur cycle complet : photos et rapport d'inspection, soumission,
+examen par l'administration (approuver, demander des corrections, refuser), retrait du catalogue
+par le vendeur et modification d'une annonce publiée, examinée elle aussi pendant que la version
+approuvée reste en ligne. Le catalogue public montre les photos, filtre par année, prix (dans une
+devise), ville, disponibilité et champs de la catégorie, avec un compteur par choix. L'indexation
+par les moteurs de recherche existe mais reste fermée tant que l'exploitant ne l'ouvre pas.
+Détail dans le journal (« Prompts 11 et 12 »).
 
 ## État au 2 décembre 2026 — lots 07 et 08
 
@@ -144,8 +154,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Écrit et testé le 2 décembre 2026 ; CT-07 fixée le même jour ; non vu au navigateur |
 | 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Écrit et testé le 2 décembre 2026 (BD-07 et PR-04 tranchées le même jour) ; stockage de production attend CT-04 |
 | 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Écrit et testé le 2 décembre 2026 (PR-03 et BD-08 en partie tranchées le même jour) |
-| 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Non démarré |
-| 12 | Catalogue public et fiches détaillées | 11 | Aucune | Partiel, écrit en avance le 26 novembre 2026 (lecture seule) |
+| 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Écrit, testé et vu au navigateur le 2 décembre 2026 (PR-02, PR-12, PR-16 tranchées le même jour) ; stockage de production attend CT-04 ; e-mails attendent CT-03 |
+| 12 | Catalogue public et fiches détaillées | 11 | Aucune | Écrit, testé et vu au navigateur le 2 décembre 2026 ; indexation fermée par défaut ; délai estimatif non fait (aucune donnée ne le fixe) |
 | 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Non démarré |
 | 14 | Réservations et commandes concurrentes | 13 | BD-05 | Bloqué par décision |
 | 15 | Encaissements de la plateforme | 14 | BD-03 | Bloqué par décisions |
@@ -198,6 +208,106 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 2 décembre 2026 — Prompts 11 et 12, annonces, modération et catalogue public
+
+**Décisions du porteur, prises le 2 décembre 2026** (détail dans `business-decisions.md`) :
+PR-02 et PR-16 (tout est examiné : chaque nouvelle annonce et chaque modification d'une annonce
+publiée ; la version approuvée reste visible pendant l'examen ; une seule modification à la fois) ;
+PR-12 (un VIN n'est soumis ou publié qu'une fois ; un numéro de série présent chez deux vendeurs est
+seulement signalé au modérateur).
+
+**Lot 11 — changements** (`src/modules/catalog/listing-workflow.ts`, `events.ts`)
+
+- Médias du brouillon : photos JPEG, PNG ou WebP (20 au plus), rapports d'inspection PDF (3 au
+  plus), 10 Mo par fichier, type reconnu par les premiers octets ; ordre des photos, la première
+  est celle du catalogue ; retrait. Stockage privé tant que la version n'est pas publique.
+- Soumission : socle complet (BD-08) et au moins une photo ; une première version passe « En
+  examen » ; une annonce publiée le reste pendant l'examen de sa modification. Un VIN déjà soumis
+  ou publié ailleurs est refusé par la base (index unique `vehicles_published_vin_key`).
+- Modification d'une annonce publiée : copie de la version approuvée (champs, caractéristiques,
+  photos) dans un nouveau brouillon. Retrait du catalogue et remise par le vendeur.
+- Modération (`/admin/annonces`, `/admin/annonces/<version>`) : file des versions soumises, les
+  plus anciennes d'abord, nature (nouvelle ou modification) et identifiant partagé signalé ; fiche
+  qui compare la version soumise à la version publiée, champ par champ (« modifié » écrit, pas
+  seulement coloré), photos et rapports des deux versions. Décisions : approuver (devient la
+  version publique ; une annonce retirée par son vendeur le reste), demander des corrections
+  (nouveau brouillon à partir de la version soumise), refuser (une première version est archivée,
+  une modification refusée laisse la version publiée). Chaque décision : historique, audit,
+  e-mail au vendeur en file (français ou anglais selon son compte).
+- Écran vendeur `/vendeur/annonces/<référence>` : état de publication, dernière décision et son
+  motif, médias, soumission avec confirmation, modification, retrait. Chaque annonce de la liste
+  mène à cet écran.
+- Fichiers : les photos et rapports de la version approuvée d'une annonce publique (catégorie
+  ouverte, vendeur actif) sont lisibles par tous ; tout le reste suit les droits existants.
+
+**Lot 12 — changements** (`src/modules/catalog/public-catalog.ts`, `src/app/(public)/vehicules/`)
+
+- Photos sur les cartes et galerie sur la fiche (sans script) ; rapport d'inspection affiché
+  seulement s'il existe (CLI-04) ; sinon le dessin de la catégorie, comme avant.
+- Filtres : année (de, à), prix dans une devise choisie (deux devises ne sont jamais comparées),
+  ville, disponibilité, et les champs à liste de la catégorie marqués filtrables, chacun avec le
+  nombre d'annonces de chaque choix (compté sur les autres filtres). Tout passe par l'adresse
+  (formulaire GET) ; une valeur inconnue est ignorée.
+- Référencement : titre, description et image de partage par fiche ; adresse canonique.
+  `SEARCH_INDEXING` (`closed` par défaut, ou `open`) : fermé, toutes les pages portent `noindex`
+  et `robots.txt` interdit tout ; ouvert, `robots.txt` exclut les espaces privés, la connexion, la
+  récupération d'accès, l'inscription par lien, `/composants` et `/api`, et `sitemap.xml` liste
+  les pages publiques et les fiches. Ces chemins reçoivent aussi `X-Robots-Tag: noindex` dans tous
+  les cas.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 854 tests réussis, 52 fichiers |
+| Nouveaux tests | 19 pour les annonces et la modération, 3 pour la lecture des filtres, 1 pour le réglage d'indexation |
+| Garde « déjà examinée » retirée exprès dans `decideListingRevision` | Aucun test n'échoue : la base refuse déjà une seconde décision (statut final figé, une seule décision par version). Garde remise : elle donne un message clair au lieu d'une erreur de base |
+| Après les corrections ci-dessous | Typecheck, lint et build réussis |
+
+**Vu dans le navigateur de l'application (Chromium), le 2 décembre 2026**, sur le build de
+production (`next start`, `TRUSTED_PROXY_HOPS=0`) et `marketplace_dev`, avec le vendeur de test
+« Garage Lot Neuf SARL » et l'administrateur de test. La photo a été créée par la page et posée
+dans le champ de fichier, faute de sélecteur de fichiers, puis envoyée par le vrai formulaire.
+
+| Parcours | Constat |
+|----------|---------|
+| `robots.txt` | `Disallow: /` (indexation fermée) |
+| Catalogue, catégorie voiture | Filtres année, prix, ville, disponibilité, carrosserie, énergie, transmission, avec compteurs |
+| Prix ≤ 1 000 000 DJF ; année ≥ 2030 ; option inconnue | 1 résultat (la moto à 280 000 DJF) ; 0 ; option ignorée |
+| Soumission d'un brouillon incomplet | « L’annonce est incomplète. » ; liste de ce qui manque, photo comprise |
+| Ajout d'une photo, puis du socle | Photo affichée, marquée « Photo du catalogue » ; « socle complet » |
+| Soumission | Confirmation ; « En examen », plus modifiable |
+| File de modération | L'annonce, « Nouvelle annonce » |
+| Corrections demandées sans texte | Refus près du champ |
+| Approbation | Confirmation ; « Décidée : Approuvée par Admin Test » ; file vide |
+| Fiche publique sans session | Photo servie (200, `public, max-age=300`), sur la carte et la fiche ; description et image de partage ; `noindex` |
+| Retrait puis remise au catalogue | Fiche introuvable et absente du catalogue, puis de retour |
+| Modification de l'annonce publiée | Brouillon avec la photo copiée ; la version publique reste en ligne |
+| Bascule en anglais | Aucun texte français restant sur l'écran vendeur |
+
+**Défauts trouvés au navigateur et corrigés le jour même** (vérifiés après reconstruction) : le
+badge « Photo du catalogue » occupait toute la largeur ; le refus « annonce incomplète » restait
+affiché après que le brouillon a été complété ; le titre « Brouillon d’annonce » restait pendant
+l'examen et après publication (désormais « Mon annonce »).
+
+**Limites**
+
+- Une page introuvable répond avec le code 200, et non 404, parce que la page d'attente racine
+  (`loading.tsx`) commence l'envoi avant la réponse ; le contenu est bien celui de la page
+  introuvable. Antérieur à ces lots ; à revoir avec l'ouverture de l'indexation.
+- Les fichiers servis par `/api/files` reçoivent la politique de contenu de l'API
+  (`next.config.ts`) au lieu de `sandbox` posé par la route. Le risque est faible (seuls JPEG, PNG,
+  WebP et PDF sont acceptés, reconnus à leurs octets) ; antérieur ; à harmoniser.
+- Images servies telles quelles, sans redimensionnement ni optimiseur ; pas d'antivirus.
+- Stockage de production non choisi (CT-04) ; e-mails non envoyés (CT-03).
+- Le délai estimatif de la fiche n'est pas affiché : aucune donnée ne le fixe.
+- Le lien canonique et l'image de partage utilisent `APP_URL` (`http://localhost:3000` en local).
+- L'annonce de test « Yamaha Ténéré 700 » (`VEH-Y8XRD66Z`) est publiée dans `marketplace_dev`, avec
+  une modification ouverte.
+
+**Prochaine étape** : lot 13, compte client, demandes et devis (BD-04 et BD-11 pour un total
+définitif).
 
 ### 2 décembre 2026 — Prompts 09 et 10, dossier vendeur et référentiels
 

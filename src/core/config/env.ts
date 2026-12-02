@@ -40,6 +40,9 @@ const envSchema = z.object({
       })
       .optional(),
   ),
+  // Whether search engines may index the public pages (lot 12). Closed until
+  // the catalogue holds real listings and the operator opens it on purpose.
+  SEARCH_INDEXING: z.preprocess(emptyAsUndefined, z.enum(["closed", "open"], "doit valoir closed ou open").default("closed")),
   // Encrypts the secret of an administrator's authenticator app. Without it the
   // second factor cannot be set up, and administrators cannot reach their space.
   AUTH_ENCRYPTION_KEY: z.preprocess(

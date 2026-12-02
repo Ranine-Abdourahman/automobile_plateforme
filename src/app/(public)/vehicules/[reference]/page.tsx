@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { getI18n, pickLabel } from "@/app/_i18n/locale";
+import { fill, getI18n, pickLabel } from "@/app/_i18n/locale";
 import { formatAttributeValue, formatLocation, formatPrice, listingTitle } from "@/app/_ui/format";
 import { Icon } from "@/app/_ui/icons";
 import { Badge, VehicleCard, VehicleVisual } from "@/app/_ui/vehicle-card";
@@ -18,7 +18,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { reference } = await params;
   const [{ locale, t }, listing] = await Promise.all([getI18n(), loadListing(reference)]);
   if (!listing) return { title: t.common.notFoundTitle };
-  return { title: listingTitle(listing, pickLabel(listing.categoryLabels, locale)) };
+  const title = listingTitle(listing, pickLabel(listing.categoryLabels, locale));
+  // What a search result or a shared link shows: the facts first, then the start of the description.
+  const facts = [
+    listing.modelYear ? String(listing.modelYear) : "",
+    listing.condition ? t.vehicle.condition[listing.condition] : "",
+    listing.price ? formatPrice(listing.price, locale) : "",
+    formatLocation(listing.locationCity, listing.locationCountryCode, locale),
+  ].filter(Boolean);
+  const excerpt = listing.description?.replace(/\s+/g, " ").trim() ?? "";
+  const description = [`${title}. ${facts.join(" · ")}.`, excerpt].filter(Boolean).join(" ").slice(0, 300);
+  const image = listing.photoIds[0] ? `/api/files/${listing.photoIds[0]}` : undefined;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/vehicules/${listing.reference}` },
+    openGraph: { type: "website", title, description, images: image ? [{ url: image, alt: title }] : undefined },
+  };
 }
 
 export default async function VehiclePage({ params }: Props) {
@@ -55,10 +71,49 @@ export default async function VehiclePage({ params }: Props) {
 
       <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
         <div className="flex flex-col gap-8">
-          <figure className="flex flex-col gap-2">
-            <VehicleVisual categoryCode={listing.categoryCode} className="aspect-[16/9] rounded-3xl" />
-            <figcaption className="text-sm text-ink-soft">{t.vehicle.photoPlaceholder}</figcaption>
-          </figure>
+          {listing.photoIds.length > 0 ? (
+            <section aria-label={t.vehicle.photos} className="flex flex-col gap-3">
+              {/* Every photo of the approved version, the cover first. Plain images: no script, readable by everyone. */}
+              <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+                {listing.photoIds.map((fileId, index) => (
+                  <li key={fileId} className="w-[85%] shrink-0 snap-start first:w-full sm:w-[48%] sm:first:w-full">
+                    <a href={`/api/files/${fileId}`} target="_blank" rel="noopener" className="block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/api/files/${fileId}`}
+                        alt={`${title} · ${fill(t.vehicle.photoAlt, { n: index + 1, count: listing.photoIds.length })}`}
+                        loading={index === 0 ? "eager" : "lazy"}
+                        className="aspect-[16/10] w-full rounded-2xl border border-line bg-surface-muted object-cover"
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <figure className="flex flex-col gap-2">
+              <VehicleVisual categoryCode={listing.categoryCode} className="aspect-[16/9] rounded-3xl" />
+              <figcaption className="text-sm text-ink-soft">{t.vehicle.photoPlaceholder}</figcaption>
+            </figure>
+          )}
+
+          {listing.inspectionReportIds.length > 0 && (
+            <section aria-labelledby="inspection" className="flex flex-col gap-3">
+              <h2 id="inspection" className="text-2xl font-bold">
+                {t.vehicle.inspectionReport}
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {listing.inspectionReportIds.map((fileId, index) => (
+                  <li key={fileId}>
+                    <a href={`/api/files/${fileId}`} target="_blank" rel="noopener" className="text-link inline-flex min-h-11 items-center gap-2">
+                      <Icon name="file" className="size-4" />
+                      {fill(t.vehicle.inspectionReportOpen, { n: index + 1 })}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section aria-labelledby="caracteristiques" className="flex flex-col gap-4">
             <h2 id="caracteristiques" className="text-2xl font-bold">

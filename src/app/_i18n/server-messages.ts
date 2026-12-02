@@ -122,6 +122,20 @@ const EXACT: Record<string, string> = {
   "Une modification de cette annonce est déjà en cours. Rechargez la page.": "A change of this listing is already in progress. Please reload the page.",
   "La catégorie d’un véhicule déjà publié ne change plus.": "The category of a vehicle already published no longer changes.",
   "Cette annonce n’a pas de brouillon modifiable.": "This listing has no draft that can be changed.",
+  // src/modules/catalog/listing-workflow.ts (lot 11)
+  "Choisissez photo ou rapport d’inspection.": "Choose photo or inspection report.",
+  "Photo : formats JPEG, PNG ou WebP.": "Photo: JPEG, PNG or WebP formats.",
+  "Rapport d’inspection : format PDF.": "Inspection report: PDF format.",
+  "Cette annonce n’a pas de brouillon à soumettre.": "This listing has no draft to submit.",
+  "Cette catégorie est fermée aux nouvelles annonces.": "This category is closed to new listings.",
+  "L’annonce est incomplète.": "The listing is incomplete.",
+  "Cette annonce vient d’être soumise. Rechargez la page.": "This listing has just been submitted. Please reload the page.",
+  "Ce VIN est déjà soumis ou publié sur la plateforme. Contactez notre équipe.":
+    "This VIN is already submitted or published on the platform. Please contact our team.",
+  "Seule une annonce publiée se modifie ainsi.": "Only a published listing is changed this way.",
+  "Une modification de cette annonce est déjà en cours.": "A change of this listing is already in progress.",
+  "Action impossible dans l’état actuel de l’annonce.": "This action is not possible in the current state of the listing.",
+  "Cette version a déjà été examinée. Rechargez la page.": "This version has already been examined. Please reload the page.",
   // src/app/_auth/actions.ts (form validation)
   "L’adresse e-mail est obligatoire.": "The e-mail address is required.",
   "Adresse e-mail trop longue.": "E-mail address too long.",
@@ -171,6 +185,14 @@ const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = 
   {
     french: /^Le texte ne peut pas dépasser (\d+) caractères\.$/,
     english: (count) => `The text cannot be longer than ${count} characters.`,
+  },
+  {
+    french: /^(\d+) photos au plus par annonce\.$/,
+    english: (count) => `${count} photos at most per listing.`,
+  },
+  {
+    french: /^(\d+) rapports au plus par annonce\.$/,
+    english: (count) => `${count} reports at most per listing.`,
   },
   {
     french: /^Un montant en ([A-Z]{3}) ne comporte pas de décimales\.$/,

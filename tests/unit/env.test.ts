@@ -15,9 +15,16 @@ describe("parseEnv", () => {
       STORAGE_DRIVER: "disabled",
       STORAGE_LOCAL_DIR: ".storage",
       APP_URL: undefined,
+      SEARCH_INDEXING: "closed",
       AUTH_ENCRYPTION_KEY: undefined,
       TRUSTED_PROXY_HOPS: 0,
     });
+  });
+
+  it("keeps search engines out unless indexing is opened on purpose", () => {
+    expect(parseEnv({ DATABASE_URL }).SEARCH_INDEXING).toBe("closed");
+    expect(parseEnv({ DATABASE_URL, SEARCH_INDEXING: "open" }).SEARCH_INDEXING).toBe("open");
+    expect(() => parseEnv({ DATABASE_URL, SEARCH_INDEXING: "yes" })).toThrowError(/SEARCH_INDEXING/);
   });
 
   it("trusts no forwarding proxy unless their number is declared", () => {

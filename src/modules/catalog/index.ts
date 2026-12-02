@@ -1,10 +1,20 @@
 /**
- * Catalogue: what the public and a seller can read about vehicles. Read-only
- * for now; creating and moderating listings arrive with lots 10 and 11.
+ * Catalogue: the public catalogue, the listings of a seller (drafts, media,
+ * submission) and their moderation by the administration (lots 10 to 12).
  * The only entry point of the module.
  */
-export { LISTING_SORTS, getPublicCatalogFigures, getPublicListing, listPublicCategories, searchPublicListings } from "./public-catalog";
+export {
+  LISTING_SORTS,
+  getCatalogFilters,
+  getPublicCatalogFigures,
+  getPublicListing,
+  listCatalogCurrencies,
+  listPublicCategories,
+  listPublicReferences,
+  searchPublicListings,
+} from "./public-catalog";
 export type {
+  CatalogFilters,
   ListingAttribute,
   ListingPrice,
   ListingSearch,
@@ -24,6 +34,19 @@ export {
   updateListingDraft,
 } from "./listing-drafts";
 export type { ListingFormCategory, ListingInput, SavedListing } from "./listing-drafts";
+export {
+  addListingMedia,
+  decideListingRevision,
+  getListingWorkspace,
+  getModerationReview,
+  listModerationQueue,
+  makeCoverPhoto,
+  openListingChange,
+  removeListingMedia,
+  setListingHidden,
+  submitListing,
+} from "./listing-workflow";
+export { LISTING_EVENTS, catalogEventHandlers, listingDecisionMessage } from "./events";
 export { LAUNCH_ATTRIBUTES, LAUNCH_CATEGORIES, installLaunchReferential } from "./launch-referential";
 export type { ActiveCategory } from "./referentials";
 export type { SellerVehicle } from "./seller-listings";

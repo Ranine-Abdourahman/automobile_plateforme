@@ -36,7 +36,7 @@ Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont 
 | ID | Proposition | Section | Décision liée | À valider avant le lot | Réponse | Date |
 |----|-------------|---------|---------------|------------------------|---------|------|
 | PR-01 | Une commande porte sur un seul véhicule physique. | §1 | BD-09 | 14 | Confirmée | 18 novembre 2026 |
-| PR-02 | L'administrateur approuve chaque annonce avant publication. | §7 | BD-08 | 11 | En attente | |
+| PR-02 | L'administrateur approuve chaque annonce avant publication. | §7 | BD-08 | 11 | Confirmée et étendue : toute nouvelle annonce et toute modification d'une annonce publiée (texte, prix, photos…) sont examinées avant d'être publiques ; la version approuvée reste visible pendant l'examen | 2 décembre 2026 |
 | PR-03 | Catégories de départ : voiture et SUV, pick-up et utilitaire, camion, bus et minibus, moto, engin, avec les champs spécifiques listés. | §7 | BD-08 | 10 | Confirmée : les six catégories ouvrent au lancement | 2 décembre 2026 |
 | PR-04 | Dossier vendeur de base : raison sociale, nom commercial, pays et adresse, représentant et fonction, téléphone, e-mail vérifié, activité, catégories, coordonnées de reversement. | §6 | BD-07 | 09 | Confirmée, coordonnées de reversement comprises | 2 décembre 2026 |
 | PR-05 | Premier lot de paiement : enregistrement et rapprochement manuels, avec justificatif, référence, montant, devise, validateur. | §9 | BD-03 | 15 | En attente | |
@@ -46,11 +46,11 @@ Le cahier les présente comme des propositions de mise en œuvre. Elles ne sont 
 | PR-09 | Méthode de connexion renforcée pour les administrateurs. | §14 | CT-05 | 04 | Confirmée : application d'authentification (TOTP) obligatoire, avec codes de secours | 22 novembre 2026 |
 | PR-10 | Pile technique : Next.js App Router, TypeScript, PostgreSQL, Prisma, Tailwind, composants accessibles, stockage objet privé, traitement asynchrone. | §14 | CT-02 | 02 | Confirmée | 18 novembre 2026 |
 | PR-11 | Un compte a un seul rôle, qui ne change pas. Une personne qui vend et qui achète utilise deux comptes. | §3 | | 04 | Confirmée | 22 novembre 2026 |
-| PR-12 | Un numéro VIN n'est soumis ou publié qu'une fois sur la plateforme. Un numéro de série présent chez deux vendeurs est seulement signalé à l'administrateur, parce que deux constructeurs peuvent utiliser le même. | §7 | BD-08 | 11 | En attente | |
+| PR-12 | Un numéro VIN n'est soumis ou publié qu'une fois sur la plateforme. Un numéro de série présent chez deux vendeurs est seulement signalé à l'administrateur, parce que deux constructeurs peuvent utiliser le même. | §7 | BD-08 | 11 | Confirmée | 2 décembre 2026 |
 | PR-13 | Un encaissement n'est confirmé qu'avec une référence de banque ou de prestataire. Une fois confirmé, il ne se modifie plus : une erreur se corrige par un remboursement. | §9 | BD-03 | 15 | En attente | |
 | PR-14 | Un remboursement se rattache à un paiement précis et ne peut pas dépasser ce paiement. | §11 | BD-06 | 19 | En attente | |
 | PR-15 | Une fois un reversement approuvé, la liste des ventes qu'il couvre ne change plus et l'approbation ne se défait pas. Il est payé en entier, ou il échoue en entier ; un reversement échoué le reste, et une nouvelle tentative est un nouveau reversement. Un reversement ne s'approuve que sur des coordonnées validées. | §9 | BD-02 | 17 | En attente | |
-| PR-16 | Une annonce n'a qu'une modification en cours à la fois, à côté de sa version approuvée. | §7 | BD-08 | 11 | En attente | |
+| PR-16 | Une annonce n'a qu'une modification en cours à la fois, à côté de sa version approuvée. | §7 | BD-08 | 11 | Confirmée avec PR-02 (toute modification est examinée) | 2 décembre 2026 |
 
 PR-11 à PR-16 sont des choix de modélisation du prompt 03 : la base les applique déjà. Ils ne
 fixent ni montant, ni taux, ni délai. Si l'un d'eux ne convient pas, une migration le corrige
@@ -75,7 +75,7 @@ Source : cahier des charges, section 16. Les douze lignes sont reprises sans ajo
 | BD-05 | Réservation | Durée, acompte éventuel, expiration, paiement tardif | Réservation avec blocage de l'unité, tâche d'expiration, traitement du paiement tardif | 14 | En attente | |
 | BD-06 | Remboursement | Conditions, frais, ajustement de commission, vendeur déjà payé | Approbation et exécution des remboursements, ajustements associés | 19 | En attente | |
 | BD-07 | Vendeur | Pièces requises, conditions d'admission, accès après suspension | Liste des pièces obligatoires du dossier. L'accès après suspension est tranché. | 04, 09 | Partielle : un vendeur suspendu ou refusé garde une lecture seule de son dossier, de ses ventes passées, de ses reversements et de ses documents ; il ne peut plus rien créer ni modifier. Pièces obligatoires (2 décembre 2026) : extrait du registre du commerce (ou équivalent) et pièce d'identité du représentant ; les autres pièces sont facultatives. Conditions d'admission : appréciation de l'équipe, sans règle écrite. | 22 novembre 2026, 2 décembre 2026 |
-| BD-08 | Catalogue | Catégories initiales, règle de modération, champs obligatoires par type | Publication d'annonces tant que la règle de modération et les champs obligatoires ne sont pas arrêtés | 10, 11 | Partielle (2 décembre 2026) : six catégories ouvertes (PR-03) ; champs obligatoires = socle commun (catégorie, marque, modèle, année, état, prix, devise, localisation, description, VIN ou numéro de série) ; champs propres à la catégorie facultatifs. Règle de modération (PR-02) : en attente. | 2 décembre 2026 |
+| BD-08 | Catalogue | Catégories initiales, règle de modération, champs obligatoires par type | Publication d'annonces tant que la règle de modération et les champs obligatoires ne sont pas arrêtés | 10, 11 | Partielle (2 décembre 2026) : six catégories ouvertes (PR-03) ; champs obligatoires = socle commun (catégorie, marque, modèle, année, état, prix, devise, localisation, description, VIN ou numéro de série) ; champs propres à la catégorie facultatifs. Règle de modération (PR-02) : tout est examiné avant publication. | 2 décembre 2026 |
 | BD-09 | Commande | Validation de la proposition « une unité par commande » | Plus rien : décision prise | 14 | Confirmé : une commande porte sur une seule unité physique | 18 novembre 2026 |
 | BD-10 | Documents | Émetteur des factures, mentions, conservation, conditions contractuelles | Génération de factures et d'avoirs, texte des conditions à accepter | 09, 20 | En attente | |
 | BD-11 | Localisation | Devise de règlement, langues initiales, éventuelle conversion | Conversion entre devises, totaux multi-devises. Les langues sont tranchées. | 05, 13, 22 | Partielle : le site est en français et en anglais au lancement. Devise de règlement et conversion : en attente. | 22 novembre 2026 |
@@ -118,6 +118,8 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | 2 décembre 2026 | BD-07 | Pièces obligatoires : registre du commerce (ou équivalent) et pièce d'identité du représentant ; les autres facultatives. | Porteur du projet |
 | 2 décembre 2026 | PR-03 | Les six catégories du cahier ouvrent au lancement. | Porteur du projet |
 | 2 décembre 2026 | BD-08 (partie) | Socle commun obligatoire ; champs propres à la catégorie facultatifs. La règle de modération reste ouverte. | Porteur du projet |
+| 2 décembre 2026 | PR-02, PR-16 | Toute nouvelle annonce et toute modification d'une annonce publiée sont examinées avant publication ; la version approuvée reste visible pendant l'examen. | Porteur du projet |
+| 2 décembre 2026 | PR-12 | Un VIN n'est soumis ou publié qu'une fois ; un numéro de série partagé est seulement signalé au modérateur. | Porteur du projet |
 | 2 décembre 2026 | CT-07 | Valeurs « standard » choisies parmi deux propositions : lien valable 72 heures, code valable 10 minutes, 5 essais par code, 60 secondes entre deux codes. Enregistrées dans `marketplace_dev` le jour même. | Porteur du projet |
 
 Chaque nouvelle réponse est ajoutée ici avec sa date et son auteur, puis reportée dans le tableau
