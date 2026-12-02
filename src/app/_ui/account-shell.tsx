@@ -48,7 +48,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
     name: t.admin.spaceName,
     items: [
       { key: "overview", label: n.overview, icon: "grid", href: "/admin" },
-      { key: "applications", label: n.applications, icon: "inbox" },
+      { key: "applications", label: n.applications, icon: "inbox", href: "/admin/candidatures" },
       { key: "sellers", label: n.sellers, icon: "building" },
       { key: "listings", label: n.listings, icon: "car" },
       { key: "orders", label: n.orders, icon: "package" },

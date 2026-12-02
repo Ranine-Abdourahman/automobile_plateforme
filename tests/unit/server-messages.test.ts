@@ -8,10 +8,16 @@ import { hasEnglishVersion, translateFieldErrors, translateServerMessage } from 
 /** Folders whose French sentences can reach a page. `src/core/config` speaks to the operator, not to the user. */
 const SOURCES = ["src/core/errors", "src/core/db", "src/core/money", "src/core/storage", "src/core/validation", "src/modules", "src/app/_auth"];
 
-/** Sentences that are not shown on a page: the body of the recovery e-mail, which has its own English version. */
+/**
+ * Sentences that are not shown on a page as server messages: lines of e-mails,
+ * which carry their own English version. (E-mail bodies written with `\n` are
+ * skipped by the reader below.) The sentence of VEN-04 is shown on the page
+ * from the dictionaries.
+ */
 const NOT_SHOWN = new Set([
   "Une réinitialisation du mot de passe a été demandée pour votre compte.",
   "Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe reste inchangé.",
+  "Votre demande a bien été reçue. Notre équipe vous contactera afin d’étudier votre candidature.",
 ]);
 
 function filesUnder(dir: string): string[] {
@@ -35,6 +41,7 @@ function frenchSentences(): { file: string; sentence: string }[] {
       .join("\n");
     for (const match of code.matchAll(/"([^"\n]+)"|`([^`\n]+)`/g)) {
       const raw = match[1] ?? match[2] ?? "";
+      if (raw.includes("\\n")) continue;
       const sample = raw.replace(/\$\{currency\.code\}/g, "DJF").replace(/\$\{[^}]*\}/g, "2").replace(/minute2/, "minutes");
       const isSentence = /^[A-ZÀ-Ý].* .*\.$/.test(sample);
       // English sentences (programming errors, the English e-mail) are not concerned.

@@ -19,7 +19,8 @@ async function main(): Promise<void> {
   const { getDb } = await import("../src/core/db/client");
   const { processOutboxBatch } = await import("../src/core/events/outbox");
   const { logger } = await import("../src/core/logging/logger");
-  const { eventHandlers } = await import("../src/modules/event-handlers");
+  const { buildEventHandlers } = await import("../src/modules/event-handlers");
+  const eventHandlers = buildEventHandlers();
 
   const once = process.argv.includes("--once");
   const stop = new AbortController();

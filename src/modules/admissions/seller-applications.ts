@@ -1,7 +1,14 @@
 import { getDb } from "@/core/db/client";
+import { readConstraintViolation } from "@/core/db/constraint-violation";
+import { withTransaction } from "@/core/db/transaction";
 import { ValidationError } from "@/core/errors/app-error";
+import { enqueueEvent } from "@/core/events/outbox";
 import { type RateLimitRule, takeAttempt } from "@/core/security/rate-limit";
 import type { SellerApplicationStatus } from "@/generated/prisma/client";
+import { APPLICATION_EVENTS, type ApplicantLocale, DEFAULT_APPLICANT_LOCALE } from "./events";
+
+/** The database rule that allows one live application per address. */
+const ACTIVE_EMAIL_RULE = "seller_applications_active_email_key";
 
 /** Technical limits against repeated submissions; not business rules. */
 const PER_EMAIL: RateLimitRule = { limit: 5, windowSeconds: 60 * 60 };
@@ -13,7 +20,14 @@ const ACTIVE_STATUSES: SellerApplicationStatus[] = ["RECEIVED", "IN_REVIEW", "IN
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164_PATTERN = /^\+[1-9]\d{6,14}$/;
 
-export type SellerApplicationInput = { companyName: string; email: string; phone: string; ip: string | null };
+export type SellerApplicationInput = {
+  companyName: string;
+  email: string;
+  phone: string;
+  ip: string | null;
+  /** Language of the page the request came from: the e-mails to the applicant use it. */
+  locale?: ApplicantLocale;
+};
 
 /** `+253 77 00 00 00` becomes `+25377000000`; `null` when it is not a number with its country code. */
 export function normalizePhone(raw: string): string | null {
@@ -28,8 +42,10 @@ export function normalizePhone(raw: string): string | null {
  * or not: the form never reveals that a company applied. No address is refused
  * on its domain alone.
  *
- * Not done here yet (rest of lot 06): the acknowledgement e-mail and the
- * notification of the administrators.
+ * The application, its first state in the history and the event that sends
+ * the acknowledgement and notifies the administrators are written in one
+ * transaction (VEN-04): the e-mail leaves after commit, and a failed e-mail
+ * never loses the application.
  */
 export async function submitSellerApplication(input: SellerApplicationInput): Promise<void> {
   const companyName = input.companyName.trim().replace(/\s+/g, " ");
@@ -45,21 +61,41 @@ export async function submitSellerApplication(input: SellerApplicationInput): Pr
   if (input.ip) await takeAttempt(`seller-application:ip:${input.ip}`, PER_IP);
   await takeAttempt(`seller-application:email:${email}`, PER_EMAIL);
 
-  const db = getDb();
-  const alive = await db.sellerApplication.findFirst({ where: { email, status: { in: ACTIVE_STATUSES } }, select: { id: true } });
+  const alive = await getDb().sellerApplication.findFirst({ where: { email, status: { in: ACTIVE_STATUSES } }, select: { id: true } });
   if (alive) return;
 
-  await db.sellerApplication.create({ data: { companyName, email, phone } });
+  try {
+    await withTransaction(async (tx) => {
+      const application = await tx.sellerApplication.create({
+        data: { companyName, email, phone, locale: input.locale ?? DEFAULT_APPLICANT_LOCALE },
+        select: { id: true },
+      });
+      await tx.statusTransition.create({
+        data: { entityType: "SELLER_APPLICATION", entityId: application.id, toStatus: "RECEIVED" },
+      });
+      await enqueueEvent(tx, {
+        type: APPLICATION_EVENTS.received,
+        aggregateType: "seller_application",
+        aggregateId: application.id,
+        payload: { applicationId: application.id },
+        dedupeKey: `${APPLICATION_EVENTS.received}:${application.id}`,
+      });
+    });
+  } catch (error) {
+    // The same address sent twice at the same moment: the other request created the application.
+    if (readConstraintViolation(error)?.constraint === ACTIVE_EMAIL_RULE) return;
+    throw error;
+  }
 }
 
-export type ApplicationSummary = { companyName: string; status: SellerApplicationStatus; createdAt: Date };
+export type ApplicationSummary = { id: string; companyName: string; status: SellerApplicationStatus; createdAt: Date };
 
 /** The latest applications, for the administration overview. The caller is an administrator. */
 export async function listRecentApplications(limit = 5): Promise<ApplicationSummary[]> {
   return getDb().sellerApplication.findMany({
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit,
-    select: { companyName: true, status: true, createdAt: true },
+    select: { id: true, companyName: true, status: true, createdAt: true },
   });
 }
 

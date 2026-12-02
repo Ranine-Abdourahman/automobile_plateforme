@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireAdministrator } from "@/app/_auth/session";
 import { getI18n } from "@/app/_i18n/locale";
 import { AccountShell, Panel, StatCard } from "@/app/_ui/account-shell";
@@ -49,10 +50,12 @@ export default async function AdminHomePage() {
                 </tr>
               </thead>
               <tbody>
-                {applications.map((application, index) => (
-                  <tr key={`${application.companyName}-${index}`} className="border-b border-line last:border-b-0">
+                {applications.map((application) => (
+                  <tr key={application.id} className="border-b border-line last:border-b-0">
                     <th scope="row" className="py-3 pr-4 font-bold">
-                      {application.companyName}
+                      <Link href={`/admin/candidatures/${application.id}`} className="text-link">
+                        {application.companyName}
+                      </Link>
                     </th>
                     <td className="py-3 pr-4">
                       <Badge tone={application.status === "RECEIVED" ? "orange" : "neutral"}>{t.admin.applicationStatus[application.status]}</Badge>
@@ -64,6 +67,9 @@ export default async function AdminHomePage() {
             </table>
           </div>
         )}
+        <Link href="/admin/candidatures" className="text-link self-start text-sm">
+          {t.admin.seeAllApplications}
+        </Link>
       </Panel>
 
       <Panel id="files" title={t.admin.queuesTitle}>

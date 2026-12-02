@@ -33,7 +33,7 @@ export async function submitSellerApplicationAction(_previous: FormState, formDa
   }
 
   try {
-    await submitSellerApplication({ ...input, ip: await clientIp() });
+    await submitSellerApplication({ ...input, ip: await clientIp(), locale });
   } catch (error) {
     return toFormError(error, locale);
   }

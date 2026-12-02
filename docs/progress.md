@@ -1,6 +1,14 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 2 décembre 2026 (lot 05 : reste du lot fait ; à faire valider par le porteur).
+Dernière mise à jour : 2 décembre 2026 (lot 06 fait ; lot 05 à faire valider par le porteur).
+
+## État au 2 décembre 2026 — lot 06
+
+Le lot 06, candidature publique des vendeurs, est fait : accusé de réception et notification des
+administrateurs placés en file avec la demande, écran d'administration des candidatures (recherche,
+filtres, fiche, notes internes, historique, état des e-mails), passage en vérification, demande de
+compléments et refus avec motif. Détail dans le journal (« 2 décembre 2026 — Prompt 06 »).
+L'acceptation et l'invitation sont le lot 07. Aucun e-mail ne part tant que CT-03 est ouvert.
 
 ## État au 2 décembre 2026 — suite du lot 05
 
@@ -122,7 +130,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 03 | Schéma de données et contraintes | 01, 02 | Aucune pour modéliser ; PR-07 et PR-11 à PR-16 à confirmer | Fait le 19 novembre 2026, à vérifier par le porteur |
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
 | 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 26 novembre 2026 ; points restants faits le 2 décembre 2026, reste à faire valider (voir « État au 2 décembre 2026 ») |
-| 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Partiel, écrit en avance le 26 novembre 2026 |
+| 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Fait le 2 décembre 2026, à vérifier par le porteur ; les e-mails attendent CT-03 |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Non démarré |
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Non démarré |
 | 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Non démarré |
@@ -181,6 +189,108 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 2 décembre 2026 — Prompt 06, candidature publique des vendeurs
+
+Le formulaire public et ses contrôles existaient depuis le 26 novembre (VEN-01 à VEN-03). Ce
+travail ajoute ce qui manquait : VEN-04 (accusé, notification) et VEN-05 (examen par
+l'administration).
+
+**Changements**
+
+- Dépôt d'une demande : la candidature, son premier état dans l'historique et l'événement
+  `admissions.application.received` sont écrits dans une seule transaction. La langue de la page
+  est gardée sur la candidature pour les e-mails. Deux envois simultanés de la même adresse : le
+  second ne crée rien et reçoit la même réponse.
+- Après validation, le gestionnaire de l'événement notifie chaque administrateur actif (une seule
+  notification par candidature, même si l'événement est rejoué), puis envoie l'accusé de réception
+  avec la phrase exacte du cahier, en français ou en anglais.
+- Examen par l'administration (`src/modules/admissions/review.ts`) : liste avec recherche (société,
+  e-mail, téléphone), filtre par état et compteurs, pagination ; fiche complète ; notes internes
+  (moyen de contact, texte, auteur, date) ; passage en vérification ; demande de compléments et
+  refus, chacun avec un texte envoyé au candidat. Chaque action vérifie l'administrateur et son
+  second facteur, n'agit que si l'état est celui que l'administrateur a vu, écrit l'historique et
+  l'audit, et place l'e-mail en file.
+- Écrans : `/admin/candidatures` et `/admin/candidatures/<id>` ; entrée « Candidatures » du menu
+  ouverte ; liens depuis la vue d'ensemble. Le refus demande une confirmation. La fiche montre
+  l'état de chaque e-mail (en file, envoyé, échec) avec la dernière erreur.
+- Le worker lit maintenant ses gestionnaires par `buildEventHandlers()`.
+
+**Fichiers concernés**
+
+- Base : `prisma/schema.prisma`, `prisma/migrations/20261202120000_seller_application_notes/`,
+  `prisma/migrations/20261202120100_seller_application_rules/`
+- Module : `src/modules/admissions/` (`events.ts` et `review.ts` nouveaux,
+  `seller-applications.ts`, `index.ts`), `src/modules/event-handlers.ts`
+- Écrans : `src/app/admin/candidatures/` (nouveau), `src/app/admin/page.tsx`,
+  `src/app/_ui/account-shell.tsx`, `src/app/(public)/devenir-vendeur/actions.ts`, les deux
+  dictionnaires, `src/app/_i18n/server-messages.ts`
+- Script : `scripts/outbox-worker.ts`
+- Tests : `tests/integration/admissions/application-review.test.ts`,
+  `tests/integration/schema/application-review.test.ts` (nouveaux),
+  `tests/integration/schema/simple-rules.test.ts`, `tests/unit/server-messages.test.ts`
+- Documents : `data-dictionary.md`, `architecture.md` (section 4), ce fichier
+
+Aucune dépendance ajoutée.
+
+**Migrations**
+
+| Migration | Contenu |
+|-----------|---------|
+| `20261202120000_seller_application_notes` | Générée par `prisma migrate diff` : 1 type, 1 table, 1 colonne `locale` sur `seller_applications`, 1 index, 2 clés étrangères |
+| `20261202120100_seller_application_rules` | Écrite à la main : 2 contraintes `CHECK`, 2 déclencheurs (note permanente, décision finale) qui réutilisent les fonctions du lot 03 |
+
+Additives : aucune ligne créée, modifiée ou supprimée. Appliquées à `marketplace_test` par les
+tests, puis à `marketplace_dev` par `pnpm db:deploy`.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 |
+| Tests, dans `pnpm check` | 767 réussis, 47 fichiers (31 nouveaux) |
+| Condition « état vu par l'administrateur » retirée exprès | Le test des deux administrateurs simultanés échoue ; condition remise |
+| Deux administrateurs agissent en même temps sur la même candidature | Une action passe, l'autre reçoit un conflit ; une seule transition, un seul e-mail en file |
+| Note interne marquée, puis demande de compléments et refus | Trois e-mails produits ; la note n'apparaît dans aucun, ni dans aucun événement |
+| Gestionnaire de l'accusé rejoué deux fois | Une seule notification d'administrateur |
+| `pnpm worker --once` sur `marketplace_dev` | 2 événements retentés : « L’envoi d’e-mails n’est pas configuré. » ; candidature intacte |
+
+Vu dans le navigateur de l'application (Chromium), sur le build de production (`next start`,
+`TRUSTED_PROXY_HOPS=0`) et `marketplace_dev`, avec un administrateur de test créé par
+`pnpm admin:create` et sa double authentification configurée :
+
+| Parcours | Constat |
+|----------|---------|
+| Liste des candidatures | 4 candidatures, compteurs par état ; recherche « lot6 » : 1 résultat |
+| Fiche | Demande, langue, accusé « En file d’envoi », historique « Demande reçue · depuis le site » |
+| Note vide | « Choisissez le moyen de contact. » et « La note est vide. » près des champs |
+| Note enregistrée | Affichée avec moyen, auteur et date ; formulaire vidé |
+| Passer en vérification | État « En vérification » ; historique avec l'auteur ; actions restantes : compléments, refus |
+| Refus | Confirmation, focus sur « Annuler » ; puis état « Refusée », motif et auteur affichés, plus aucune action, e-mail « Refus » en file |
+| Après `pnpm worker --once` | Chaque e-mail : « 1 tentative(s) · Dernière erreur : L’envoi d’e-mails n’est pas configuré. » |
+
+**Limites**
+
+- Aucun e-mail ne part : aucun fournisseur n'est choisi (CT-03). Les événements sont retentés puis
+  marqués `FAILED` ; rien ne permet encore de relancer un événement `FAILED` (lot 21).
+- Le journal des e-mails envoyés (exigé par NOT-03) reste à faire, au lot 07 ou 21 ; la fiche lit
+  l'état des événements.
+- Les notifications des administrateurs sont écrites mais pas encore affichées : le centre de
+  notifications est le lot 21.
+- Un e-mail peut partir deux fois si le worker s'arrête entre l'envoi et l'enregistrement de la
+  réussite (livraison « au moins une fois »).
+- Le serveur `next dev` lancé avant ces migrations garde l'ancien client Prisma : le dépôt d'une
+  demande y échoue tant qu'il n'est pas redémarré. Le build de production, lui, fonctionne.
+- Le refus demande sa confirmation avant de vérifier que le motif est rempli : un refus sans motif
+  est refusé par le serveur après la confirmation.
+- Base de développement : l'administrateur de test `admin-test@example.test` existe ; son mot de
+  passe et la clé de son application d'authentification sont dans le `.env` local
+  (`LOCAL_TEST_ADMIN_*`). La candidature fictive « Garage Lot Six SARL » est refusée, avec une note.
+
+**Prochaine étape**
+
+Lot 07, acceptation et invitation par e-mail. Il demande CT-07 (durée de validité du lien et du
+code) ; sans CT-03, l'invitation pourra être créée et testée mais pas envoyée.
 
 ### 2 décembre 2026 — Prompt 05, suite : messages, langue du compte, formulaires à étapes, politique de contenu
 

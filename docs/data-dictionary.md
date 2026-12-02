@@ -208,6 +208,7 @@ La demande publique « Devenir vendeur ». Ce qui a été soumis ne change plus.
 | `email` | `text` | E-mail professionnel. |
 | `phone` | `text` | Téléphone avec indicatif. |
 | `status` | `seller_application_status` | État de l'examen. |
+| `locale` | `text?` | Langue de la page d'où vient la demande (`fr` ou `en`) ; les e-mails au candidat l'utilisent (lot 06). |
 | `decided_by_id` | `uuid?` | Administrateur qui a accepté ou refusé → `users`. |
 | `decided_at` | `timestamptz?` | Instant de la décision. |
 | `decision_reason` | `text?` | Motif. Obligatoire pour un refus. |
@@ -217,7 +218,27 @@ Règles : `seller_applications_active_email_key` (une seule candidature non refu
 `seller_applications_rejection_reason_check` ; `seller_applications_company_name_check` ;
 `seller_applications_email_normalized_check` ; `seller_applications_phone_format_check` ;
 `seller_applications_write_once` (société, e-mail, téléphone et décision restent tels quels) ;
-`seller_applications_no_delete`.
+`seller_applications_no_delete` ; lot 06 : `seller_applications_locale_check`,
+`seller_applications_final_status` (une candidature acceptée ou refusée le reste).
+
+L'historique de ses états est dans `status_transitions` (type `SELLER_APPLICATION`) : premier état
+sans auteur (dépôt depuis le site), puis chaque action d'un administrateur avec son motif.
+
+### `seller_application_notes` — notes internes d'une candidature (lot 06)
+
+Ce qu'un administrateur consigne d'un échange avec le candidat. Jamais envoyé au candidat, jamais
+montré hors de l'administration.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `application_id` | `uuid` | Candidature → `seller_applications`. |
+| `author_id` | `uuid` | Administrateur qui a écrit la note → `users`. |
+| `channel` | `application_note_channel` | `PHONE`, `EMAIL`, `MEETING` ou `OTHER`. |
+| `body` | `text` | Texte de la note. |
+| `created_at` | `timestamptz` | Instant de l'écriture. |
+
+Règles : `seller_application_notes_body_check` (non vide, 4 000 caractères au plus) ;
+`seller_application_notes_permanent` (ni modifiée ni supprimée).
 
 ### `seller_invitations` — invitations
 
@@ -1115,7 +1136,6 @@ Elles seront ajoutées par une migration du lot qui les utilise, sans modifier l
 |-------|-----|
 | Permissions internes limitant certains administrateurs | 23 |
 | Création du compte client et vérification de son adresse | 13 |
-| Notes internes d'une candidature | 06 |
 | Journal des e-mails envoyés et de leurs échecs | 07 ou 21 |
 | Pièces justificatives du dossier vendeur et leurs types (BD-07), catégories déclarées par le vendeur | 09 |
 | Demandes d'information, de devis, de visite ou d'essai | 13 |

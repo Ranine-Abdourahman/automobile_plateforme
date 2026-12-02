@@ -53,6 +53,14 @@ const EXACT: Record<string, string> = {
   "Cette adresse e-mail n’est pas valide.": "This e-mail address is not valid.",
   "Indiquez le numéro avec son indicatif, par exemple +25377000000.":
     "Enter the number with its country code, for example +25377000000.",
+  // src/modules/admissions (review)
+  "Choisissez le moyen de contact.": "Choose how the contact was made.",
+  "La note est vide.": "The note is empty.",
+  "Action inconnue.": "Unknown action.",
+  "Indiquez le motif du refus.": "Give the reason for the rejection.",
+  "Indiquez les informations demandées.": "Say what information is needed.",
+  "Cette action n’est pas possible dans l’état actuel de la candidature.": "This action is not possible in the current state of the application.",
+  "Cette candidature a changé entre-temps. Rechargez la page.": "This application changed in the meantime. Please reload the page.",
   // src/app/_auth/actions.ts (form validation)
   "L’adresse e-mail est obligatoire.": "The e-mail address is required.",
   "Adresse e-mail trop longue.": "E-mail address too long.",
@@ -78,6 +86,14 @@ const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = 
   {
     french: /^Le mot de passe ne peut pas dépasser (\d+) caractères\.$/,
     english: (count) => `The password cannot be longer than ${count} characters.`,
+  },
+  {
+    french: /^La note ne peut pas dépasser (\d+) caractères\.$/,
+    english: (count) => `The note cannot be longer than ${count} characters.`,
+  },
+  {
+    french: /^Le texte ne peut pas dépasser (\d+) caractères\.$/,
+    english: (count) => `The text cannot be longer than ${count} characters.`,
   },
   {
     french: /^Un montant en ([A-Z]{3}) ne comporte pas de décimales\.$/,

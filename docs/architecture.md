@@ -258,8 +258,16 @@ Mécanisme : une boîte d'envoi transactionnelle (table `outbox_events`).
 1. Le module écrit le changement métier et son événement dans la même transaction
    (`enqueueEvent(tx, …)`). Si la transaction échoue, l'événement n'existe pas.
 2. Après validation, le worker (`pnpm worker`) prend les événements dus un par un et appelle leur
-   gestionnaire, déclaré dans `src/modules/event-handlers.ts`. Le verrou d'un événement démarre
-   juste avant son propre gestionnaire.
+   gestionnaire, déclaré dans `src/modules/event-handlers.ts` (`buildEventHandlers()`, qui leur
+   fournit les services dont ils ont besoin, comme le transport d'e-mails). Le verrou d'un
+   événement démarre juste avant son propre gestionnaire.
+
+   Premiers événements (lot 06) : `admissions.application.received` (notification des
+   administrateurs, puis accusé de réception), `admissions.application.info_requested` et
+   `admissions.application.rejected` (e-mail au candidat). Sans fournisseur d'e-mails (CT-03),
+   l'envoi échoue : l'événement est retenté puis marqué `FAILED`, et la fiche de la candidature
+   l'affiche. La candidature n'est jamais touchée. Le worker doit tourner pour que quoi que ce soit
+   parte ; en développement : `pnpm worker --once`.
 3. Succès : l'événement passe à `DONE`. Échec : il est remis en file avec un délai qui double à
    chaque tentative (30 secondes, puis 1 minute, jusqu'à 1 heure). Après 8 tentatives il passe à
    `FAILED` et attend l'examen d'un administrateur.

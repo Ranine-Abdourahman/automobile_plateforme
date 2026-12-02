@@ -384,7 +384,12 @@ describe("rule coverage", () => {
     const tests = readdirSync(__dirname)
       .map((file) => readFileSync(`${__dirname}/${file}`, "utf8"))
       .join("\n");
-    const sql = ["20261119070100_integrity_rules", "20261119120100_authentication_rules", "20261202100000_user_locale_rule"]
+    const sql = [
+      "20261119070100_integrity_rules",
+      "20261119120100_authentication_rules",
+      "20261202100000_user_locale_rule",
+      "20261202120100_seller_application_rules",
+    ]
       .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
       .join("\n");
     const rules = new Set([
