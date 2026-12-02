@@ -98,7 +98,7 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | CT-04 | Stockage objet privé | Justificatifs, médias privés, preuves de livraison, documents | 02, 09, 11, 20 | Partielle : dossier local privé pour le développement et les tests. Service de production en attente. | 18 novembre 2026 |
 | CT-05 | Authentification et renforcement admin | Sessions, récupération d'accès, création sûre du premier administrateur, méthode renforcée proposée | 04 | Connexion par e-mail et mot de passe ; sessions en base, révocables ; récupération par lien envoyé par e-mail ; premier administrateur créé par une commande du serveur ; double authentification des administrateurs. Détail dans `permissions.md`. | 22 novembre 2026 |
 | CT-06 | Traitement asynchrone et tâches planifiées | E-mails, expiration des réservations, reprise des envois | 02, 21 | File d'événements en base et worker, sans service tiers. Mode d'exécution en production à fixer avec l'hébergement (BD-12). | 18 novembre 2026 |
-| CT-07 | Paramètres de sécurité de l'invitation et de l'OTP | Durée du lien, durée du code, nombre de tentatives, délai entre renvois. Le cahier les veut configurables et n'en fixe aucune valeur. | 07, 08, 23 | En attente (demandée le 2 décembre 2026, sans préférence). Le code des lots 07-08 lit les valeurs dans `platform_settings` et reste désactivé sans elles ; enregistrement : `pnpm settings:onboarding` | |
+| CT-07 | Paramètres de sécurité de l'invitation et de l'OTP | Durée du lien, durée du code, nombre de tentatives, délai entre renvois. Le cahier les veut configurables et n'en fixe aucune valeur. | 07, 08, 23 | Confirmée : lien valable 72 heures ; code valable 10 minutes ; 5 essais par code ; 60 secondes entre deux codes. Valeurs stockées dans `platform_settings` (aucune dans le code), enregistrées par `pnpm settings:onboarding 72 10 5 60` ; à refaire sur chaque base (test, préproduction, production) | 2 décembre 2026 |
 | CT-08 | Image de référence des couleurs | Non transmise. La palette utilisée est celle écrite dans le cahier et dans le guide. | 05 | Sans objet tant que la palette écrite suffit | |
 
 ## Journal des réponses
@@ -114,6 +114,7 @@ Ce ne sont pas des règles commerciales, mais ils conditionnent le démarrage ou
 | 22 novembre 2026 | PR-11 | Un compte a un seul rôle. | Porteur du projet |
 | 22 novembre 2026 | BD-07 | Accès après suspension ou refus : lecture seule. Le reste de BD-07 reste ouvert. | Porteur du projet |
 | 22 novembre 2026 | BD-11, PR-08 | Le site est bilingue au lancement : français et anglais. La devise de règlement et la conversion restent ouvertes. | Porteur du projet |
+| 2 décembre 2026 | CT-07 | Valeurs « standard » choisies parmi deux propositions : lien valable 72 heures, code valable 10 minutes, 5 essais par code, 60 secondes entre deux codes. Enregistrées dans `marketplace_dev` le jour même. | Porteur du projet |
 
 Chaque nouvelle réponse est ajoutée ici avec sa date et son auteur, puis reportée dans le tableau
 correspondant.

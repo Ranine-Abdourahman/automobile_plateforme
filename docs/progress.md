@@ -1,13 +1,15 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 2 décembre 2026 (lots 07 et 08 écrits et testés ; désactivés tant que CT-07 n'est pas fixée).
+Dernière mise à jour : 2 décembre 2026 (lots 07 et 08 écrits et testés ; CT-07 fixée et enregistrée dans `marketplace_dev`).
 
 ## État au 2 décembre 2026 — lots 07 et 08
 
 Acceptation, invitation par lien, code de vérification et session restreinte d'inscription sont
-écrits et couverts par les tests. Ils restent **désactivés** tant que les quatre paramètres de
-CT-07 ne sont pas enregistrés (`pnpm settings:onboarding`) : le porteur n'a pas encore choisi de
-valeurs, et aucune n'est écrite dans le code. Détail dans le journal (« Prompts 07 et 08 »).
+écrits et couverts par les tests. CT-07 a été fixée par le porteur le 2 décembre 2026 (lien 72 h,
+code 10 min, 5 essais, 60 s entre deux codes) et enregistrée dans `marketplace_dev` par
+`pnpm settings:onboarding 72 10 5 60` : les fonctions sont actives sur cette base. Chaque autre base
+(préproduction, production) devra recevoir la même commande. Restent : la vérification au
+navigateur, et l'envoi réel des e-mails (CT-03). Détail dans le journal (« Prompts 07 et 08 »).
 
 ## État au 2 décembre 2026 — lot 06
 
@@ -138,8 +140,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 04 | Authentification et contrôle des accès | 03 | CT-05, PR-09 et PR-11 tranchés le 22 novembre 2026 ; BD-07 tranchée pour les accès après suspension | Fait le 22 novembre 2026, à vérifier par le porteur |
 | 05 | Système visuel et navigation | 02, 04 | BD-11 tranchée pour les langues le 22 novembre 2026 (français et anglais) ; BD-12 : le nom de marque reste un paramètre | En cours depuis le 26 novembre 2026 ; points restants faits le 2 décembre 2026, reste à faire valider (voir « État au 2 décembre 2026 ») |
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Fait le 2 décembre 2026, à vérifier par le porteur ; les e-mails attendent CT-03 |
-| 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Écrit et testé le 2 décembre 2026 ; désactivé tant que CT-07 n'est pas fixée ; envoi réel attend CT-03 |
-| 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Écrit et testé le 2 décembre 2026 ; désactivé tant que CT-07 n'est pas fixée |
+| 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Écrit et testé le 2 décembre 2026 ; CT-07 fixée le même jour ; non vu au navigateur ; envoi réel attend CT-03 |
+| 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Écrit et testé le 2 décembre 2026 ; CT-07 fixée le même jour ; non vu au navigateur |
 | 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Non démarré |
 | 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Non démarré |
 | 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Non démarré |
