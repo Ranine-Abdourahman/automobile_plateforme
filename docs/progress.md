@@ -142,8 +142,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 06 | Candidature publique des vendeurs | 04, 05 | Aucune | Fait le 2 décembre 2026, à vérifier par le porteur ; les e-mails attendent CT-03 |
 | 07 | Acceptation et invitation par e-mail | 06 | CT-03, CT-07 | Écrit et testé le 2 décembre 2026 ; CT-07 fixée le même jour ; non vu au navigateur ; envoi réel attend CT-03 |
 | 08 | Vérification OTP et accès au formulaire | 07 | CT-07 | Écrit et testé le 2 décembre 2026 ; CT-07 fixée le même jour ; non vu au navigateur |
-| 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Non démarré |
-| 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Non démarré |
+| 09 | Dossier vendeur et validation finale | 08 | BD-07 pour les pièces ; CT-04 | Écrit et testé le 2 décembre 2026 (BD-07 et PR-04 tranchées le même jour) ; stockage de production attend CT-04 |
+| 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Écrit et testé le 2 décembre 2026 (PR-03 et BD-08 en partie tranchées le même jour) |
 | 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Non démarré |
 | 12 | Catalogue public et fiches détaillées | 11 | Aucune | Partiel, écrit en avance le 26 novembre 2026 (lecture seule) |
 | 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Non démarré |
@@ -198,6 +198,74 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 2 décembre 2026 — Prompts 09 et 10, dossier vendeur et référentiels
+
+**Décisions du porteur, prises le 2 décembre 2026** (détail dans `business-decisions.md`) :
+PR-04 (champs du dossier, coordonnées de reversement comprises) ; BD-07 (pièces obligatoires :
+registre du commerce et pièce d'identité du représentant) ; PR-03 (les six catégories ouvrent) ;
+BD-08 en partie (socle commun obligatoire, champs de catégorie facultatifs ; règle de modération
+toujours ouverte).
+
+**Lot 09 — changements**
+
+- Dossier (`src/modules/admissions/dossier.ts`) atteint par la session restreinte de sa candidature
+  ou par le compte vendeur de sa société, jamais par l'adresse. Étape 1 : création de l'accès
+  (nom, mot de passe), pour reprendre plus tard en se connectant. Brouillon enregistré en base ;
+  formats vérifiés à l'enregistrement, complétude à la soumission.
+- Coordonnées de reversement en versions : un changement crée une version, la précédente passe à
+  `REPLACED` ; chaque changement laisse une trace d'audit sans les coordonnées.
+- Pièces : type reconnu par les premiers octets (PDF, JPEG, PNG), 10 Mo au plus, stockage privé ;
+  un retrait garde la ligne et le fichier. Lecture du fichier par un administrateur seulement.
+- Soumission : statut « En attente de validation », phrase exacte du cahier, e-mail et notification
+  des administrateurs en file. Validation finale (`dossier-review.ts`) : activer (une seule fois,
+  valide aussi les coordonnées de reversement), demander des corrections (le dossier se rouvre,
+  garde son contenu), refuser ; chaque décision écrite dans l'historique et l'audit, e-mail en file.
+- Écrans : `/inscription-vendeur/dossier` et `/vendeur/dossier` (même vue), `/admin/vendeurs` et
+  `/admin/vendeurs/<id>`. Limite des actions serveur portée à 11 Mo pour les pièces.
+- Base : migrations `20261202140000_seller_dossier` (2 tables, 1 type) et
+  `20261202140100_seller_dossier_rules` (pièce figée, retrait définitif, jamais supprimée).
+
+**Lot 10 — changements**
+
+- Référentiel du lancement (`src/modules/catalog/launch-referential.ts`) : six catégories, 18
+  champs, tous facultatifs ; installé par `pnpm referential:load` sur toute base (crée ce qui
+  manque, ne modifie rien). Les données fictives l'utilisent désormais au lieu de leur propre copie.
+- Formulaire d'annonce (`listing-drafts.ts`) : brouillon d'un véhicule par un vendeur actif ;
+  chaque valeur vérifiée côté serveur (année, prix exact dans l'unité de sa devise, VIN de 17
+  caractères pour les catégories qui en ont un, numéro de série pour les engins, type et unité de
+  chaque champ). Changement de catégorie : les champs qui ne s'appliquent plus sont nommés et non
+  conservés. Même véhicule deux fois chez un vendeur : refusé ; chez un autre vendeur : signalé
+  (PR-12 ouverte). Ce qui manque au socle est listé ; la soumission est le lot 11.
+- Administration `/admin/referentiels` : fermer ou rouvrir une catégorie, retirer ou remettre un
+  champ ; rien n'est supprimé, les valeurs déjà saisies restent lisibles.
+- Écrans vendeur : « Nouvelle annonce », `/vendeur/annonces/nouvelle` et
+  `/vendeur/annonces/<référence>`.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 après correction ci-dessous |
+| Tests | 831 réussis, 50 fichiers (dont 20 pour le dossier, 13 pour les annonces) |
+| Garde « une seule activation » retirée exprès | Le test des deux décisions simultanées échoue ; garde remise |
+| Premier `pnpm check` | Échec d'un test : la migration générée avait des fins de ligne Windows. Convertie en LF ; son empreinte a été mise à jour dans `marketplace_dev`, où elle venait d'être appliquée ; `pnpm db:status` : à jour |
+| `pnpm db:deploy` puis `pnpm referential:load` sur `marketplace_dev` | 2 migrations appliquées ; « 6 catégories, 18 champs » |
+
+**Limites**
+
+- **Non vu dans le navigateur** : ni le dossier, ni la validation finale, ni le formulaire
+  d'annonce, ni les référentiels. Les parcours sont couverts par les tests d'intégration seulement.
+- Stockage de production non choisi (CT-04) : les pièces vont dans le dossier local privé.
+- Pas d'antivirus sur les pièces ; le contrôle porte sur le type réel et la taille.
+- Un changement de coordonnées de reversement après activation (lot 23) n'a pas encore d'écran.
+- Marques et modèles restent du texte libre : pas de référentiel de marques à ce stade.
+- Les filtres publics par champ de catégorie restent à faire (reste du lot 12).
+- Les devises proposées sont celles de la table `currencies` ; BD-11 (devise de règlement) reste
+  ouverte.
+
+**Prochaine étape** : vérifier ces parcours au navigateur, puis le lot 11 (photos, soumission et
+modération des annonces), qui attend la règle de modération (PR-02, BD-08).
 
 ### 2 décembre 2026 — Prompts 07 et 08, invitation et code de vérification
 

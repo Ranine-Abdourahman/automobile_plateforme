@@ -498,6 +498,50 @@ model SellerApplication {
   @@map("seller_applications")
 }
 
+/// Supporting document of a seller file (decision BD-07 of 2 December 2026).
+enum SellerDocumentKind {
+  /// Commercial register extract or equivalent: required.
+  COMMERCIAL_REGISTER
+  /// Identity document of the representative: required.
+  REPRESENTATIVE_ID
+  /// Any other document: optional.
+  OTHER
+
+  @@map("seller_document_kind")
+}
+
+/// A supporting document of a seller file (lot 09). Private: only an
+/// administrator who passed the second factor reads the file. A removed
+/// document stays recorded with its date.
+model SellerCompanyDocument {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  sellerCompanyId String             @map("seller_company_id") @db.Uuid
+  kind            SellerDocumentKind
+  storedFileId    String             @unique @map("stored_file_id") @db.Uuid
+  removedAt       DateTime?          @map("removed_at") @db.Timestamptz(6)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sellerCompany SellerCompany @relation(fields: [sellerCompanyId], references: [id], onDelete: Restrict)
+  storedFile    StoredFile    @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+
+  @@index([sellerCompanyId])
+  @@map("seller_company_documents")
+}
+
+/// A vehicle category a seller declares to sell, in its file (lot 09).
+model SellerCompanyCategory {
+  sellerCompanyId String   @map("seller_company_id") @db.Uuid
+  categoryId      String   @map("category_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sellerCompany SellerCompany   @relation(fields: [sellerCompanyId], references: [id], onDelete: Restrict)
+  category      VehicleCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([sellerCompanyId, categoryId])
+  @@index([categoryId])
+  @@map("seller_company_categories")
+}
+
 /// How an administrator was in touch with an applicant, for an internal note.
 enum ApplicationNoteChannel {
   PHONE
@@ -602,14 +646,16 @@ model SellerCompany {
   application SellerApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   activatedBy User?             @relation("CompanyActivatedBy", fields: [activatedById], references: [id], onDelete: Restrict)
 
-  members         User[]                @relation("CompanyMembers")
-  payoutDetails   SellerPayoutDetails[]
-  vehicles        Vehicle[]
-  orders          Order[]
-  commissionRules CommissionRule[]
-  ledgerEntries   SellerLedgerEntry[]
-  payouts         Payout[]
-  documents       Document[]
+  members            User[]                  @relation("CompanyMembers")
+  dossierDocuments   SellerCompanyDocument[]
+  declaredCategories SellerCompanyCategory[]
+  payoutDetails      SellerPayoutDetails[]
+  vehicles           Vehicle[]
+  orders             Order[]
+  commissionRules    CommissionRule[]
+  ledgerEntries      SellerLedgerEntry[]
+  payouts            Payout[]
+  documents          Document[]
 
   @@index([status])
   @@map("seller_companies")
@@ -664,6 +710,7 @@ model StoredFile {
   payoutProofs   Payout[]
   deliveryProofs Delivery[]
   document       Document?
+  sellerDocument SellerCompanyDocument?
 
   @@map("stored_files")
 }
@@ -686,6 +733,7 @@ model VehicleCategory {
 
   attributes CategoryAttribute[]
   vehicles   Vehicle[]
+  declaredBy SellerCompanyCategory[]
 
   @@map("vehicle_categories")
 }

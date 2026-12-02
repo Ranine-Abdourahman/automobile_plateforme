@@ -8,6 +8,10 @@ import { API_POLICY } from "./src/core/security/content-security-policy";
  */
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // A supporting document of a seller file may weigh up to 10 MB (lot 09), plus the form overhead.
+    serverActions: { bodySizeLimit: "11mb" },
+  },
   async headers() {
     return [
       {

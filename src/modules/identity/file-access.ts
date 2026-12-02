@@ -41,6 +41,8 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
       byteSize: true,
       originalName: true,
       document: { select: { customerId: true, sellerCompanyId: true } },
+      // A supporting document of a seller file: administrators only (§6 of the specification).
+      sellerDocument: { select: { id: true } },
       paymentProofs: { select: { order: { select: { customerId: true } } } },
       deliveryProofs: { select: { order: { select: { customerId: true } } } },
       payoutProofs: { select: { sellerCompanyId: true } },
@@ -56,6 +58,7 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
     },
   });
   if (!file) throw new NotFoundError();
+  if (file.sellerDocument && !can.administer(principal)) throw new NotFoundError();
 
   const isPublic = file.listingMedia.some(
     (media) =>

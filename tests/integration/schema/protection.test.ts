@@ -50,6 +50,14 @@ const UNDELETABLE: Array<{ table: string; create: () => Promise<Row> }> = [
   },
   { table: "seller_payout_details", create: async () => createPayoutDetails(await createSeller()) },
   {
+    table: "seller_company_documents",
+    create: async () => {
+      const seller = await createSeller();
+      const file = await db.storedFile.create({ data: { storageKey: `seller-documents/${seller.id}/demo.pdf`, contentType: "application/pdf", byteSize: 10n } });
+      return db.sellerCompanyDocument.create({ data: { sellerCompanyId: seller.id, kind: "COMMERCIAL_REGISTER", storedFileId: file.id } });
+    },
+  },
+  {
     table: "quote_versions",
     create: async () => {
       const vehicle = await createVehicle();

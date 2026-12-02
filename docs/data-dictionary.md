@@ -240,6 +240,26 @@ montré hors de l'administration.
 Règles : `seller_application_notes_body_check` (non vide, 4 000 caractères au plus) ;
 `seller_application_notes_permanent` (ni modifiée ni supprimée).
 
+### `seller_company_documents` — pièces du dossier vendeur (lot 09)
+
+Une pièce justificative envoyée par le vendeur (décision BD-07 : registre du commerce et pièce
+d'identité du représentant obligatoires). Le fichier n'est lu que par un administrateur.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `seller_company_id` | `uuid` | Société → `seller_companies`. |
+| `kind` | `seller_document_kind` | `COMMERCIAL_REGISTER`, `REPRESENTATIVE_ID` ou `OTHER`. |
+| `stored_file_id` | `uuid` | Fichier privé → `stored_files` (unique). |
+| `removed_at` | `timestamptz?` | Retrait par le vendeur ; la ligne et le fichier restent. |
+
+Règles : `seller_company_documents_write_once` (société, type et fichier fixes ; un retrait est
+définitif) ; `seller_company_documents_no_delete`.
+
+### `seller_company_categories` — catégories déclarées (lot 09)
+
+Les catégories de véhicules qu'une société déclare vendre dans son dossier. Clé primaire
+(`seller_company_id`, `category_id`). Modifiable tant que le dossier l'est.
+
 ### `seller_invitations` — invitations
 
 Le lien personnel envoyé après la première acceptation. Il est lié à une seule candidature.
@@ -1137,7 +1157,6 @@ Elles seront ajoutées par une migration du lot qui les utilise, sans modifier l
 | Permissions internes limitant certains administrateurs | 23 |
 | Création du compte client et vérification de son adresse | 13 |
 | Journal des e-mails envoyés et de leurs échecs | 07 ou 21 |
-| Pièces justificatives du dossier vendeur et leurs types (BD-07), catégories déclarées par le vendeur | 09 |
 | Demandes d'information, de devis, de visite ou d'essai | 13 |
 | Photos et pièces jointes des événements logistiques | 18 |
 | Messages et pièces jointes d'une réclamation, notes internes | 19 |

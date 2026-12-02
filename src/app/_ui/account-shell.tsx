@@ -36,7 +36,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       items: [
         { key: "overview", label: n.overview, icon: "grid", href: "/vendeur" },
         { key: "listings", label: n.listings, icon: "car", href: "/vendeur/annonces" },
-        { key: "dossier", label: n.dossier, icon: "building" },
+        { key: "dossier", label: n.dossier, icon: "building", href: "/vendeur/dossier" },
         { key: "sales", label: n.sales, icon: "package" },
         { key: "payouts", label: n.payouts, icon: "wallet" },
         { key: "documents", label: n.documents, icon: "file" },
@@ -49,8 +49,9 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
     items: [
       { key: "overview", label: n.overview, icon: "grid", href: "/admin" },
       { key: "applications", label: n.applications, icon: "inbox", href: "/admin/candidatures" },
-      { key: "sellers", label: n.sellers, icon: "building" },
+      { key: "sellers", label: n.sellers, icon: "building", href: "/admin/vendeurs" },
       { key: "listings", label: n.listings, icon: "car" },
+      { key: "referentials", label: n.referentials, icon: "list", href: "/admin/referentiels" },
       { key: "orders", label: n.orders, icon: "package" },
       { key: "payments", label: n.payments, icon: "wallet" },
       { key: "deliveries", label: n.deliveries, icon: "truck" },

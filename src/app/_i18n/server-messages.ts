@@ -82,6 +82,46 @@ const EXACT: Record<string, string> = {
   "Ce code a expiré : demandez-en un nouveau.": "This code has expired: ask for a new one.",
   "Trop d’essais pour ce code : demandez-en un nouveau.": "Too many attempts for this code: ask for a new one.",
   "Code incorrect. Ce code ne fonctionne plus : demandez-en un nouveau.": "Wrong code. This code no longer works: ask for a new one.",
+  // src/modules/admissions (seller file, lot 09) and identity (seller account)
+  "Indiquez votre nom complet.": "Give your full name.",
+  "Cette adresse e-mail est déjà utilisée par un autre compte. Contactez notre équipe.":
+    "This e-mail address is already used by another account. Contact our team.",
+  "Ce dossier ne se modifie plus : il est en cours de validation ou déjà traité.":
+    "This file can no longer be changed: it is being validated or was already handled.",
+  "Votre accès existe déjà : connectez-vous avec votre adresse e-mail et votre mot de passe.":
+    "Your access already exists: sign in with your e-mail address and your password.",
+  "La raison sociale est obligatoire.": "The legal name is required.",
+  "Choisissez un pays dans la liste.": "Choose a country in the list.",
+  "Une catégorie choisie n’existe pas.": "A chosen category does not exist.",
+  "Complétez les coordonnées de reversement.": "Complete the payout details.",
+  "Ce dossier vient d’être soumis. Rechargez la page.": "This file has just been submitted. Please reload the page.",
+  "Choisissez le type de pièce.": "Choose the type of document.",
+  "Choisissez un fichier.": "Choose a file.",
+  "Le fichier dépasse 10 Mo.": "The file is larger than 10 MB.",
+  "Formats acceptés : PDF, JPEG ou PNG.": "Accepted formats: PDF, JPEG or PNG.",
+  "Nombre maximal de pièces atteint : retirez-en une avant d’en ajouter.": "Maximum number of documents reached: remove one before adding another.",
+  "Le dossier est incomplet.": "The file is incomplete.",
+  "Information manquante.": "Missing information.",
+  "Indiquez les corrections attendues.": "Say which corrections are expected.",
+  "Ce dossier n’attend plus de validation. Rechargez la page.": "This file is no longer waiting for validation. Please reload the page.",
+  // src/modules/catalog (vehicle form, lot 10)
+  "Choisissez une catégorie ouverte.": "Choose an open category.",
+  "Choisissez neuf ou occasion.": "Choose new or used.",
+  "Choisissez la devise du prix.": "Choose the currency of the price.",
+  "Indiquez le prix.": "Give the price.",
+  "Le prix doit être supérieur à zéro.": "The price must be above zero.",
+  "Un VIN compte 17 caractères, lettres et chiffres, sans I, O ni Q.": "A VIN has 17 characters, letters and digits, without I, O or Q.",
+  "Numéro de série : 3 à 40 caractères, lettres, chiffres, point, tiret ou barre oblique.":
+    "Serial number: 3 to 40 characters, letters, digits, dot, hyphen or slash.",
+  "Nombre entier positif attendu.": "A positive whole number is expected.",
+  "Nombre positif attendu.": "A positive number is expected.",
+  "Choisissez oui ou non.": "Choose yes or no.",
+  "Choisissez une valeur de la liste.": "Choose a value from the list.",
+  "Ce véhicule figure déjà dans vos annonces : un même véhicule n’est saisi qu’une fois.":
+    "This vehicle is already in your listings: a vehicle is entered once only.",
+  "Une modification de cette annonce est déjà en cours. Rechargez la page.": "A change of this listing is already in progress. Please reload the page.",
+  "La catégorie d’un véhicule déjà publié ne change plus.": "The category of a vehicle already published no longer changes.",
+  "Cette annonce n’a pas de brouillon modifiable.": "This listing has no draft that can be changed.",
   // src/app/_auth/actions.ts (form validation)
   "L’adresse e-mail est obligatoire.": "The e-mail address is required.",
   "Adresse e-mail trop longue.": "E-mail address too long.",
@@ -107,6 +147,14 @@ const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = 
   {
     french: /^Le mot de passe ne peut pas dépasser (\d+) caractères\.$/,
     english: (count) => `The password cannot be longer than ${count} characters.`,
+  },
+  {
+    french: /^Année entre (\d+) et (\d+)\.$/,
+    english: (min, max) => `Year between ${min} and ${max}.`,
+  },
+  {
+    french: /^(\d+) caractères au plus\.$/,
+    english: (count) => `${count} characters at most.`,
   },
   {
     french: /^Code incorrect\. Essais restants : (\d+)\.$/,

@@ -6,14 +6,14 @@ import { AccountShell } from "@/app/_ui/account-shell";
 import { formatPrice, listingTitle } from "@/app/_ui/format";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { listSellerVehicles } from "@/modules/catalog";
-import { sellerAccessFor } from "@/modules/identity";
+import { can, sellerAccessFor } from "@/modules/identity";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return { title: t.seller.listingsTitle };
 }
 
-/** The seller's own vehicles, read-only. Creating and editing a listing arrive with lots 10 and 11. */
+/** The seller's own vehicles. Drafts are created and edited here (lot 10); submission and photos arrive with lot 11. */
 export default async function SellerListingsPage() {
   const principal = await requireSeller();
   const { locale, t } = await getI18n();
@@ -32,6 +32,11 @@ export default async function SellerListingsPage() {
 
   return (
     <AccountShell space="seller" active="listings" title={words.listingsTitle} lead={words.listingsLead}>
+      {can.publishVehicle(principal) && (
+        <Link href="/vendeur/annonces/nouvelle" className="btn btn-accent self-start">
+          {words.newListing}
+        </Link>
+      )}
       {vehicles.length === 0 ? (
         <p className="card p-8 text-center text-ink-soft">{words.listingsEmpty}</p>
       ) : (
@@ -69,6 +74,11 @@ export default async function SellerListingsPage() {
                       {vehicle.publicationStatus === "APPROVED" && (
                         <Link href={`/vehicules/${vehicle.reference}`} className="text-link text-xs">
                           {words.viewPublic}
+                        </Link>
+                      )}
+                      {vehicle.publicationStatus === "DRAFT" && (
+                        <Link href={`/vendeur/annonces/${vehicle.reference}`} className="text-link text-xs">
+                          {words.editDraft}
                         </Link>
                       )}
                     </span>

@@ -24,6 +24,19 @@ export const INVITATION_EVENTS = {
   codeRequested: "admissions.invitation.code_requested",
 } as const;
 
+export const DOSSIER_EVENTS = {
+  /** A seller submitted the complete file: confirmation to the seller, notification to the administrators. */
+  submitted: "admissions.dossier.submitted",
+  /** Final validation: the seller account is active. */
+  activated: "admissions.dossier.activated",
+  /** The administrator asks for corrections: the text is e-mailed. */
+  changesRequested: "admissions.dossier.changes_requested",
+  /** The file is rejected: the reason is e-mailed. */
+  rejected: "admissions.dossier.rejected",
+} as const;
+
+export const NOTIFICATION_DOSSIER_SUBMITTED = "admissions.dossier.submitted";
+
 export type ApplicantLocale = "fr" | "en";
 export const DEFAULT_APPLICANT_LOCALE: ApplicantLocale = "fr";
 
@@ -111,6 +124,40 @@ export function onboardingMessage(
   };
 }
 
+/** E-mails of the file (lot 09). The text of a correction request or of a rejection is the administrator's. */
+export function dossierMessage(
+  kind: "submitted" | "activated" | "changesRequested" | "rejected",
+  company: { legalName: string; locale: string | null },
+  text?: string,
+): Omit<MailMessage, "to"> {
+  const locale = localeOf(company.locale);
+  if (locale === "en") {
+    const hello = `Hello,\n\nThis message concerns the seller file of ${company.legalName}.\n\n`;
+    return {
+      submitted: { subject: "Your registration is complete", text: `${hello}Your registration is complete. Your account is waiting for validation by our team. You will receive an e-mail as soon as it is activated.` },
+      activated: { subject: "Your seller account is active", text: `${hello}Our team validated your file: your seller account is active. Sign in to publish your vehicles; each listing is examined before publication.` },
+      changesRequested: { subject: "Your file: corrections needed", text: `${hello}Our team asks for the following corrections:\n\n${text ?? ""}\n\nSign in to correct your file, then submit it again.` },
+      rejected: { subject: "Your seller file was not accepted", text: `${hello}After review, our team cannot accept your file.\n\nReason: ${text ?? ""}` },
+    }[kind];
+  }
+  const bonjour = `Bonjour,\n\nCe message concerne le dossier vendeur de ${company.legalName}.\n\n`;
+  return {
+    submitted: {
+      subject: "Votre inscription est terminée",
+      text: `${bonjour}Votre inscription est terminée. Votre compte est en attente de validation par notre équipe. Vous recevrez un e-mail dès son activation.`,
+    },
+    activated: {
+      subject: "Votre compte vendeur est actif",
+      text: `${bonjour}Notre équipe a validé votre dossier : votre compte vendeur est actif. Connectez-vous pour publier vos véhicules ; chaque annonce est examinée avant publication.`,
+    },
+    changesRequested: {
+      subject: "Votre dossier : corrections demandées",
+      text: `${bonjour}Notre équipe demande les corrections suivantes :\n\n${text ?? ""}\n\nConnectez-vous pour corriger votre dossier, puis soumettez-le à nouveau.`,
+    },
+    rejected: { subject: "Votre dossier vendeur n’a pas été retenu", text: `${bonjour}Après examen, notre équipe ne peut pas retenir votre dossier.\n\nMotif : ${text ?? ""}` },
+  }[kind];
+}
+
 function applicationIdOf(event: OutboxEventEnvelope): string {
   const payload = event.payload as { applicationId?: unknown } | null;
   if (typeof payload?.applicationId !== "string") throw new Error(`Event ${event.id} carries no application.`);
@@ -146,7 +193,40 @@ export function admissionEventHandlers(dependencies: { mail: MailTransport; encr
     return value;
   };
 
+  /** The company, the language of its seller (or of its application) and the text of the transition. */
+  const loadFile = async (event: OutboxEventEnvelope) => {
+    const company = await getDb().sellerCompany.findUniqueOrThrow({
+      where: { id: field(event, "sellerCompanyId") },
+      select: { id: true, legalName: true, contactEmail: true, application: { select: { locale: true } }, members: { select: { locale: true }, take: 1 } },
+    });
+    const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { reason: true } });
+    const locale = company.members[0]?.locale ?? company.application.locale;
+    return { company: { legalName: company.legalName, locale }, id: company.id, to: company.contactEmail, text: transition.reason ?? "" };
+  };
+  const sendFileMessage = (kind: "activated" | "changesRequested" | "rejected") => async (event: OutboxEventEnvelope) => {
+    const file = await loadFile(event);
+    await dependencies.mail.send({ to: file.to, ...dossierMessage(kind, file.company, file.text) });
+  };
+
   return {
+    async [DOSSIER_EVENTS.submitted](event) {
+      const file = await loadFile(event);
+      const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
+      await getDb().notification.createMany({
+        data: admins.map((admin) => ({
+          recipientId: admin.id,
+          type: NOTIFICATION_DOSSIER_SUBMITTED,
+          params: { sellerCompanyId: file.id, legalName: file.company.legalName },
+          dedupeKey: `${NOTIFICATION_DOSSIER_SUBMITTED}:${event.id}`,
+        })),
+        skipDuplicates: true,
+      });
+      await dependencies.mail.send({ to: file.to, ...dossierMessage("submitted", file.company) });
+    },
+    [DOSSIER_EVENTS.activated]: sendFileMessage("activated"),
+    [DOSSIER_EVENTS.changesRequested]: sendFileMessage("changesRequested"),
+    [DOSSIER_EVENTS.rejected]: sendFileMessage("rejected"),
+
     async [INVITATION_EVENTS.sent](event) {
       const invitationId = field(event, "invitationId");
       const invitation = await getDb().sellerInvitation.findUniqueOrThrow({

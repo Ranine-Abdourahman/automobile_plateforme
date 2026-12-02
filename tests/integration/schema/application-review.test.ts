@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { getDb } from "@/core/db/client";
-import { SQLSTATE, createAdmin, createApplication, violation } from "../fixtures";
+import { SQLSTATE, createAdmin, createApplication, createSeller, violation } from "../fixtures";
 
 const db = getDb();
 
@@ -31,6 +31,21 @@ describe("internal notes of an application", () => {
 
     expect(changed).toEqual({ sqlState: SQLSTATE.check, constraint: "seller_application_notes_permanent" });
     expect(removed).toEqual({ sqlState: SQLSTATE.check, constraint: "seller_application_notes_permanent" });
+  });
+});
+
+describe("documents of a seller file", () => {
+  it("keep their company, kind and file; a removal is final", async () => {
+    const seller = await createSeller();
+    const file = await db.storedFile.create({ data: { storageKey: `seller-documents/${seller.id}/a.pdf`, contentType: "application/pdf", byteSize: 10n } });
+    const document = await db.sellerCompanyDocument.create({ data: { sellerCompanyId: seller.id, kind: "REPRESENTATIVE_ID", storedFileId: file.id } });
+
+    const retyped = await violation(db.sellerCompanyDocument.update({ where: { id: document.id }, data: { kind: "OTHER" } }));
+    await db.sellerCompanyDocument.update({ where: { id: document.id }, data: { removedAt: new Date() } });
+    const restored = await violation(db.sellerCompanyDocument.update({ where: { id: document.id }, data: { removedAt: null } }));
+
+    expect(retyped).toEqual({ sqlState: SQLSTATE.check, constraint: "seller_company_documents_write_once" });
+    expect(restored).toEqual({ sqlState: SQLSTATE.check, constraint: "seller_company_documents_write_once" });
   });
 });
 

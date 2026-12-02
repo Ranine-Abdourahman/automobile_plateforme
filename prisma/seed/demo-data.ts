@@ -1,100 +1,18 @@
 /**
  * Fictitious data for local development: one seller, one customer, one
- * administrator and one vehicle on sale per proposed category.
+ * administrator and one vehicle on sale per launch category.
  *
  * It decides nothing for the business. The categories and their fields are the
- * PROPOSAL of the specification (decision BD-08 is open); the currencies are
- * there so that demo prices can exist (BD-11 is open). It creates no rate, fee,
- * payment method, delay, reservation or sale. Running it again changes nothing.
+ * launch referential (`installLaunchReferential`, decisions PR-03 and BD-08 of
+ * 2 December 2026); the currencies are there so that demo prices can exist
+ * (BD-11 is open). It creates no rate, fee, payment method, delay, reservation
+ * or sale. Running it again changes nothing.
  */
 import { hashPassword } from "@/core/security/password-hash";
-import type { AttributeDataType, PrismaClient, VehicleIdentifierType } from "@/generated/prisma/client";
+import type { PrismaClient, VehicleIdentifierType } from "@/generated/prisma/client";
+import { installLaunchReferential } from "@/modules/catalog";
 
 type Labels = { fr: string; en: string };
-
-type AttributeSeed = {
-  code: string;
-  labels: Labels;
-  dataType: AttributeDataType;
-  unit?: string;
-  options?: Array<{ code: string; labels: Labels }>;
-};
-
-const ATTRIBUTES: AttributeSeed[] = [
-  {
-    code: "fuel_type",
-    labels: { fr: "Énergie", en: "Fuel" },
-    dataType: "OPTION",
-    options: [
-      { code: "petrol", labels: { fr: "Essence", en: "Petrol" } },
-      { code: "diesel", labels: { fr: "Diesel", en: "Diesel" } },
-      { code: "hybrid", labels: { fr: "Hybride", en: "Hybrid" } },
-      { code: "electric", labels: { fr: "Électrique", en: "Electric" } },
-    ],
-  },
-  {
-    code: "transmission",
-    labels: { fr: "Transmission", en: "Transmission" },
-    dataType: "OPTION",
-    options: [
-      { code: "manual", labels: { fr: "Manuelle", en: "Manual" } },
-      { code: "automatic", labels: { fr: "Automatique", en: "Automatic" } },
-    ],
-  },
-  {
-    code: "body_type",
-    labels: { fr: "Carrosserie", en: "Body type" },
-    dataType: "OPTION",
-    options: [
-      { code: "sedan", labels: { fr: "Berline", en: "Sedan" } },
-      { code: "suv", labels: { fr: "SUV", en: "SUV" } },
-      { code: "tipper", labels: { fr: "Benne", en: "Tipper" } },
-      { code: "flatbed", labels: { fr: "Plateau", en: "Flatbed" } },
-    ],
-  },
-  { code: "mileage_km", labels: { fr: "Kilométrage", en: "Mileage" }, dataType: "INTEGER", unit: "km" },
-  { code: "seats", labels: { fr: "Places", en: "Seats" }, dataType: "INTEGER" },
-  { code: "doors", labels: { fr: "Portes", en: "Doors" }, dataType: "INTEGER" },
-  { code: "payload_kg", labels: { fr: "Charge utile", en: "Payload" }, dataType: "INTEGER", unit: "kg" },
-  { code: "cargo_dimensions", labels: { fr: "Dimensions utiles", en: "Cargo dimensions" }, dataType: "TEXT" },
-  {
-    code: "cab_type",
-    labels: { fr: "Cabine", en: "Cab" },
-    dataType: "OPTION",
-    options: [
-      { code: "single", labels: { fr: "Simple", en: "Single" } },
-      { code: "double", labels: { fr: "Double", en: "Double" } },
-    ],
-  },
-  { code: "gross_weight_kg", labels: { fr: "PTAC", en: "Gross vehicle weight" }, dataType: "INTEGER", unit: "kg" },
-  { code: "axles", labels: { fr: "Essieux", en: "Axles" }, dataType: "INTEGER" },
-  { code: "seating_layout", labels: { fr: "Configuration", en: "Seating layout" }, dataType: "TEXT" },
-  { code: "equipment", labels: { fr: "Équipements", en: "Equipment" }, dataType: "TEXT" },
-  { code: "engine_cc", labels: { fr: "Cylindrée", en: "Engine displacement" }, dataType: "INTEGER", unit: "cm3" },
-  {
-    code: "motorcycle_type",
-    labels: { fr: "Type de moto", en: "Motorcycle type" },
-    dataType: "OPTION",
-    options: [
-      { code: "road", labels: { fr: "Routière", en: "Road" } },
-      { code: "trail", labels: { fr: "Trail", en: "Trail" } },
-      { code: "scooter", labels: { fr: "Scooter", en: "Scooter" } },
-    ],
-  },
-  {
-    code: "machine_type",
-    labels: { fr: "Type d'engin", en: "Machine type" },
-    dataType: "OPTION",
-    options: [
-      { code: "excavator", labels: { fr: "Pelle", en: "Excavator" } },
-      { code: "loader", labels: { fr: "Chargeuse", en: "Loader" } },
-      { code: "forklift", labels: { fr: "Chariot élévateur", en: "Forklift" } },
-    ],
-  },
-  { code: "operating_hours", labels: { fr: "Heures", en: "Operating hours" }, dataType: "INTEGER", unit: "h" },
-  { code: "capacity", labels: { fr: "Capacité", en: "Capacity" }, dataType: "TEXT" },
-];
-
 /** A value of the demo vehicle for one attribute: a number, a text, or the code of an option. */
 type DemoValue = number | string;
 
@@ -170,36 +88,8 @@ async function seedReferenceData(db: PrismaClient): Promise<void> {
     await db.currency.upsert({ where: { code }, create: { code, minorUnitDigits }, update: {} });
   }
 
-  for (const attribute of ATTRIBUTES) {
-    const definition = await db.attributeDefinition.upsert({
-      where: { code: attribute.code },
-      create: { code: attribute.code, labels: attribute.labels, dataType: attribute.dataType, unit: attribute.unit },
-      update: {},
-    });
-    for (const [sortOrder, option] of (attribute.options ?? []).entries()) {
-      await db.attributeOption.upsert({
-        where: { attributeDefinitionId_code: { attributeDefinitionId: definition.id, code: option.code } },
-        create: { attributeDefinitionId: definition.id, code: option.code, labels: option.labels, sortOrder },
-        update: {},
-      });
-    }
-  }
-
-  for (const [sortOrder, category] of CATEGORIES.entries()) {
-    const row = await db.vehicleCategory.upsert({
-      where: { code: category.code },
-      create: { code: category.code, labels: category.labels, identifierType: category.identifierType, sortOrder },
-      update: {},
-    });
-    for (const [position, attributeCode] of Object.keys(category.attributes).entries()) {
-      const definition = await db.attributeDefinition.findUniqueOrThrow({ where: { code: attributeCode } });
-      await db.categoryAttribute.upsert({
-        where: { categoryId_attributeDefinitionId: { categoryId: row.id, attributeDefinitionId: definition.id } },
-        create: { categoryId: row.id, attributeDefinitionId: definition.id, isFilterable: true, sortOrder: position },
-        update: {},
-      });
-    }
-  }
+  // The categories and their fields are the launch referential (PR-03, BD-08), not demo data.
+  await installLaunchReferential(db);
 }
 
 async function seedPeople(db: PrismaClient) {

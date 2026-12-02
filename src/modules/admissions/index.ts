@@ -29,6 +29,19 @@ export {
   verifyInvitationCode,
 } from "./invitations";
 export {
+  DOSSIER_SUBMITTED_MESSAGE,
+  REQUIRED_DOCUMENTS,
+  createDossierAccess,
+  getDossier,
+  removeDossierDocument,
+  saveDossier,
+  submitDossier,
+  uploadDossierDocument,
+} from "./dossier";
+export type { DossierInput } from "./dossier";
+export { countSellerFilesByStatus, decideSellerFile, getSellerFileReview, listSellerFiles, sellerFileDecisions } from "./dossier-review";
+export type { SellerFileListItem } from "./dossier-review";
+export {
   ONBOARDING_SETTING_BOUNDS,
   ONBOARDING_SETTING_KEYS,
   SETTINGS_MISSING_MESSAGE,
@@ -39,10 +52,12 @@ export type { OnboardingSettings } from "./onboarding-settings";
 export {
   APPLICATION_EVENTS,
   APPLICATION_RECEIVED_MESSAGE,
+  DOSSIER_EVENTS,
   INVITATION_EVENTS,
   NOTIFICATION_APPLICATION_RECEIVED,
   admissionEventHandlers,
   applicantMessage,
+  dossierMessage,
   onboardingMessage,
 } from "./events";
 export type { ApplicantLocale } from "./events";
