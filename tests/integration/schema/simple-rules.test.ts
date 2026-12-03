@@ -390,6 +390,7 @@ describe("rule coverage", () => {
       "20261202100000_user_locale_rule",
       "20261202120100_seller_application_rules",
       "20261202140100_seller_dossier_rules",
+      "20261203100100_customer_sales_rules",
     ]
       .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
       .join("\n");

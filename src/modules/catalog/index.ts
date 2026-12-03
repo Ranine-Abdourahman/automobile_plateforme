@@ -8,6 +8,7 @@ export {
   getCatalogFilters,
   getPublicCatalogFigures,
   getPublicListing,
+  findPublicVehicle,
   listCatalogCurrencies,
   listPublicCategories,
   listPublicReferences,

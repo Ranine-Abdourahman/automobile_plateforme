@@ -6,7 +6,7 @@ import {
   generatePublicReference,
 } from "@/core/references/public-reference";
 
-const KINDS: ReferenceKind[] = ["vehicle", "quote", "order", "payment", "refund", "payout", "claim", "document"];
+const KINDS: ReferenceKind[] = ["vehicle", "request", "quote", "order", "payment", "refund", "payout", "claim", "document"];
 
 describe("generatePublicReference", () => {
   it.each(KINDS)("gives a %s reference its own prefix and the format the database accepts", (kind) => {

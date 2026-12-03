@@ -243,6 +243,22 @@ export async function listPublicReferences(): Promise<{ reference: string; updat
   return getDb().vehicle.findMany({ where: PUBLIC_VEHICLE, select: { reference: true, updatedAt: true }, orderBy: { createdAt: "desc" }, take: 5000 });
 }
 
+/**
+ * The vehicle behind a public listing, for a request or a purchase: `null`
+ * when it is not public (the same condition as the catalogue). Inside a
+ * transaction, pass it: the answer is then read in that transaction.
+ */
+export async function findPublicVehicle(
+  reference: string,
+  tx: Prisma.TransactionClient | null = null,
+): Promise<{ id: string; sellerCompanyId: string; currentRevisionId: string; commercialStatus: CommercialStatus } | null> {
+  const row = await (tx ?? getDb()).vehicle.findFirst({
+    where: { AND: [PUBLIC_VEHICLE, { reference }] },
+    select: { id: true, sellerCompanyId: true, currentRevisionId: true, commercialStatus: true },
+  });
+  return row?.currentRevisionId ? { ...row, currentRevisionId: row.currentRevisionId } : null;
+}
+
 /** The public catalogue, one page at a time. */
 export async function searchPublicListings(search: ListingSearch, pagination: Pagination): Promise<Page<PublicListing>> {
   const db = getDb();

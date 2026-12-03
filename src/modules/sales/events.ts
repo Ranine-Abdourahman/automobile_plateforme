@@ -1,0 +1,111 @@
+import { getDb } from "@/core/db/client";
+import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
+import type { MailTransport } from "@/core/mail/mail-transport";
+
+/** Events of the orders (lot 14). Each one leaves after the commit of its change. */
+export const ORDER_EVENTS = {
+  created: "sales.order.created",
+  cancelled: "sales.order.cancelled",
+  expired: "sales.order.expired",
+} as const;
+
+export const NOTIFICATION_ORDER_CREATED = "sales.order.created";
+export const NOTIFICATION_ORDER_EXPIRED = "sales.order.expired";
+
+type Locale = "fr" | "en";
+
+function dateText(instant: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Djibouti" }).format(instant);
+}
+
+/** The e-mails of an order, in the language of the account. No amount: the order page has them. */
+export function orderMessage(
+  kind: "created" | "cancelled" | "expired",
+  person: { fullName: string; locale: string | null },
+  details: { reference: string; link: string; holdUntil?: Date | null; reason?: string | null },
+): { subject: string; text: string } {
+  const locale: Locale = person.locale === "en" ? "en" : "fr";
+  if (locale === "en") {
+    const hello = `Hello ${person.fullName},\n\n`;
+    return {
+      created: {
+        subject: `Order ${details.reference} recorded`,
+        text: `${hello}You accepted the quote: your order ${details.reference} is recorded and waits for its payment. The vehicle is held for you until ${details.holdUntil ? dateText(details.holdUntil, locale) : ""}.\n\nAccepting the quote is not a payment. Follow your order in your customer space:\n${details.link}`,
+      },
+      cancelled: {
+        subject: `Order ${details.reference} cancelled`,
+        text: `${hello}Your order ${details.reference} is cancelled.\n\nReason: ${details.reason ?? ""}\n\n${details.link}`,
+      },
+      expired: {
+        subject: `Order ${details.reference} cancelled: no payment in time`,
+        text: `${hello}No payment was declared for your order ${details.reference} before the end of the hold: it is cancelled and the vehicle is available again.\n\n${details.link}`,
+      },
+    }[kind];
+  }
+  const bonjour = `Bonjour ${person.fullName},\n\n`;
+  return {
+    created: {
+      subject: `Commande ${details.reference} enregistrée`,
+      text: `${bonjour}Vous avez accepté le devis : votre commande ${details.reference} est enregistrée et attend son paiement. Le véhicule vous est réservé jusqu’au ${details.holdUntil ? dateText(details.holdUntil, locale) : ""}.\n\nAccepter le devis n’est pas un paiement. Suivez votre commande dans votre espace client :\n${details.link}`,
+    },
+    cancelled: {
+      subject: `Commande ${details.reference} annulée`,
+      text: `${bonjour}Votre commande ${details.reference} est annulée.\n\nMotif : ${details.reason ?? ""}\n\n${details.link}`,
+    },
+    expired: {
+      subject: `Commande ${details.reference} annulée : pas de paiement à temps`,
+      text: `${bonjour}Aucun paiement n’a été déclaré pour votre commande ${details.reference} avant la fin du blocage : elle est annulée et le véhicule est de nouveau disponible.\n\n${details.link}`,
+    },
+  }[kind];
+}
+
+function field(event: OutboxEventEnvelope, name: string): string {
+  const value = (event.payload as Record<string, unknown>)[name];
+  if (typeof value !== "string") throw new Error(`Event ${event.id} carries no ${name}.`);
+  return value;
+}
+
+export function salesEventHandlers(dependencies: { mail: MailTransport; baseUrl?: string }): Record<string, OutboxHandler> {
+  const load = async (event: OutboxEventEnvelope) =>
+    getDb().order.findUniqueOrThrow({
+      where: { id: field(event, "orderId") },
+      select: {
+        id: true,
+        reference: true,
+        reservation: { select: { expiresAt: true } },
+        customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } },
+      },
+    });
+  const link = (reference: string) => new URL(`/compte/commandes/${reference}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
+  const notify = async (type: string, order: { id: string; reference: string }) => {
+    const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
+    await getDb().notification.createMany({
+      data: admins.map((admin) => ({ recipientId: admin.id, type, params: { orderId: order.id, reference: order.reference }, dedupeKey: `${type}:${order.id}` })),
+      skipDuplicates: true,
+    });
+  };
+
+  return {
+    async [ORDER_EVENTS.created](event) {
+      const order = await load(event);
+      await notify(NOTIFICATION_ORDER_CREATED, order);
+      const person = order.customer.user;
+      await dependencies.mail.send({
+        to: person.email,
+        ...orderMessage("created", person, { reference: order.reference, link: link(order.reference), holdUntil: order.reservation?.expiresAt }),
+      });
+    },
+    async [ORDER_EVENTS.cancelled](event) {
+      const order = await load(event);
+      const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { reason: true } });
+      const person = order.customer.user;
+      await dependencies.mail.send({ to: person.email, ...orderMessage("cancelled", person, { reference: order.reference, link: link(order.reference), reason: transition.reason }) });
+    },
+    async [ORDER_EVENTS.expired](event) {
+      const order = await load(event);
+      await notify(NOTIFICATION_ORDER_EXPIRED, order);
+      const person = order.customer.user;
+      await dependencies.mail.send({ to: person.email, ...orderMessage("expired", person, { reference: order.reference, link: link(order.reference) }) });
+    },
+  };
+}

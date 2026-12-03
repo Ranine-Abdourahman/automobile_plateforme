@@ -3,6 +3,8 @@ import type { OutboxHandlers } from "@/core/events/outbox";
 import { createMailTransport } from "@/core/mail/mail-transport";
 import { admissionEventHandlers } from "@/modules/admissions";
 import { catalogEventHandlers } from "@/modules/catalog";
+import { customerEventHandlers } from "@/modules/customers";
+import { salesEventHandlers } from "@/modules/sales";
 
 /**
  * Every business event type and the handler that reacts to it after commit.
@@ -15,5 +17,7 @@ export function buildEventHandlers(): OutboxHandlers {
   return {
     ...admissionEventHandlers({ mail, encryptionKey: env.AUTH_ENCRYPTION_KEY, baseUrl: env.APP_URL }),
     ...catalogEventHandlers({ mail }),
+    ...customerEventHandlers({ mail, baseUrl: env.APP_URL }),
+    ...salesEventHandlers({ mail, baseUrl: env.APP_URL }),
   };
 }

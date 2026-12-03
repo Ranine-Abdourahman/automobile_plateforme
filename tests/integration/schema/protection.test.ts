@@ -28,6 +28,15 @@ const db = getDb();
 type Row = { id: string };
 
 const UNDELETABLE: Array<{ table: string; create: () => Promise<Row> }> = [
+  {
+    table: "customer_requests",
+    create: async () => {
+      const [customer, vehicle] = [await createCustomer(), await createVehicle()];
+      return db.customerRequest.create({
+        data: { reference: generatePublicReference("request"), customerId: customer.id, vehicleId: vehicle.id, sellerCompanyId: vehicle.seller.id, kind: "INFORMATION" },
+      });
+    },
+  },
   { table: "seller_applications", create: () => createApplication() },
   {
     table: "seller_invitations",

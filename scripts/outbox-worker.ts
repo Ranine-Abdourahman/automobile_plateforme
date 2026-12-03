@@ -1,5 +1,7 @@
 /**
- * Delivers committed business events to their handlers.
+ * Delivers committed business events to their handlers, and runs the due
+ * scheduled tasks: the end of the holds of orders without payment (lot 14,
+ * decision BD-05), at most once a minute.
  *
  *   pnpm worker          keeps polling (long-running process)
  *   pnpm worker --once   delivers what is due, then exits (cron-friendly)
@@ -13,6 +15,7 @@ try {
 }
 
 const POLL_INTERVAL_MS = 5000;
+const HOLDS_INTERVAL_MS = 60_000;
 
 async function main(): Promise<void> {
   // Imported after the environment is loaded, so every module sees the same configuration.
@@ -20,6 +23,7 @@ async function main(): Promise<void> {
   const { processOutboxBatch } = await import("../src/core/events/outbox");
   const { logger } = await import("../src/core/logging/logger");
   const { buildEventHandlers } = await import("../src/modules/event-handlers");
+  const { expireOrderHolds } = await import("../src/modules/sales");
   const eventHandlers = buildEventHandlers();
 
   const once = process.argv.includes("--once");
@@ -33,8 +37,21 @@ async function main(): Promise<void> {
     logger.warn("no event handler is registered yet: nothing will be delivered");
   }
 
+  let holdsCheckedAt = 0;
+  const checkHolds = async () => {
+    if (Date.now() - holdsCheckedAt < HOLDS_INTERVAL_MS) return;
+    holdsCheckedAt = Date.now();
+    // Idempotent: a run that finds nothing does nothing; a failure is logged and retried next minute.
+    const holds = await expireOrderHolds().catch((error: unknown) => {
+      logger.error({ err: error }, "end of order holds failed");
+      return null;
+    });
+    if (holds && (holds.expired > 0 || holds.keptForPayment > 0)) logger.info(holds, "order holds checked");
+  };
+
   try {
     while (!stop.signal.aborted) {
+      await checkHolds();
       const result = await processOutboxBatch(eventHandlers);
       const handled = result.delivered + result.retried + result.failed;
       if (handled > 0) {

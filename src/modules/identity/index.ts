@@ -25,6 +25,7 @@ export { ACCOUNT_LOCALES, isAccountLocale, rememberAccountLocale } from "./local
 export type { AccountLocale } from "./locale";
 export { createAdministrator } from "./administrators";
 export { createSellerAccount } from "./seller-accounts";
+export { createCustomerAccount } from "./customer-accounts";
 export type { NewAdministrator } from "./administrators";
 export { authorizeFileRead } from "./file-access";
 export type { ReadableFile } from "./file-access";

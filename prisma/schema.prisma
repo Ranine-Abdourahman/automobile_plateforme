@@ -415,6 +415,7 @@ model User {
   revisionsCreated       ListingRevision[]
   moderationDecisions    ModerationDecision[]
   quoteVersionsCreated   QuoteVersion[]
+  requestMessages        RequestMessage[]
   paymentsRecorded       Payment[]               @relation("PaymentRecordedBy")
   paymentsConfirmed      Payment[]               @relation("PaymentConfirmedBy")
   refundsRequested       Refund[]                @relation("RefundRequestedBy")
@@ -460,6 +461,7 @@ model CustomerProfile {
 
   user User @relation(fields: [userId, userRole], references: [id, role], onDelete: Restrict)
 
+  requests     CustomerRequest[]
   quotes       Quote[]
   reservations Reservation[]
   orders       Order[]
@@ -819,10 +821,11 @@ model Vehicle {
   /// (current_revision_id, id): the current revision is one of this vehicle's own revisions.
   currentRevision ListingRevision? @relation("CurrentRevision", fields: [currentRevisionId, id], references: [id, vehicleId], onDelete: Restrict)
 
-  revisions    ListingRevision[] @relation("VehicleRevisions")
-  quotes       Quote[]
-  reservations Reservation[]
-  orders       Order[]
+  revisions        ListingRevision[] @relation("VehicleRevisions")
+  customerRequests CustomerRequest[]
+  quotes           Quote[]
+  reservations     Reservation[]
+  orders           Order[]
 
   @@unique([id, sellerCompanyId])
   @@index([sellerCompanyId, publicationStatus])
@@ -930,6 +933,76 @@ model ModerationDecision {
 // ─────────────────────────────────────────────────────────────
 
 /// A quote for one customer and one vehicle. Its terms live in numbered versions.
+enum CustomerRequestKind {
+  INFORMATION
+  QUOTE
+  /// A visit or a test drive (decision of 2 December 2026): the team arranges it, nothing is booked.
+  VISIT
+
+  @@map("customer_request_kind")
+}
+
+/// OPEN: waiting for the team. ANSWERED: the team replied or sent a quote. CLOSED: final.
+enum CustomerRequestStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+
+  @@map("customer_request_status")
+}
+
+/// A question, a quote request or a visit request of a customer about one
+/// vehicle (lot 13). It never holds the vehicle (COM-03): only an order does.
+model CustomerRequest {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  /// Public reference, e.g. DEM-7K3M9Q2X.
+  reference       String                @unique
+  customerId      String                @map("customer_id") @db.Uuid
+  vehicleId       String                @map("vehicle_id") @db.Uuid
+  /// The owner of the vehicle, guaranteed by the foreign key (vehicle_id, seller_company_id).
+  sellerCompanyId String                @map("seller_company_id") @db.Uuid
+  kind            CustomerRequestKind
+  status          CustomerRequestStatus @default(OPEN)
+  /// Visit only: when the customer is available, as written by the customer.
+  preferredSlots  String?               @map("preferred_slots")
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer CustomerProfile  @relation(fields: [customerId], references: [userId], onDelete: Restrict)
+  vehicle  Vehicle          @relation(fields: [vehicleId, sellerCompanyId], references: [id, sellerCompanyId], onDelete: Restrict)
+  messages RequestMessage[]
+  /// At most one: `quotes.request_id` is unique.
+  quotes   Quote[]
+
+  @@unique([id, customerId, vehicleId])
+  @@index([customerId])
+  @@index([vehicleId])
+  @@index([status])
+  @@map("customer_requests")
+}
+
+/// The exchanges of a request, in order: the customer's first message, the
+/// team's answers, a change asked about a quote version. Permanent.
+model RequestMessage {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  authorId       String   @map("author_id") @db.Uuid
+  /// True when the customer wrote it; false for the team.
+  fromCustomer   Boolean  @map("from_customer")
+  body           String
+  /// The quote version the message is about, such as a change the customer asks for.
+  quoteVersionId String?  @map("quote_version_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  request      CustomerRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  author       User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  quoteVersion QuoteVersion?   @relation(fields: [quoteVersionId], references: [id], onDelete: Restrict)
+
+  @@index([requestId])
+  @@index([quoteVersionId])
+  @@map("request_messages")
+}
+
 model Quote {
   id              String   @id @default(uuid(7)) @db.Uuid
   reference       String   @unique
@@ -937,10 +1010,14 @@ model Quote {
   vehicleId       String   @map("vehicle_id") @db.Uuid
   /// The owner of the vehicle, guaranteed by the foreign key (vehicle_id, seller_company_id).
   sellerCompanyId String   @map("seller_company_id") @db.Uuid
+  /// The request this quote answers (lot 13): same customer, same vehicle. One quote per request.
+  requestId       String?  @unique @map("request_id") @db.Uuid
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  customer CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Restrict)
-  vehicle  Vehicle         @relation(fields: [vehicleId, sellerCompanyId], references: [id, sellerCompanyId], onDelete: Restrict)
+  customer CustomerProfile  @relation(fields: [customerId], references: [userId], onDelete: Restrict)
+  vehicle  Vehicle          @relation(fields: [vehicleId, sellerCompanyId], references: [id, sellerCompanyId], onDelete: Restrict)
+  /// (request_id, customer_id, vehicle_id): the request was made by this customer about this vehicle.
+  request  CustomerRequest? @relation(fields: [requestId, customerId, vehicleId], references: [id, customerId, vehicleId], onDelete: Restrict)
   versions QuoteVersion[]
   orders   Order[]
 
@@ -977,6 +1054,8 @@ model QuoteVersion {
   /// At most one: `orders.quote_version_id` is unique.
   orders    Order[]
   documents Document[]
+  /// Messages about this version, such as a change the customer asks for.
+  messages  RequestMessage[]
 
   @@unique([quoteId, versionNumber])
   @@unique([id, currencyCode])

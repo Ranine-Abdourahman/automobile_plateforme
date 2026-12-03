@@ -136,6 +136,40 @@ const EXACT: Record<string, string> = {
   "Une modification de cette annonce est déjà en cours.": "A change of this listing is already in progress.",
   "Action impossible dans l’état actuel de l’annonce.": "This action is not possible in the current state of the listing.",
   "Cette version a déjà été examinée. Rechargez la page.": "This version has already been examined. Please reload the page.",
+  // src/modules/customers and src/modules/identity/customer-accounts.ts (lot 13)
+  "Confirmez d’abord votre adresse e-mail avec le code reçu.": "First confirm your e-mail address with the code you received.",
+  "Votre adresse e-mail est déjà confirmée.": "Your e-mail address is already confirmed.",
+  "Choisissez un pays de la liste.": "Choose a country from the list.",
+  "Écrivez votre message.": "Write your message.",
+  "Choisissez le type de demande.": "Choose the kind of request.",
+  "Indiquez vos disponibilités pour la visite.": "Say when you are available for the visit.",
+  "Cette demande est close. Faites une nouvelle demande depuis la fiche du véhicule.": "This request is closed. Make a new request from the vehicle page.",
+  "Cette version du devis n’attend plus de réponse. Rechargez la page.": "This version of the quote no longer waits for an answer. Please reload the page.",
+  "Cette demande est close.": "This request is closed.",
+  "Cette demande vient d’être modifiée. Rechargez la page.": "This request has just changed. Please reload the page.",
+  "La remise doit rester inférieure au prix.": "The discount must stay below the price.",
+  "Nommez chaque frais (120 caractères au plus).": "Name each fee (120 characters at most).",
+  "Indiquez la date de fin de validité.": "Give the last day of validity.",
+  "La date de fin de validité doit être à venir.": "The last day of validity must be to come.",
+  "Indiquez les modalités de règlement.": "Give the payment terms.",
+  "Indiquez les modalités de livraison.": "Give the delivery terms.",
+  "Ce devis est déjà accepté : il ne reçoit plus de nouvelle version.": "This quote is already accepted: it takes no new version.",
+  "Une version vient d’être envoyée pour cette demande. Rechargez la page.": "A version has just been sent for this request. Please reload the page.",
+  "Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez « Mot de passe oublié ».":
+    "An account already exists with this address. Sign in, or use “Forgot password”.",
+  // src/modules/sales (lot 14)
+  "Ce véhicule n’est plus disponible : il vient d’être réservé ou retiré du catalogue. Notre équipe peut vous proposer une autre offre.":
+    "This vehicle is no longer available: it has just been reserved or taken out of the catalogue. Our team can offer you something else.",
+  "Ce devis a expiré. Demandez une nouvelle proposition à notre équipe.": "This quote has expired. Ask our team for a new offer.",
+  "Ce devis comporte des frais encore à confirmer : il ne peut pas être accepté tant que notre équipe ne les a pas fixés.":
+    "This quote has fees still to be confirmed: it cannot be accepted until our team sets them.",
+  "Fin du blocage sans paiement déclaré.": "End of the hold with no payment declared.",
+  "Indiquez le motif de l’annulation.": "Give the reason for the cancellation.",
+  "Cette commande ne s’annule plus ici : elle n’est plus en attente.": "This order can no longer be cancelled here: it is no longer waiting.",
+  "Un paiement est en cours sur cette commande : traitez-le avant de l’annuler.": "A payment is in progress on this order: handle it before cancelling.",
+  "Cette commande vient de changer. Rechargez la page.": "This order has just changed. Please reload the page.",
+  "La durée de blocage d’un véhicule par une commande (décision BD-05) n’est pas encore enregistrée.":
+    "How long an order holds a vehicle (decision BD-05) is not recorded yet.",
   // src/app/_auth/actions.ts (form validation)
   "L’adresse e-mail est obligatoire.": "The e-mail address is required.",
   "Adresse e-mail trop longue.": "E-mail address too long.",
@@ -185,6 +219,10 @@ const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = 
   {
     french: /^Le texte ne peut pas dépasser (\d+) caractères\.$/,
     english: (count) => `The text cannot be longer than ${count} characters.`,
+  },
+  {
+    french: /^(\d+) frais au plus\.$/,
+    english: (count) => `${count} fees at most.`,
   },
   {
     french: /^(\d+) photos au plus par annonce\.$/,

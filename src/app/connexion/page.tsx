@@ -44,6 +44,12 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           {words.forgotten}
         </Link>
       </p>
+      <p className="text-sm">
+        {t.signup.noAccount}{" "}
+        <Link href="/inscription" className="text-link">
+          {t.signup.create}
+        </Link>
+      </p>
     </AuthShell>
   );
 }

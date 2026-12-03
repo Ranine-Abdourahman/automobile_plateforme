@@ -8,6 +8,10 @@ import { Icon } from "@/app/_ui/icons";
 import { Badge, VehicleCard, VehicleVisual } from "@/app/_ui/vehicle-card";
 import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
 import { getPublicListing, searchPublicListings } from "@/modules/catalog";
+import { getCustomerAccount } from "@/modules/customers";
+import { getPrincipal } from "@/app/_auth/session";
+import { createRequestAction } from "@/app/compte/actions";
+import { RequestForm } from "./request-form";
 
 type Props = { params: Promise<{ reference: string }> };
 
@@ -42,6 +46,8 @@ export default async function VehiclePage({ params }: Props) {
   const [{ locale, t }, listing] = await Promise.all([getI18n(), loadListing(reference)]);
   // A listing that is not public answers exactly like one that does not exist (CLI-01).
   if (!listing) notFound();
+  const principal = await getPrincipal();
+  const verified = principal.kind === "customer" && Boolean((await getCustomerAccount(principal)).emailVerifiedAt);
 
   const categoryLabel = pickLabel(listing.categoryLabels, locale);
   const title = listingTitle(listing, categoryLabel);
@@ -179,16 +185,50 @@ export default async function VehiclePage({ params }: Props) {
             </dl>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-2xl bg-brand-navy p-6 text-surface">
-            <h2 className="text-xl font-bold">{t.vehicle.requestTitle}</h2>
-            <p className="text-sm leading-relaxed text-surface/85">{t.vehicle.requestBody}</p>
-            <p className="flex items-start gap-2 rounded-xl bg-brand-navy-raised p-3 text-sm font-medium">
-              <Icon name="calendar" className="mt-0.5 size-4 text-brand-orange" />
-              <span>
-                <strong className="text-brand-orange">{t.common.comingSoon}.</strong> {t.vehicle.requestSoon}
-              </span>
-            </p>
-          </div>
+          <section aria-labelledby="demande" className="card flex flex-col gap-4 p-6 shadow-card">
+            <h2 id="demande" className="text-xl font-bold">
+              {t.vehicle.requestTitle}
+            </h2>
+            <p className="text-sm leading-relaxed text-ink-soft">{t.requests.formLead}</p>
+            {principal.kind === "customer" ? (
+              verified ? (
+                <RequestForm
+                  action={createRequestAction.bind(null, listing.reference)}
+                  words={{
+                    kind: t.requests.kind,
+                    kinds: t.requests.kinds,
+                    message: t.requests.message,
+                    slots: t.requests.slots,
+                    slotsHint: t.requests.slotsHint,
+                    submit: t.requests.submit,
+                    pending: t.common.pending,
+                    errorPrefix: t.common.errorPrefix,
+                  }}
+                />
+              ) : (
+                <p className="flex flex-col items-start gap-3 text-sm font-semibold">
+                  {t.requests.verifyFirst}
+                  <Link href="/compte/verification" className="btn btn-primary">
+                    {t.customer.verifyCta}
+                  </Link>
+                </p>
+              )
+            ) : principal.kind === "anonymous" || principal.kind === "seller_onboarding" ? (
+              <div className="flex flex-col gap-3 text-sm">
+                <p>{t.requests.signInFirst}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/connexion" className="btn btn-primary">
+                    {t.signup.signIn}
+                  </Link>
+                  <Link href="/inscription" className="btn btn-secondary">
+                    {t.signup.create}
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-soft">{t.requests.notCustomer}</p>
+            )}
+          </section>
         </aside>
       </div>
 

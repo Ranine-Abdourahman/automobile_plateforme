@@ -3,29 +3,8 @@
 import { startTransition, useActionState, useState } from "react";
 import { type FormState, IDLE } from "@/app/_auth/form-state";
 import { ConfirmDialog } from "@/app/_ui/confirm-dialog";
+import { Outcome } from "@/app/_ui/action-button";
 import { Icon } from "@/app/_ui/icons";
-
-function Outcome({ state, errorPrefix }: { state: FormState; errorPrefix: string }) {
-  if (state.status === "error") {
-    return (
-      <p role="alert" className="flex items-start gap-2.5 rounded-xl border-2 border-brand-navy bg-brand-orange-tint p-3 text-sm font-semibold">
-        <Icon name="alert" className="mt-0.5 size-4" />
-        <span>
-          {errorPrefix} {state.message}
-        </span>
-      </p>
-    );
-  }
-  if (state.status === "done") {
-    return (
-      <p role="status" className="flex items-start gap-2.5 rounded-xl border border-brand-blue bg-brand-blue-tint p-3 text-sm font-semibold">
-        <Icon name="check" className="mt-0.5 size-4" />
-        <span>{state.message}</span>
-      </p>
-    );
-  }
-  return null;
-}
 
 export type MediaWords = { kind: string; kinds: Record<string, string>; file: string; add: string; pending: string; errorPrefix: string };
 
@@ -148,48 +127,5 @@ export function MediaActions({
   );
 }
 
-/**
- * One button that runs a bound action, after a confirmation when `confirm` is
- * given (UI-06). Its outcome is written above it.
- */
-export function WorkflowButton({
-  action,
-  label,
-  tone = "secondary",
-  confirm,
-  words,
-}: {
-  action: () => Promise<FormState>;
-  label: string;
-  tone?: "primary" | "secondary" | "accent";
-  confirm?: { title: string; body: string; confirmLabel: string };
-  words: { pending: string; cancel: string; errorPrefix: string };
-}) {
-  const [state, formAction, pending] = useActionState(action, IDLE);
-  const [open, setOpen] = useState(false);
-  const run = () => startTransition(() => formAction());
-  return (
-    <div className="flex flex-col gap-3">
-      <Outcome state={state} errorPrefix={words.errorPrefix} />
-      {state.status !== "done" && (
-        <button type="button" disabled={pending} className={`btn btn-${tone} self-start`} onClick={() => (confirm ? setOpen(true) : run())}>
-          {pending ? words.pending : label}
-        </button>
-      )}
-      {confirm && (
-        <ConfirmDialog
-          open={open}
-          title={confirm.title}
-          body={confirm.body}
-          confirmLabel={confirm.confirmLabel}
-          cancelLabel={words.cancel}
-          onCancel={() => setOpen(false)}
-          onConfirm={() => {
-            setOpen(false);
-            run();
-          }}
-        />
-      )}
-    </div>
-  );
-}
+/** The shared button of the site: a bound action, with a confirmation when asked. */
+export { ActionButton as WorkflowButton } from "@/app/_ui/action-button";

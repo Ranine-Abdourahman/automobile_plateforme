@@ -1,40 +1,95 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireCustomer } from "@/app/_auth/session";
-import { getI18n } from "@/app/_i18n/locale";
-import { AccountShell, StatCard } from "@/app/_ui/account-shell";
+import { fill, getI18n } from "@/app/_i18n/locale";
+import { AccountShell, Panel, StatCard } from "@/app/_ui/account-shell";
+import { listingTitle } from "@/app/_ui/format";
 import { Icon } from "@/app/_ui/icons";
+import { formatDateTime } from "@/core/time/display-time";
+import { getCustomerAccount } from "@/modules/customers";
+import { getCustomerDashboard } from "@/modules/sales";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return { title: t.customer.title };
 }
 
+/** The dashboard of the customer (CLI-12): what waits for an answer first, then the figures. */
 export default async function CustomerHomePage() {
-  await requireCustomer();
-  const { t } = await getI18n();
-  const cards = t.customer.cards;
+  const principal = await requireCustomer();
+  const { locale, t } = await getI18n();
+  const words = t.customer;
+  const [account, dashboard] = await Promise.all([getCustomerAccount(principal), getCustomerDashboard(principal)]);
+  const toPay = dashboard.activeOrders.filter((order) => order.status === "AWAITING_PAYMENT");
+  const nothing = dashboard.quotesToAnswer.length === 0 && dashboard.activeOrders.length === 0 && dashboard.openRequests === 0;
 
   return (
-    <AccountShell space="customer" active="overview" title={t.customer.title} lead={t.customer.lead}>
-      {/* No figure is shown: requests, orders, payments and deliveries do not exist yet (lots 13 to 18). */}
+    <AccountShell space="customer" active="overview" title={words.title} lead={words.lead}>
+      {!account.emailVerifiedAt && (
+        <section role="note" className="flex flex-col items-start gap-3 rounded-2xl border-2 border-brand-navy bg-brand-orange-tint p-5">
+          <p className="flex items-center gap-2 font-bold">
+            <Icon name="alert" className="size-5" />
+            {words.verifyTitle}
+          </p>
+          <p className="text-sm">{fill(words.verifyBody, { email: account.email })}</p>
+          <Link href="/compte/verification" className="btn btn-primary">
+            {words.verifyCta}
+          </Link>
+        </section>
+      )}
+
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label={cards.requests} icon="inbox" soonLabel={t.common.comingSoon} />
-        <StatCard label={cards.orders} icon="package" soonLabel={t.common.comingSoon} />
-        <StatCard label={cards.payments} icon="wallet" soonLabel={t.common.comingSoon} />
-        <StatCard label={cards.deliveries} icon="truck" soonLabel={t.common.comingSoon} />
+        <StatCard label={words.cards.quotes} icon="file" value={dashboard.quotesToAnswer.length} />
+        <StatCard label={words.cards.orders} icon="package" value={dashboard.activeOrders.length} />
+        <StatCard label={words.cards.requests} icon="inbox" value={dashboard.openRequests} />
+        <StatCard label={words.cards.deliveries} icon="truck" soonLabel={t.common.comingSoon} />
       </div>
-      <div className="card flex flex-col items-center gap-3 p-10 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-brand-blue-tint">
-          <Icon name="inbox" className="size-6" />
-        </span>
-        <p className="text-lg font-bold">{t.customer.emptyTitle}</p>
-        <p className="max-w-prose text-ink-soft">{t.customer.emptyBody}</p>
-        <Link href="/vehicules" className="btn btn-primary mt-2">
-          {t.customer.browse}
-          <Icon name="arrow-right" className="size-4" />
-        </Link>
-      </div>
+
+      {nothing ? (
+        <div className="card flex flex-col items-center gap-3 p-10 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-brand-blue-tint">
+            <Icon name="inbox" className="size-6" />
+          </span>
+          <p className="text-lg font-bold">{words.emptyTitle}</p>
+          <p className="max-w-prose text-ink-soft">{words.emptyBody}</p>
+          <Link href="/vehicules" className="btn btn-primary mt-2">
+            {words.browse}
+            <Icon name="arrow-right" className="size-4" />
+          </Link>
+        </div>
+      ) : (
+        <Panel id="attentes" title={words.actionsTitle}>
+          {dashboard.quotesToAnswer.length === 0 && toPay.length === 0 ? (
+            <p className="text-sm text-ink-soft">{words.noActions}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line text-sm">
+              {toPay.map((order) => (
+                <li key={order.reference} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <span>{fill(words.orderToPay, { reference: order.reference, date: order.holdUntil ? formatDateTime(order.holdUntil, locale) : "—" })}</span>
+                  <Link href={`/compte/commandes/${order.reference}`} className="btn btn-secondary">
+                    {words.open}
+                  </Link>
+                </li>
+              ))}
+              {dashboard.quotesToAnswer.map((quote) => (
+                <li key={`${quote.quote.request?.reference}-${quote.versionNumber}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <span>
+                    {fill(words.quoteToAnswer, {
+                      vehicle: listingTitle(quote.quote.vehicle.currentRevision ?? { brand: null, modelName: null }, t.seller.untitled),
+                      date: quote.validUntil ? formatDateTime(quote.validUntil, locale) : "—",
+                    })}
+                  </span>
+                  {quote.quote.request && (
+                    <Link href={`/compte/demandes/${quote.quote.request.reference}`} className="btn btn-secondary">
+                      {words.open}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
     </AccountShell>
   );
 }

@@ -99,6 +99,8 @@ Chaque axe d'état a son propre type. Changer un état ne modifie jamais un autr
 | `listing_media_kind` | `PHOTO`, `INSPECTION_REPORT` | Photo ou rapport d'inspection. |
 | `moderation_outcome` | `APPROVED`, `CHANGES_REQUESTED`, `REJECTED` | Décision de modération. |
 | `quote_version_status` | `DRAFT`, `SENT`, `ACCEPTED`, `DECLINED`, `EXPIRED`, `WITHDRAWN` | Version de devis : brouillon, envoyée, acceptée, déclinée, expirée, retirée. |
+| `customer_request_kind` | `INFORMATION`, `QUOTE`, `VISIT` | Demande d'un client : question, devis, visite ou essai (lot 13). |
+| `customer_request_status` | `OPEN`, `ANSWERED`, `CLOSED` | Demande : en attente de l'équipe, répondue, close (finale). |
 | `reservation_status` | `ACTIVE`, `CONVERTED`, `EXPIRED`, `CANCELLED` | Réservation : active, devenue commande, expirée, annulée. |
 | `order_status` | `AWAITING_CONFIRMATION`, `AWAITING_PAYMENT`, `CONFIRMED`, `PREPARING`, `IN_DELIVERY`, `DELIVERED`, `CANCELLED` | Commande : en attente de confirmation, en attente de paiement, confirmée, en préparation, en livraison, livrée, annulée. Le statut financier n'est pas ici : il se calcule. |
 | `payment_status` | `PENDING`, `CONFIRMED`, `REJECTED` | Paiement : déclaré ou justifié mais non reçu, encaissé, rejeté. |
@@ -546,6 +548,44 @@ Règles : `moderation_decisions_listing_revision_id_key` ; `moderation_decisions
 
 ## 7. Commerce
 
+### `customer_requests` — demandes des clients (lot 13)
+
+Une question, une demande de devis ou une demande de visite ou d'essai d'un client sur un
+véhicule. Une demande ne bloque jamais le véhicule (COM-03). Ligne jamais supprimée.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `reference` | `text` | Référence publique `DEM-…`. Unique. |
+| `customer_id` | `uuid` | Client → `customer_profiles`. |
+| `vehicle_id` | `uuid` | Véhicule → `vehicles`. |
+| `seller_company_id` | `uuid` | Vendeur propriétaire du véhicule. |
+| `kind` | `customer_request_kind` | `INFORMATION`, `QUOTE` ou `VISIT`. |
+| `status` | `customer_request_status` | `OPEN` (attend l'équipe), `ANSWERED`, `CLOSED` (final). |
+| `preferred_slots` | `text?` | Disponibilités du client, pour une visite seulement. |
+
+Règles : `customer_requests_reference_format_check` ; `customer_requests_preferred_slots_check`
+(présentes pour une visite, absentes sinon) ; `customer_requests_write_once` (référence, client,
+véhicule, vendeur, type et disponibilités fixes) ; `customer_requests_final_status` ;
+`customer_requests_no_delete` ; `customer_requests_id_customer_id_vehicle_id_key` (sert à la clé
+étrangère des devis).
+
+### `request_messages` — échanges d'une demande (lot 13)
+
+Les messages d'une demande, dans l'ordre : le premier message du client, les réponses de l'équipe,
+une modification demandée sur une version de devis. Permanents.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `request_id` | `uuid` | Demande → `customer_requests`. |
+| `author_id` | `uuid` | Auteur → `users`. |
+| `from_customer` | `boolean` | Vrai quand le client a écrit, faux pour l'équipe. |
+| `body` | `text` | Le message, 4 000 caractères au plus. |
+| `quote_version_id` | `uuid?` | Version de devis dont parle le message. |
+
+Règles : `request_messages_body_check` ; `request_messages_permanent` ; `request_messages_author`
+(le client de la demande écrit comme client, un administrateur pour l'équipe) ;
+`request_messages_quote_version` (la version appartient au devis de cette demande).
+
 ### `quotes` — devis
 
 Un devis pour un client et un véhicule. Ses conditions vivent dans des versions numérotées. Ligne
@@ -557,9 +597,11 @@ permanente.
 | `customer_id` | `uuid` | Client → `customer_profiles`. |
 | `vehicle_id` | `uuid` | Véhicule → `vehicles`. |
 | `seller_company_id` | `uuid` | Vendeur propriétaire du véhicule. |
+| `request_id` | `uuid?` | Demande à laquelle répond le devis (lot 13) : même client, même véhicule. Un devis par demande. |
 
 Règles : `quotes_vehicle_id_seller_company_id_fkey` (le vendeur du devis est le propriétaire du
-véhicule) ; `quotes_customer_id_fkey` (le destinataire est un client) ; `quotes_reference_key` ;
+véhicule) ; `quotes_customer_id_fkey` (le destinataire est un client) ;
+`quotes_request_id_customer_id_vehicle_id_fkey` ; `quotes_request_id_key` ; `quotes_reference_key` ;
 `quotes_reference_format_check` ; `quotes_permanent` ; `quotes_id_customer_id_vehicle_id_key` (sert
 à la clé étrangère des commandes).
 
@@ -589,7 +631,8 @@ version ouverte au client) ; `quote_versions_accepted_quote_key` (une seule vers
 `quote_versions_amounts_check` (prix positif, remise entre 0 et le prix) ;
 `quote_versions_sent_check` ; `quote_versions_accepted_check` ; `quote_versions_number_check` ;
 `quote_versions_write_once` (devis, numéro, auteur, envoi et acceptation) ;
-`quote_versions_no_delete` ; `quote_versions_id_currency_code_key` et
+`quote_versions_no_delete` ; `quote_versions_final_status` (une version acceptée, refusée, expirée
+ou remplacée le reste, lot 13) ; `quote_versions_id_currency_code_key` et
 `quote_versions_id_quote_id_currency_code_key` (servent aux clés étrangères des frais et des
 commandes).
 
@@ -610,8 +653,9 @@ Règles : `quote_version_fees_quote_version_id_currency_code_fkey` (même devise
 
 ### `reservations` — réservations
 
-Le blocage d'un véhicule pour un client, pour une durée limitée. Les règles (durée, acompte,
-expiration) relèvent de BD-05.
+Le blocage d'un véhicule pour un client, pour une durée limitée. Décision BD-05 du 2 décembre
+2026 : l'acceptation d'un devis crée la commande et une réservation de 72 heures, sans acompte ; la
+durée est le paramètre `sales.order_hold_hours` de `platform_settings` (`pnpm settings:sales`).
 
 | Colonne | Type | Sens |
 |---------|------|------|
@@ -623,7 +667,8 @@ expiration) relèvent de BD-05.
 Règles : `reservations_active_vehicle_key` (une seule réservation active par véhicule) ;
 `reservations_vehicle_not_ordered` (pas de réservation sur un véhicule qui a une commande en
 cours) ; `reservations_validity_check` ; `reservations_write_once` (véhicule et client) ;
-`reservations_no_delete` ;
+`reservations_no_delete` ; `reservations_final_status` (une réservation terminée ne redémarre
+jamais, lot 14) ;
 `reservations_id_vehicle_id_customer_id_key` (sert à la clé étrangère des commandes).
 
 ### `orders` — commandes
@@ -666,7 +711,8 @@ version de ce devis, dans la devise de la commande) ; `orders_quote_check` (devi
 cités ensemble) ; `orders_quote_version_accepted` (la version citée a été acceptée par le client) ;
 `orders_listing_revision_approved` (on ne vend qu'une révision approuvée) ;
 `orders_write_once` (tout sauf `status` : parties, véhicule, prix, instantanés ; réservation et
-devis sont figés dès l'achat, même absents) ; `orders_no_delete` ;
+devis sont figés dès l'achat, même absents) ; `orders_no_delete` ; `orders_status_transition` (les états
+d'une commande suivent l'ordre de COM-07 ; `DELIVERED` et `CANCELLED` sont finaux, lot 14) ;
 `orders_amounts_check` ; `orders_snapshots_check` ; `orders_reference_key` ;
 `orders_reference_format_check` ; `orders_quote_version_id_key` ; `orders_idempotency_key_key` ;
 `orders_id_currency_code_key`, `orders_id_seller_company_id_currency_code_key` et

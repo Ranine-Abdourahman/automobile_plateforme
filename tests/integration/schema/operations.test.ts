@@ -19,6 +19,7 @@ describe("deliveries", () => {
     const sale = await createSale();
     const delivery = await db.delivery.create({ data: { orderId: sale.order.id } });
 
+    await db.order.update({ where: { id: sale.order.id }, data: { status: "AWAITING_PAYMENT" } });
     await db.order.update({ where: { id: sale.order.id }, data: { status: "CONFIRMED" } });
 
     expect((await db.delivery.findUniqueOrThrow({ where: { id: delivery.id } })).status).toBe("TO_COLLECT");

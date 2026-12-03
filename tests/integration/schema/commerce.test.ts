@@ -385,8 +385,12 @@ describe("orders", () => {
       },
     ]);
 
-    expect(outcomes.map((outcome) => outcome.status)).toEqual(["fulfilled", "fulfilled"]);
-    expect(await db.order.count({ where: { vehicleId: vehicle.id } })).toBe(1);
+    // No deadlock: the second to write meets a hold that has already ended, and is told so
+    // (reservations_final_status, lot 14): a converted hold is never expired afterwards, nor the reverse.
+    expect(rejections(outcomes).map(readConstraintViolation)).toEqual([{ sqlState: SQLSTATE.check, constraint: "reservations_final_status" }]);
+    // The expiry wrote first: the purchase is undone as a whole, so no order stays without its hold.
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(["rejected", "fulfilled"]);
+    expect(await db.order.count({ where: { vehicleId: vehicle.id } })).toBe(0);
     expect(await db.reservation.count({ where: { vehicleId: vehicle.id, status: "ACTIVE" } })).toBe(0);
   });
 

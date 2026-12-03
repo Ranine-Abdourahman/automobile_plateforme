@@ -1,6 +1,15 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 2 décembre 2026 (lots 11 et 12 écrits, testés et vus au navigateur ; PR-02, PR-12 et PR-16 tranchées).
+Dernière mise à jour : 3 décembre 2026 (lots 13 et 14 écrits, testés et vus au navigateur ; BD-05 tranchée le 2 décembre).
+
+## État au 3 décembre 2026 — lots 13 et 14
+
+Un client crée son compte, confirme son adresse par un code, pose une question ou demande un devis
+ou une visite depuis la fiche d'un véhicule. L'équipe répond et envoie des versions de devis ; le
+client accepte une version ou demande une modification. Accepter crée la commande « en attente de
+paiement » et réserve le véhicule 72 heures (BD-05) ; sans paiement déclaré à temps, la commande est
+annulée et le véhicule libéré par la tâche du worker. L'équipe peut annuler une commande en
+attente. Le paiement lui-même est le lot 15 (BD-03). Détail dans le journal (« Prompts 13 et 14 »).
 
 ## État au 2 décembre 2026 — lots 11 et 12
 
@@ -156,8 +165,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 10 | Référentiels et formulaires véhicules | 03, 05 | BD-08 pour figer les catégories | Écrit et testé le 2 décembre 2026 (PR-03 et BD-08 en partie tranchées le même jour) |
 | 11 | Annonces vendeur, médias et modération | 09, 10 | BD-08 pour la règle de modération ; CT-04 | Écrit, testé et vu au navigateur le 2 décembre 2026 (PR-02, PR-12, PR-16 tranchées le même jour) ; stockage de production attend CT-04 ; e-mails attendent CT-03 |
 | 12 | Catalogue public et fiches détaillées | 11 | Aucune | Écrit, testé et vu au navigateur le 2 décembre 2026 ; indexation fermée par défaut ; délai estimatif non fait (aucune donnée ne le fixe) |
-| 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Non démarré |
-| 14 | Réservations et commandes concurrentes | 13 | BD-05 | Bloqué par décision |
+| 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Écrit, testé et vu au navigateur le 3 décembre 2026 ; frais de livraison saisis à la main tant que BD-04 est ouverte ; e-mails attendent CT-03 |
+| 14 | Réservations et commandes concurrentes | 13 | BD-05 | BD-05 tranchée le 2 décembre 2026 ; écrit, testé et vu au navigateur le 3 décembre 2026 ; confirmation de la commande attend le paiement (lot 15, BD-03) |
 | 15 | Encaissements de la plateforme | 14 | BD-03 | Bloqué par décisions |
 | 16 | Commissions et écritures vendeurs | 15 | BD-01 | Bloqué par décisions |
 | 17 | Reversements aux vendeurs | 16 | BD-02 | Bloqué par décisions |
@@ -208,6 +217,102 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 2 et 3 décembre 2026 — Prompts 13 et 14, compte client, devis et commandes
+
+**Décisions du porteur, prises le 2 décembre 2026** (détail dans `business-decisions.md`) :
+BD-05 (l'acceptation d'un devis crée la commande et réserve le véhicule 72 heures, sans acompte ;
+sans paiement déclaré à temps, annulation et libération ; paiement tardif traité à part, jamais par
+une seconde vente) ; CLI-06 (visite ou essai proposés, sur demande) ; code client selon CT-07.
+
+**Lot 13 — changements** (`src/modules/customers/`, `src/modules/identity/customer-accounts.ts`)
+
+- Compte client (`/inscription`) : nom, adresse, téléphone facultatif, mot de passe ; le compte et
+  le premier code partent dans la même transaction. Code à six chiffres (10 min, 5 essais, 60 s
+  entre deux codes : les paramètres de CT-07), page `/compte/verification`. Sans adresse confirmée,
+  ni demande ni acceptation. Une adresse déjà utilisée est refusée par un message (voir limites).
+- Profil `/compte/profil` : nom, téléphone, facturation, livraison. Une commande garde sa propre
+  copie des coordonnées.
+- Demandes (`/compte/demandes`) depuis la fiche d'un véhicule public : question, devis, visite ou
+  essai (disponibilités obligatoires). Aucune ne réserve le véhicule. Fil d'échanges permanent.
+- Administration `/admin/demandes` : filtres par état et type, fiche avec client, véhicule, fil,
+  réponse, clôture avec message, et envoi d'une version de devis (prix, devise, remise, jusqu'à
+  quatre frais dont le montant peut rester « à confirmer », validité, modalités de règlement et de
+  livraison, message). Chaque envoi crée une version ; celle qui attendait est remplacée.
+- Côté client : chaque version avec ses composantes ; pas de total définitif tant qu'un frais est à
+  confirmer (et pas d'acceptation) ; demande de modification liée à la version, qui passe
+  « modification demandée ».
+- Tableau de bord client : devis à étudier, commandes en attente de paiement avec la fin de la
+  réservation, demandes en cours.
+- Base : migrations `20261203100000_customer_requests` (2 tables, 2 types, lien devis → demande)
+  et `20261203100100_customer_sales_rules`.
+
+**Lot 14 — changements** (`src/modules/sales/`)
+
+- `acceptQuote` : dans une transaction, nouveau contrôle de la version (envoyée, valable, frais
+  connus), du vendeur actif, de l'annonce publique et de la disponibilité (COM-09) ; puis version
+  acceptée, réservation de 72 h, commande « en attente de paiement » qui fige véhicule, vendeur,
+  client, prix, devise, frais et conditions (COM-02), véhicule « réservé », historique, audit,
+  e-mail et notification en file. Une acceptation répétée rend la même commande.
+- Au plus une vente active par unité : index uniques partiels et déclencheur d'attribution du lot 03,
+  plus deux règles nouvelles (`reservations_final_status`, `orders_status_transition` qui suit
+  l'ordre des états de COM-07).
+- Fin de réservation : `expireOrderHolds`, lancée par le worker au plus une fois par minute ;
+  rejouable sans effet ; une commande avec un paiement en cours n'est jamais libérée.
+- Annulation par l'équipe (`/admin/commandes/<référence>`) tant que la commande attend, sans
+  paiement en cours, avec motif envoyé au client ; le véhicule redevient disponible.
+- Durée de réservation : `pnpm settings:sales 72`, enregistrée dans `marketplace_dev` le 3 décembre
+  2026. À refaire sur chaque base ; sans elle, aucune acceptation n'est possible.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 895 tests réussis, 55 fichiers |
+| Nouveaux tests | 11 (compte, demandes, devis), 12 (commandes, réservation, concurrence, expiration), 10 (règles de la base) |
+| Deux clients acceptent en même temps le même véhicule | Une seule commande ; la version du perdant reste « à étudier » |
+| Double acceptation simultanée par le même client | Une seule commande, même référence |
+| Tests anciens touchés | « conversion et expiration simultanées » : la seconde écriture est désormais refusée par `reservations_final_status` au lieu d'écraser l'état final, et l'achat est annulé en entier ; « livraisons » : la commande passe par « en attente de paiement » avant « confirmée » |
+
+**Vu dans le navigateur de l'application (Chromium), les 2 et 3 décembre 2026**, sur le build de
+production et `marketplace_dev`, avec un client de test créé pour l'occasion (son mot de passe est
+dans le `.env` local, `LOCAL_TEST_CUSTOMER_*`) et l'administrateur de test. Les codes ont été lus
+par des outils locaux temporaires, supprimés ensuite (aucun fournisseur d'e-mails).
+
+| Parcours | Constat |
+|----------|---------|
+| Inscription avec un téléphone incomplet | Erreur près du champ, saisie conservée |
+| Inscription correcte | Compte connecté, page du code avec sa fin de validité |
+| Code faux, puis juste | « Essais restants : 4 », puis tableau de bord sans avertissement |
+| Demande de devis depuis la fiche | Demande créée, fil affiché ; véhicule toujours « Disponible » |
+| Devis sans date de validité | Refus près du champ, saisie conservée |
+| Version 1 avec livraison « à confirmer » | « Pas de total définitif » |
+| Version 2 complète | Version 1 « Remplacé » ; total 1 460 000 DJF ; message lié à la version 2 |
+| Acceptation par le client | Confirmation (focus sur « Annuler », 72 heures annoncées) ; commande CMD-P525DSNA, réservée jusqu'au 6 décembre 09:10 ; fiche publique « Réservé » ; tableau de bord à jour |
+| Annulation sans motif, puis avec | Refus, puis « Annulée » avec le motif et l'auteur dans l'historique ; véhicule « Disponible » |
+
+**Défaut trouvé au navigateur et corrigé** (vérifié après reconstruction) : la fiche de commande de
+l'administration parlait au client (« réservé pour vous », « vos coordonnées ») ; elle a désormais
+ses propres textes, et le bloc s'appelle « Montants et conditions » des deux côtés.
+
+**Limites**
+
+- Inscription : une adresse déjà utilisée est signalée comme telle, ce qui révèle qu'un compte
+  existe. La table `otp_challenges` exige un compte pour un code ; un parcours qui ne révèle rien
+  demanderait de vérifier l'adresse avant de créer le compte. À trancher.
+- Le paiement n'existe pas encore (lot 15, BD-03) : la commande reste « en attente de paiement »
+  jusqu'à l'annulation ou l'expiration. Le cas « paiement en cours » est respecté par la tâche mais
+  le verrouillage face à une déclaration de paiement simultanée sera posé avec le lot 15.
+- Après l'annulation d'une commande, la demande garde sa version acceptée et ne reçoit plus de
+  nouvelle version : le client fait une nouvelle demande.
+- Le vendeur ne voit pas encore les commandes de ses véhicules (seulement « Réservé ») : écran
+  « Ventes » à venir.
+- Frais de livraison saisis à la main dans chaque devis : BD-04 (zones, tarifs) reste ouverte.
+- Pas de rendez-vous planifié : la visite est organisée par messages.
+- Une page introuvable répond toujours 200 (voir lots 11 et 12).
+
+**Prochaine étape** : lot 15, encaissements de la plateforme, qui attend BD-03 (prestataire,
+moyens de paiement, paiement total ou acompte) et PR-05, PR-13.
 
 ### 2 décembre 2026 — Prompts 11 et 12, annonces, modération et catalogue public
 

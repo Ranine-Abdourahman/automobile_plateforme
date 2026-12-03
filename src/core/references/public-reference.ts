@@ -7,6 +7,7 @@ import { randomInt } from "node:crypto";
  */
 export const REFERENCE_PREFIXES = {
   vehicle: "VEH",
+  request: "DEM",
   quote: "DEV",
   order: "CMD",
   payment: "PAI",

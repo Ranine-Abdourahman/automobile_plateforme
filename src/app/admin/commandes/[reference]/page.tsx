@@ -1,0 +1,89 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireAdministrator } from "@/app/_auth/session";
+import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
+import { fill, getI18n } from "@/app/_i18n/locale";
+import { translateServerMessage } from "@/app/_i18n/server-messages";
+import { AccountShell, Panel } from "@/app/_ui/account-shell";
+import { TextActionForm } from "@/app/_ui/action-button";
+import { Badge } from "@/app/_ui/vehicle-card";
+import { NotFoundError } from "@/core/errors/app-error";
+import { formatDateTime } from "@/core/time/display-time";
+import { getOrderForAdmin } from "@/modules/sales";
+import { cancelOrderAction } from "./actions";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.admin.ordersAdmin.title };
+}
+
+/** One order for the team (lot 14): what it froze, its history, and its cancellation while it waits. */
+export default async function AdminOrderPage({ params }: { params: Promise<{ reference: string }> }) {
+  const principal = await requireAdministrator();
+  const { reference } = await params;
+  const { locale, t } = await getI18n();
+  let order;
+  try {
+    order = await getOrderForAdmin(principal, reference);
+  } catch (error) {
+    if (error instanceof NotFoundError) notFound();
+    throw error;
+  }
+  const words = t.admin.ordersAdmin;
+  const cancellable = order.status === "AWAITING_CONFIRMATION" || order.status === "AWAITING_PAYMENT";
+
+  return (
+    <AccountShell space="admin" active="orders" title={orderTitle(order, t.seller.untitled)}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/admin/commandes" className="text-link text-sm">
+          {words.back}
+        </Link>
+        <span className="font-mono text-xs text-ink-soft">{order.reference}</span>
+        <Badge tone={order.status === "AWAITING_PAYMENT" ? "orange" : order.status === "CANCELLED" ? "neutral" : "blue"}>{t.orders.statuses[order.status]}</Badge>
+        {order.quote?.request && (
+          <Link href={`/admin/demandes/${order.quote.request.reference}`} className="text-link text-sm">
+            {t.orders.request}
+          </Link>
+        )}
+      </div>
+      {order.holdUntil && (
+        <p role="note" className="rounded-xl border-2 border-brand-navy bg-brand-orange-tint p-3 text-sm font-semibold">
+          {fill(words.holdUntil, { date: formatDateTime(order.holdUntil, locale) })}
+        </p>
+      )}
+
+      <Panel id="conditions" title={t.orders.amountsTitle}>
+        <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={words.customerTitle} />
+      </Panel>
+
+      <Panel id="historique" title={words.historyTitle}>
+        <ol className="flex flex-col gap-2 text-sm">
+          {order.history.map((step, index) => (
+            <li key={index} className="flex flex-wrap gap-x-3">
+              <span className="text-ink-soft">{formatDateTime(step.createdAt, locale)}</span>
+              <span className="font-semibold">{t.orders.statuses[step.toStatus as keyof typeof t.orders.statuses] ?? step.toStatus}</span>
+              <span>{step.actor?.fullName ?? words.system}</span>
+              {step.reason && <span className="w-full whitespace-pre-line text-ink-soft">{translateServerMessage(step.reason, locale)}</span>}
+            </li>
+          ))}
+        </ol>
+      </Panel>
+
+      {cancellable && (
+        <Panel id="annulation" title={words.cancelTitle}>
+          <p className="text-sm text-ink-soft">{words.cancelLead}</p>
+          <TextActionForm
+            action={cancelOrderAction.bind(null, order.reference)}
+            label={words.cancelLabel}
+            submitLabel={words.cancel}
+            tone="secondary"
+            rows={2}
+            confirm={{ title: words.cancelConfirmTitle, body: words.cancelConfirmBody, confirmLabel: words.cancelConfirm }}
+            words={{ pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix }}
+          />
+        </Panel>
+      )}
+    </AccountShell>
+  );
+}
