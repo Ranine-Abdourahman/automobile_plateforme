@@ -3,15 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdministrator } from "@/app/_auth/session";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
+import { PaymentSummary } from "@/app/_commerce/payment-view";
 import { fill, getI18n } from "@/app/_i18n/locale";
 import { translateServerMessage } from "@/app/_i18n/server-messages";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
-import { TextActionForm } from "@/app/_ui/action-button";
+import { ActionButton, TextActionForm } from "@/app/_ui/action-button";
+import { formatPrice } from "@/app/_ui/format";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
 import { getOrderForAdmin } from "@/modules/sales";
-import { cancelOrderAction } from "./actions";
+import { cancelOrderAction, confirmPaymentAction, rejectPaymentAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -31,6 +33,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
     throw error;
   }
   const words = t.admin.ordersAdmin;
+  const common = { pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix };
   const cancellable = order.status === "AWAITING_CONFIRMATION" || order.status === "AWAITING_PAYMENT";
 
   return (
@@ -52,6 +55,37 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
           {fill(words.holdUntil, { date: formatDateTime(order.holdUntil, locale) })}
         </p>
       )}
+
+      <Panel id="paiement" title={t.admin.paymentsAdmin.sectionTitle}>
+        <PaymentSummary order={order} locale={locale} t={t} team />
+        {order.livePayment?.status === "PENDING" && (
+          <div className="grid gap-6 border-t border-line pt-4 lg:grid-cols-2">
+            <ActionButton
+              action={confirmPaymentAction.bind(null, order.livePayment.reference, order.reference)}
+              label={t.admin.paymentsAdmin.confirm}
+              tone="primary"
+              confirm={{
+                title: t.admin.paymentsAdmin.confirmTitle,
+                body: fill(t.admin.paymentsAdmin.confirmBody, {
+                  transaction: order.livePayment.externalReference ?? "—",
+                  amount: formatPrice({ amountMinor: order.livePayment.amountMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale),
+                }),
+                confirmLabel: t.admin.paymentsAdmin.confirmLabel,
+              }}
+              words={common}
+            />
+            <TextActionForm
+              action={rejectPaymentAction.bind(null, order.livePayment.reference, order.reference)}
+              label={t.admin.paymentsAdmin.rejectLabel}
+              submitLabel={t.admin.paymentsAdmin.reject}
+              tone="secondary"
+              rows={2}
+              confirm={{ title: t.admin.paymentsAdmin.rejectConfirmTitle, body: t.admin.paymentsAdmin.rejectConfirmBody, confirmLabel: t.admin.paymentsAdmin.reject }}
+              words={common}
+            />
+          </div>
+        )}
+      </Panel>
 
       <Panel id="conditions" title={t.orders.amountsTitle}>
         <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={words.customerTitle} />
@@ -80,7 +114,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
             tone="secondary"
             rows={2}
             confirm={{ title: words.cancelConfirmTitle, body: words.cancelConfirmBody, confirmLabel: words.cancelConfirm }}
-            words={{ pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix }}
+            words={common}
           />
         </Panel>
       )}

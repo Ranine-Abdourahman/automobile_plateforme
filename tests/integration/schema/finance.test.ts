@@ -156,7 +156,7 @@ describe("payments", () => {
 
     const refused = await violation(db.payment.update({ where: { id: payment.id }, data: { status: "PENDING" } }));
 
-    expect(refused).toEqual({ sqlState: SQLSTATE.check, constraint: "payments_confirmation_check" });
+    expect(refused).toEqual({ sqlState: SQLSTATE.check, constraint: "payments_final_status" });
   });
 
   it("cannot be moved to another order", async () => {

@@ -353,13 +353,15 @@ model Currency {
 
 /// A way customers pay the platform. Empty until decision BD-03: no payment can be recorded before.
 model PaymentMethod {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  code      String   @unique
+  id           String   @id @default(uuid(7)) @db.Uuid
+  code         String   @unique
   /// Translatable label: `{ "fr": "...", "en": "..." }`. The list of languages is data.
-  labels    Json
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  labels       Json
+  /// What the customer must do to pay with this method, per language (merchant number…). Absent: the team tells the customer.
+  instructions Json?
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   payments Payment[]
 

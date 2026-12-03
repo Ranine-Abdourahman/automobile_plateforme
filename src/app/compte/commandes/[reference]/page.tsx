@@ -3,20 +3,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCustomer } from "@/app/_auth/session";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
-import { fill, getI18n } from "@/app/_i18n/locale";
+import { PaymentSummary } from "@/app/_commerce/payment-view";
+import { fill, getI18n, pickLabel } from "@/app/_i18n/locale";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
+import { formatPrice } from "@/app/_ui/format";
 import { Icon } from "@/app/_ui/icons";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
-import { getOwnOrder } from "@/modules/sales";
+import { getOwnOrder, listActivePaymentMethods } from "@/modules/sales";
+import { declarePaymentAction } from "../../actions";
+import { PaymentForm } from "./payment-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return { title: t.orders.title };
 }
 
-/** One order of the customer (lot 14): its state, the end of the hold, and what it froze. */
+/**
+ * One order of the customer (lots 14 and 15): its state, the end of the hold,
+ * its payment (declared, being checked, received) and what it froze.
+ */
 export default async function CustomerOrderPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireCustomer();
   const { reference } = await params;
@@ -29,6 +36,9 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
     throw error;
   }
   const words = t.orders;
+  const canDeclare = order.status === "AWAITING_PAYMENT" && !order.livePayment;
+  const methods = canDeclare ? await listActivePaymentMethods() : [];
+  const amount = formatPrice({ amountMinor: order.dueMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
   return (
     <AccountShell space="customer" active="orders" title={orderTitle(order, t.seller.untitled)}>
@@ -46,14 +56,46 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
       </div>
 
       {order.status === "AWAITING_PAYMENT" && order.holdUntil && (
-        <section role="note" className="flex flex-col gap-2 rounded-2xl border-2 border-brand-navy bg-brand-orange-tint p-5 text-sm">
-          <p className="flex items-start gap-2 font-semibold">
-            <Icon name="calendar" className="mt-0.5 size-4" />
-            {fill(words.holdUntil, { date: formatDateTime(order.holdUntil, locale) })}
-          </p>
-          <p>{words.paymentSoon}</p>
-        </section>
+        <p role="note" className="flex items-start gap-2 rounded-2xl border-2 border-brand-navy bg-brand-orange-tint p-4 text-sm font-semibold">
+          <Icon name="calendar" className="mt-0.5 size-4" />
+          {fill(words.holdUntil, { date: formatDateTime(order.holdUntil, locale) })}
+        </p>
       )}
+
+      <Panel id="paiement" title={t.payments.title}>
+        <PaymentSummary order={order} locale={locale} t={t} />
+        {canDeclare && (
+          <section className="flex flex-col gap-3 border-t border-line pt-4">
+            <h3 className="font-bold">{t.payments.howTitle}</h3>
+            {methods.length === 0 ? (
+              <p className="text-sm font-semibold">{t.payments.noMethod}</p>
+            ) : (
+              <>
+                <p className="text-sm">{fill(t.payments.howLead, { amount })}</p>
+                <PaymentForm
+                  action={declarePaymentAction.bind(null, order.reference)}
+                  methods={methods.map((method) => ({
+                    code: method.code,
+                    label: pickLabel(method.labels, locale, method.code),
+                    instructions: method.instructions ? pickLabel(method.instructions, locale) || null : null,
+                  }))}
+                  words={{
+                    method: t.payments.method,
+                    externalReference: t.payments.externalReference,
+                    externalReferenceHint: t.payments.externalReferenceHint,
+                    proof: t.payments.proof,
+                    proofHint: t.payments.proofHint,
+                    noInstructions: t.payments.noInstructions,
+                    declare: t.payments.declare,
+                    pending: t.common.pending,
+                    errorPrefix: t.common.errorPrefix,
+                  }}
+                />
+              </>
+            )}
+          </section>
+        )}
+      </Panel>
 
       <Panel id="conditions" title={t.orders.amountsTitle}>
         <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={t.orders.customerTitle} />

@@ -170,6 +170,21 @@ const EXACT: Record<string, string> = {
   "Cette commande vient de changer. Rechargez la page.": "This order has just changed. Please reload the page.",
   "La durée de blocage d’un véhicule par une commande (décision BD-05) n’est pas encore enregistrée.":
     "How long an order holds a vehicle (decision BD-05) is not recorded yet.",
+  // src/modules/sales/payments.ts (lot 15)
+  "Indiquez la référence de la transaction donnée par l’opérateur (3 à 80 lettres, chiffres, point, tiret ou barre oblique).":
+    "Give the transaction reference from the operator (3 to 80 letters, digits, dot, hyphen or slash).",
+  "Choisissez un moyen de paiement de la liste.": "Choose a payment method from the list.",
+  "Cette commande est annulée : elle n’attend plus de paiement. Si vous avez déjà payé, contactez notre équipe : la somme vous sera remboursée.":
+    "This order is cancelled: it no longer waits for a payment. If you have already paid, please contact our team: the amount will be refunded.",
+  "Cette commande n’attend plus de paiement.": "This order no longer waits for a payment.",
+  "Cette commande n’attend plus de paiement. Rechargez la page.": "This order no longer waits for a payment. Please reload the page.",
+  "Un paiement est déjà déclaré pour cette commande : notre équipe le vérifie.": "A payment is already declared for this order: our team is checking it.",
+  "Cette référence de transaction est déjà enregistrée. Vérifiez-la, ou contactez notre équipe.":
+    "This transaction reference is already recorded. Check it, or contact our team.",
+  "Ce paiement a déjà été traité. Rechargez la page.": "This payment has already been handled. Please reload the page.",
+  "La commande de ce paiement n’attend plus de paiement : refusez-le et traitez le remboursement si la somme a été reçue.":
+    "The order of this payment no longer waits for a payment: reject it and handle the refund if the amount was received.",
+  "Le montant de ce paiement ne correspond pas au total de la commande : refusez-le.": "The amount of this payment does not match the total of the order: reject it.",
   // src/app/_auth/actions.ts (form validation)
   "L’adresse e-mail est obligatoire.": "The e-mail address is required.",
   "Adresse e-mail trop longue.": "E-mail address too long.",

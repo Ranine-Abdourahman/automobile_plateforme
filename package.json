@@ -27,6 +27,7 @@
     "admin:create": "tsx scripts/create-admin.ts",
     "settings:onboarding": "tsx scripts/set-onboarding-settings.ts",
     "settings:sales": "tsx scripts/set-sales-settings.ts",
+    "payments:method": "tsx scripts/set-payment-method.ts",
     "referential:load": "tsx scripts/load-referential.ts",
     "postinstall": "prisma generate"
   },

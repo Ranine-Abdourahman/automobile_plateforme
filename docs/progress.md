@@ -1,6 +1,15 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 3 décembre 2026 (lots 13 et 14 écrits, testés et vus au navigateur ; BD-05 tranchée le 2 décembre).
+Dernière mise à jour : 3 décembre 2026 (lot 15 écrit, testé et vu au navigateur ; BD-03 tranchée en partie le même jour).
+
+## État au 3 décembre 2026 — lot 15
+
+Le client paie sa commande par mobile money hors du site, puis la déclare dans son espace avec la
+référence de la transaction et, s'il le souhaite, un justificatif. L'équipe retrouve la
+transaction sur le relevé de l'opérateur et confirme : la commande est alors confirmée et le
+véhicule vendu. Une déclaration n'est jamais comptée comme argent reçu. Le vendeur voit l'état de
+ses ventes, sans rien à confirmer. Reste à enregistrer le numéro marchand réel. Détail dans le
+journal (« Prompt 15 »).
 
 ## État au 3 décembre 2026 — lots 13 et 14
 
@@ -167,7 +176,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 12 | Catalogue public et fiches détaillées | 11 | Aucune | Écrit, testé et vu au navigateur le 2 décembre 2026 ; indexation fermée par défaut ; délai estimatif non fait (aucune donnée ne le fixe) |
 | 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Écrit, testé et vu au navigateur le 3 décembre 2026 ; frais de livraison saisis à la main tant que BD-04 est ouverte ; e-mails attendent CT-03 |
 | 14 | Réservations et commandes concurrentes | 13 | BD-05 | BD-05 tranchée le 2 décembre 2026 ; écrit, testé et vu au navigateur le 3 décembre 2026 ; confirmation de la commande attend le paiement (lot 15, BD-03) |
-| 15 | Encaissements de la plateforme | 14 | BD-03 | Bloqué par décisions |
+| 15 | Encaissements de la plateforme | 14 | BD-03 | BD-03 tranchée en partie le 3 décembre 2026 (voie manuelle, mobile money, un seul paiement) ; écrit, testé et vu au navigateur le même jour ; numéro marchand à enregistrer ; prestataire en ligne non retenu |
 | 16 | Commissions et écritures vendeurs | 15 | BD-01 | Bloqué par décisions |
 | 17 | Reversements aux vendeurs | 16 | BD-02 | Bloqué par décisions |
 | 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | Bloqué par décisions |
@@ -217,6 +226,79 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 3 décembre 2026 — Prompt 15, encaissements de la plateforme
+
+**Décisions du porteur, prises le 3 décembre 2026** (détail dans `business-decisions.md`) : BD-03
+en partie, PR-05 et PR-13 : voie manuelle ; un seul moyen, le mobile money ; un seul paiement par
+commande, égal à son total. Un paiement confirmé ne se modifie plus ; une erreur se corrige par un
+remboursement. Le prestataire en ligne n'est pas retenu pour le lancement.
+
+**Changements** (`src/modules/sales/payments.ts`, `payment-events.ts`)
+
+- Déclaration par le client (`/compte/commandes/<référence>`) : moyen, référence de la transaction
+  (obligatoire), justificatif facultatif (JPEG, PNG ou PDF reconnus à leurs octets, 10 Mo, privé :
+  le client et l'équipe seulement). Le montant est le total de la commande, jamais saisi.
+- Une seule déclaration vivante par commande : chaque déclaration, la fin de réservation et
+  l'annulation prennent d'abord le verrou de la ligne de commande, puis comptent les paiements.
+  Une même référence de transaction n'est pas enregistrée deux fois (règle `payments_method_external_reference_key`
+  du lot 03). Une commande annulée refuse la déclaration et invite à contacter l'équipe
+  (remboursement, lot 19).
+- Rapprochement (`/admin/paiements`, file des paiements à vérifier ; fiche de commande) :
+  confirmation, après un dialogue qui rappelle la transaction et le montant ; la
+  commande passe « confirmée », la réservation « convertie », le véhicule « vendu ». Confirmer deux
+  fois ne change rien. Refus avec motif envoyé au client, qui peut déclarer de nouveau ; si la
+  réservation est échue, la tâche annule ensuite la commande.
+- Montants séparés sur chaque commande : total, reçu (paiements confirmés seulement),
+  remboursé (remboursements exécutés), reste à payer.
+- Vendeur : `/vendeur/ventes`, commande, véhicule, prix du véhicule, état et date de réception du
+  paiement ; aucune donnée du client, aucun justificatif, rien à confirmer.
+- Moyen de paiement : `pnpm payments:method mobile_money "Mobile money" "Mobile money"`,
+  enregistré dans `marketplace_dev` ; les instructions (numéro marchand) se donnent par
+  `--instructions-fr` et `--instructions-en` quand elles seront connues. Sans elles, le client lit
+  que l'équipe lui communique le numéro.
+- Base : migration `20261203120000_payment_rules` (colonne `payment_methods.instructions` et sa
+  règle, `payments_final_status`).
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 908 tests réussis, 56 fichiers |
+| Nouveaux tests | 8 (déclaration, doublons, concurrence, confirmation, refus, fin de réservation, vendeur), 2 règles de base |
+| Deux déclarations simultanées sur la même commande | Une seule enregistrée |
+| Test ancien touché | « un paiement confirmé le reste » : refusé désormais par `payments_final_status`, plus tôt que par `payments_confirmation_check`, qui reste testée ailleurs |
+
+**Vu dans le navigateur de l'application (Chromium), le 3 décembre 2026**, sur le build de
+production et `marketplace_dev`, avec le client, le vendeur et l'administrateur de test.
+
+| Parcours | Constat |
+|----------|---------|
+| Nouvelle demande, devis à 1 450 000 DJF, acceptation | Commande CMD-JY5JHN0H ; bloc « Paiement » : total, reçu 0 DJF, reste 1 450 000 DJF ; mobile money, « notre équipe vous communique le numéro marchand » |
+| Déclaration avec une référence « x » | Refus près du champ |
+| Déclaration correcte avec un reçu PNG | « Déclaré, en cours de vérification » ; reçu toujours 0 DJF ; formulaire retiré ; reçu lisible par le client, 404 sans session |
+| File `/admin/paiements` | Le paiement, sa commande, le client, la transaction, le montant |
+| Confirmation | Dialogue avec la transaction et le montant ; commande « Confirmée », reçu 1 450 000 DJF, reste 0 DJF ; fiche publique « Vendu » |
+| `/vendeur/ventes` | Deux ventes, état et date de réception, sans donnée du client |
+
+**Défauts trouvés au navigateur et corrigés** (vérifiés après reconstruction pour le second ; le
+premier par le typage et le test des textes) : la fiche de commande de l'administration affichait
+la phrase destinée au client (« Votre paiement … est déclaré ») ; une vente annulée indiquait au
+vendeur « Pas encore reçu ».
+
+**Limites**
+
+- Numéro marchand du mobile money inconnu : à enregistrer avec `pnpm payments:method`.
+- Pas de saisie d'un paiement par l'équipe pour le compte du client (paiement reçu par téléphone,
+  par exemple) : seul le client déclare.
+- Un paiement tardif sur une commande annulée n'est pas enregistré : le client contacte l'équipe et
+  le remboursement relève du lot 19 (BD-06).
+- Le refus n'a pas été rejoué dans le navigateur (il utilise le même formulaire que l'annulation,
+  vérifié la veille) ; il est couvert par les tests.
+- Pas de rapprochement automatique avec un relevé de l'opérateur : la vérification est humaine.
+
+**Prochaine étape** : lot 16, commissions et écritures vendeurs, qui attend BD-01 (taux, base,
+frais inclus ou non, arrondi).
 
 ### 2 et 3 décembre 2026 — Prompts 13 et 14, compte client, devis et commandes
 

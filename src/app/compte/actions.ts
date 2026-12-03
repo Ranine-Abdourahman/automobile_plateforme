@@ -15,7 +15,7 @@ import {
   verifyCustomerEmail,
 } from "@/modules/customers";
 import { signOut } from "@/modules/identity";
-import { acceptQuote } from "@/modules/sales";
+import { acceptQuote, declarePayment } from "@/modules/sales";
 
 /**
  * Actions of the customer space (lots 13 and 14). Each one reads the account
@@ -125,6 +125,24 @@ export async function acceptQuoteAction(reference: string, versionId: string): P
   // The vehicle is now reserved: the catalogue shows it.
   revalidatePath("/vehicules", "layout");
   redirect(`/compte/commandes/${orderReference}`);
+}
+
+/** Declares the payment of an order; the amount is its total, never typed (lot 15). */
+export async function declarePaymentAction(orderReference: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const { locale, t } = await getI18n();
+  try {
+    const file = formData.get("proof");
+    const proof = file instanceof File && file.size > 0 ? { originalName: file.name, data: Buffer.from(await file.arrayBuffer()) } : null;
+    await declarePayment(await getPrincipal(), orderReference, {
+      methodCode: text(formData, "methodCode"),
+      externalReference: text(formData, "externalReference"),
+      proof,
+    });
+  } catch (error) {
+    return toFormError(error, locale);
+  }
+  revalidatePath("/compte", "layout");
+  return { status: "done", message: t.payments.declared };
 }
 
 export async function updateProfileAction(_previous: FormState, formData: FormData): Promise<FormState> {

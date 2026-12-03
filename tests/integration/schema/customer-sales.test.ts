@@ -100,6 +100,22 @@ describe("final states (lots 13 and 14)", () => {
     expect(await violation(db.reservation.update({ where: { id: reservation.id }, data: { status: "ACTIVE" } }))).toMatchObject({ constraint: "reservations_final_status" });
   });
 
+  it("keeps a confirmed or rejected payment as it ended (payments_final_status, lot 15)", async () => {
+    const sale = await createSale();
+    const method = await db.paymentMethod.create({ data: { code: `test_${Date.now()}`, labels: { fr: "Test" } } });
+    const payment = await db.payment.create({
+      data: { reference: generatePublicReference("payment"), orderId: sale.order.id, currencyCode: "DJF", amountMinor: 1_000_000n, paymentMethodId: method.id, recordedById: sale.customer.id },
+    });
+    await db.payment.update({ where: { id: payment.id }, data: { status: "REJECTED" } });
+    expect(await violation(db.payment.update({ where: { id: payment.id }, data: { status: "PENDING" } }))).toMatchObject({ constraint: "payments_final_status" });
+  });
+
+  it("refuses empty instructions for a payment method (payment_methods_instructions_check, lot 15)", async () => {
+    expect(await violation(db.paymentMethod.create({ data: { code: `test_${Date.now()}`, labels: { fr: "Test" }, instructions: {} } }))).toMatchObject({
+      constraint: "payment_methods_instructions_check",
+    });
+  });
+
   it("follows the order of the states of an order (orders_status_transition)", async () => {
     const sale = await createSale();
     expect(await violation(db.order.update({ where: { id: sale.order.id }, data: { status: "DELIVERED" } }))).toMatchObject({ constraint: "orders_status_transition" });

@@ -8,8 +8,9 @@ import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/refere
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { findPublicVehicle } from "@/modules/catalog";
 import { assertCustomer, assertVerifiedCustomer, isQuoteExpired, quoteTotals } from "@/modules/customers";
-import { type Principal, assertAdministrator } from "@/modules/identity";
+import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 import { ORDER_EVENTS } from "./events";
+import { lockWaitingOrder } from "./payments";
 import { requireOrderHoldHours } from "./sales-settings";
 
 /**
@@ -299,21 +300,20 @@ export async function expireOrderHolds(now: Date = new Date()): Promise<{ expire
     const outcome = await withTransaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: { reservationId: id, status: { not: "CANCELLED" } },
-        select: { id: true, vehicleId: true, reservationId: true, status: true, payments: { where: { status: { in: [...PAYMENT_IN_PROGRESS] } }, select: { id: true } } },
+        select: { id: true, vehicleId: true, reservationId: true, status: true },
       });
-      if (order && (order.status !== "AWAITING_PAYMENT" || order.payments.length > 0)) return "kept" as const;
       if (!order) {
         // A hold without an order: it simply ends.
         const ended = await tx.reservation.updateMany({ where: { id, status: "ACTIVE", expiresAt: { lte: now } }, data: { status: "EXPIRED" } });
         if (ended.count === 1) await tx.statusTransition.create({ data: { entityType: "RESERVATION", entityId: id, fromStatus: "ACTIVE", toStatus: "EXPIRED" } });
         return ended.count === 1 ? ("expired" as const) : ("none" as const);
       }
-      // The order changes only if it is still waiting for its payment with none in progress.
-      const cancelled = await tx.order.updateMany({
-        where: { id: order.id, status: "AWAITING_PAYMENT", payments: { none: { status: { in: [...PAYMENT_IN_PROGRESS] } } } },
-        data: { status: "CANCELLED" },
-      });
-      if (cancelled.count !== 1) return "kept" as const;
+      // The lock of the order first, as a declaration of payment takes it: the
+      // payments read after it are all those committed before (lot 15).
+      if (!(await lockWaitingOrder(tx, order.id, now))) return "kept" as const;
+      const inProgress = await tx.payment.count({ where: { orderId: order.id, status: { in: [...PAYMENT_IN_PROGRESS] } } });
+      if (inProgress > 0) return "kept" as const;
+      await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
       const transitionId = await releaseOrder(tx, order, { reservationStatus: "EXPIRED", actorId: null, reason: "Fin du blocage sans paiement déclaré." });
       await recordAudit(tx, { actorId: null, action: "sales.order.expired", entityType: "order", entityId: order.id });
       await enqueueEvent(tx, {
@@ -344,19 +344,18 @@ export async function cancelOrder(principal: Principal, reference: string, input
   if (reason.length > 2000) throw new ValidationError(undefined, { reason: ["Le texte ne peut pas dépasser 2000 caractères."] });
 
   await withTransaction(async (tx) => {
-    const order = await tx.order.findUnique({
-      where: { reference },
-      select: { id: true, vehicleId: true, reservationId: true, status: true, payments: { where: { status: { in: [...PAYMENT_IN_PROGRESS] } }, select: { id: true } } },
-    });
+    const order = await tx.order.findUnique({ where: { reference }, select: { id: true, vehicleId: true, reservationId: true, status: true } });
     if (!order) throw new NotFoundError();
     if (order.status !== "AWAITING_CONFIRMATION" && order.status !== "AWAITING_PAYMENT") {
       throw new BusinessRuleError("Cette commande ne s’annule plus ici : elle n’est plus en attente.", "ORDER_NOT_CANCELLABLE");
     }
-    if (order.payments.length > 0) {
+    // The lock of the order first, as a declaration of payment takes it (lot 15).
+    const locked = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data: { updatedAt: now } });
+    if (locked.count !== 1) throw new ConflictError("Cette commande vient de changer. Rechargez la page.");
+    if (await tx.payment.count({ where: { orderId: order.id, status: { in: [...PAYMENT_IN_PROGRESS] } } })) {
       throw new BusinessRuleError("Un paiement est en cours sur cette commande : traitez-le avant de l’annuler.", "PAYMENT_IN_PROGRESS");
     }
-    const cancelled = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data: { status: "CANCELLED", updatedAt: now } });
-    if (cancelled.count !== 1) throw new ConflictError("Cette commande vient de changer. Rechargez la page.");
+    await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
     const transitionId = await releaseOrder(tx, order, { reservationStatus: "CANCELLED", actorId: principal.userId, reason });
     await recordAudit(tx, { actorId: principal.userId, action: "sales.order.cancelled", entityType: "order", entityId: order.id, reason });
     await enqueueEvent(tx, {
@@ -388,13 +387,48 @@ const orderSelect = {
   fees: { orderBy: { position: "asc" }, select: { label: true, amountMinor: true } },
   reservation: { select: { status: true, expiresAt: true } },
   quote: { select: { reference: true, request: { select: { reference: true } } } },
+  payments: {
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      amountMinor: true,
+      externalReference: true,
+      proofFileId: true,
+      createdAt: true,
+      confirmedAt: true,
+      paymentMethod: { select: { labels: true } },
+      refunds: { select: { amountMinor: true, status: true } },
+    },
+  },
 } satisfies Prisma.OrderSelect;
 
 type OrderRow = Prisma.OrderGetPayload<{ select: typeof orderSelect }>;
 
+/**
+ * An order as its pages read it, with its money kept apart (lot 15): what was
+ * ordered, what was received (confirmed payments only, never a declaration),
+ * what was refunded (executed refunds) and what is still to pay.
+ */
 function presentOrder(order: OrderRow) {
   const totals = quoteTotals({ vehiclePriceAmountMinor: order.vehiclePriceAmountMinor, discountAmountMinor: order.discountAmountMinor, fees: order.fees });
-  return { ...order, totalMinor: totals.totalMinor ?? 0n, holdUntil: order.reservation?.status === "ACTIVE" ? order.reservation.expiresAt : null };
+  const totalMinor = totals.totalMinor ?? 0n;
+  const receivedMinor = order.payments.filter((payment) => payment.status === "CONFIRMED").reduce((sum, payment) => sum + payment.amountMinor, 0n);
+  const refundedMinor = order.payments
+    .flatMap((payment) => payment.refunds)
+    .filter((refund) => refund.status === "EXECUTED").reduce((sum, refund) => sum + refund.amountMinor, 0n);
+  const dueMinor = order.status === "CANCELLED" || receivedMinor >= totalMinor ? 0n : totalMinor - receivedMinor;
+  return {
+    ...order,
+    totalMinor,
+    receivedMinor,
+    refundedMinor,
+    dueMinor,
+    /** The payment being checked or confirmed, if any: one per order (BD-03). */
+    livePayment: order.payments.find((payment) => payment.status === "PENDING" || payment.status === "CONFIRMED") ?? null,
+    holdUntil: order.reservation?.status === "ACTIVE" ? order.reservation.expiresAt : null,
+  };
 }
 
 export type OrderDetail = ReturnType<typeof presentOrder>;
@@ -405,12 +439,23 @@ export async function listOwnOrders(principal: Principal): Promise<OrderDetail[]
   return rows.map(presentOrder);
 }
 
-export async function getOwnOrder(principal: Principal, reference: string): Promise<OrderDetail> {
+/** Why each rejected payment of an order was rejected, and when, from the history. */
+async function rejectionsOf(order: OrderRow): Promise<Record<string, { reason: string | null; createdAt: Date }>> {
+  const ids = order.payments.filter((payment) => payment.status === "REJECTED").map((payment) => payment.id);
+  if (ids.length === 0) return {};
+  const rows = await getDb().statusTransition.findMany({
+    where: { entityType: "PAYMENT", entityId: { in: ids }, toStatus: "REJECTED" },
+    select: { entityId: true, reason: true, createdAt: true },
+  });
+  return Object.fromEntries(rows.map((row) => [row.entityId, { reason: row.reason, createdAt: row.createdAt }]));
+}
+
+export async function getOwnOrder(principal: Principal, reference: string) {
   assertCustomer(principal);
   validReference(reference);
   const order = await getDb().order.findFirst({ where: { reference, customerId: principal.userId }, select: orderSelect });
   if (!order) throw new NotFoundError();
-  return presentOrder(order);
+  return { ...presentOrder(order), rejections: await rejectionsOf(order) };
 }
 
 export async function listOrders(principal: Principal, filters: { status?: OrderStatus } = {}): Promise<OrderDetail[]> {
@@ -429,7 +474,7 @@ export async function getOrderForAdmin(principal: Principal, reference: string) 
     orderBy: { createdAt: "asc" },
     select: { fromStatus: true, toStatus: true, reason: true, createdAt: true, actor: { select: { fullName: true } } },
   });
-  return { ...presentOrder(order), history };
+  return { ...presentOrder(order), history, rejections: await rejectionsOf(order) };
 }
 
 /** What waits for the customer, for the dashboard (CLI-12): quotes to answer, orders to pay, requests in progress. */
@@ -451,4 +496,33 @@ export async function getCustomerDashboard(principal: Principal, now: Date = new
     db.customerRequest.count({ where: { customerId: principal.userId, status: { in: ["OPEN", "ANSWERED"] } } }),
   ]);
   return { quotesToAnswer: quotes, activeOrders: orders.map(presentOrder), openRequests };
+}
+
+/**
+ * The sales of a seller (lot 15: "only the state the seller needs"): the
+ * vehicle, the agreed vehicle price, the state of the order and whether its
+ * payment was received. Nothing about the customer, the fees or the proofs;
+ * the seller confirms nothing.
+ */
+export async function listSellerSales(principal: Principal) {
+  if (principal.kind !== "seller") throw new NotFoundError();
+  assertCan("viewSellerResource", principal, principal.sellerCompanyId);
+  const rows = await getDb().order.findMany({
+    where: { sellerCompanyId: principal.sellerCompanyId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 200,
+    select: {
+      reference: true,
+      status: true,
+      createdAt: true,
+      currencyCode: true,
+      vehiclePriceAmountMinor: true,
+      discountAmountMinor: true,
+      currency: { select: { minorUnitDigits: true } },
+      vehicle: { select: { reference: true } },
+      vehicleSnapshot: true,
+      payments: { where: { status: "CONFIRMED" }, select: { confirmedAt: true } },
+    },
+  });
+  return rows.map(({ payments, ...row }) => ({ ...row, paidAt: payments[0]?.confirmedAt ?? null }));
 }

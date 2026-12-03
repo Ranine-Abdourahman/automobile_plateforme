@@ -4,7 +4,7 @@ import type { MailMessage, MailTransport } from "@/core/mail/mail-transport";
 import { setOnboardingSettings } from "@/modules/admissions";
 import { createCustomerRequest, customerEventHandlers, sendQuoteVersion } from "@/modules/customers";
 import type { Principal } from "@/modules/identity";
-import { salesEventHandlers, setOrderHoldHours } from "@/modules/sales";
+import { paymentEventHandlers, salesEventHandlers, setOrderHoldHours } from "@/modules/sales";
 import { createAdmin, createCurrency, createCustomer, createVehicle } from "../fixtures";
 
 const db = getDb();
@@ -42,7 +42,7 @@ export function recordingMail(): MailTransport & { sent: MailMessage[] } {
 export async function deliver(): Promise<MailMessage[]> {
   const mail = recordingMail();
   const options = { mail, baseUrl: "http://localhost:3000" };
-  await processOutboxBatch({ ...customerEventHandlers(options), ...salesEventHandlers(options) }, { retry: { baseSeconds: 0, maxSeconds: 0 } });
+  await processOutboxBatch({ ...customerEventHandlers(options), ...salesEventHandlers(options), ...paymentEventHandlers(options) }, { retry: { baseSeconds: 0, maxSeconds: 0 } });
   return mail.sent;
 }
 

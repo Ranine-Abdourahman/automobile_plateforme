@@ -136,16 +136,19 @@ sinon tous les montants stockés changeraient de sens).
 
 ### `payment_methods` — moyens de paiement
 
-Moyens par lesquels un client paie la plateforme. Vide tant que BD-03 est ouverte : aucun paiement
-ne peut alors être enregistré.
+Moyens par lesquels un client paie la plateforme. Décision BD-03 du 3 décembre 2026 : le mobile
+money seul, en voie manuelle. Les lignes sont enregistrées par `pnpm payments:method` ; aucune
+n’est livrée par les migrations.
 
 | Colonne | Type | Sens |
 |---------|------|------|
 | `code` | `text` | Code technique unique (`payment_methods_code_key`). |
 | `labels` | `jsonb` | Libellés traduisibles. |
+| `instructions` | `jsonb?` | Ce que le client doit faire pour payer, par langue (numéro marchand…). Absent : l’équipe le communique (lot 15). |
 | `is_active` | `boolean` | Moyen proposé. |
 
-Règles : `payment_methods_code_format_check` ; `payment_methods_labels_check`.
+Règles : `payment_methods_code_format_check` ; `payment_methods_labels_check` ;
+`payment_methods_instructions_check` (objet non vide quand il est présent).
 
 ### `platform_settings` — paramètres
 
@@ -765,7 +768,8 @@ un moyen de paiement, sauf si le premier enregistrement a été rejeté) ;
 (positif) ; `payments_external_reference_check` ; `payments_idempotency_key_key` ;
 `payments_reference_key` ; `payments_reference_format_check` ; `payments_write_once` (commande,
 montant, devise, moyen, référence, justificatif et confirmation : un paiement confirmé le reste) ;
-`payments_no_delete` ; `payments_id_order_id_currency_code_key` (sert à la clé étrangère des
+`payments_no_delete` ; `payments_final_status` (confirmé ou refusé est définitif, lot 15) ;
+`payments_id_order_id_currency_code_key` (sert à la clé étrangère des
 remboursements).
 
 ### `refunds` — remboursements
