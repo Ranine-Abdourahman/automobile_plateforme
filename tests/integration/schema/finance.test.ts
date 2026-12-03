@@ -452,6 +452,28 @@ describe("commissions", () => {
 
     expect(refused).toEqual({ sqlState: SQLSTATE.check, constraint: "commission_snapshots_amounts_check" });
   });
+
+  it("copy the rule they name, a rule of the platform or of the seller of the sale (lot 16)", async () => {
+    const sale = await createSale();
+    const stranger = await createSeller();
+    const theirs = await db.commissionRule.create({ data: await ruleData(sale, { sellerCompanyId: stranger.id }) });
+
+    const data = await snapshotData(sale);
+    const otherRate = await violation(db.commissionSnapshot.create({ data: { ...data, ratePercent: "4.0000", commissionAmountMinor: 40_000n } }));
+    const otherSeller = await violation(db.commissionSnapshot.create({ data: { ...data, commissionRuleId: theirs.id } }));
+
+    expect(otherRate).toEqual({ sqlState: SQLSTATE.check, constraint: "commission_snapshots_rule_match" });
+    expect(otherSeller).toEqual({ sqlState: SQLSTATE.check, constraint: "commission_snapshots_rule_match" });
+  });
+
+  it("are withheld at exactly the frozen amount (lot 16)", async () => {
+    const sale = await createSale();
+    const snapshot = await db.commissionSnapshot.create({ data: await snapshotData(sale) });
+
+    const refused = await violation(createSaleEntry(sale, { entryType: "COMMISSION", amountMinor: -49_999n, commissionSnapshotId: snapshot.id }));
+
+    expect(refused).toEqual({ sqlState: SQLSTATE.check, constraint: "seller_ledger_entries_commission_amount" });
+  });
 });
 
 describe("seller ledger", () => {

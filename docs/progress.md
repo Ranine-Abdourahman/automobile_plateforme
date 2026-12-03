@@ -1,6 +1,17 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 3 décembre 2026 (lot 15 écrit, testé et vu au navigateur ; BD-03 tranchée en partie le même jour).
+Dernière mise à jour : 3 décembre 2026 (lot 16 écrit, testé et vu au navigateur ; BD-01 tranchée en partie le même jour).
+
+## État au 3 décembre 2026 — lot 16
+
+Quand l'équipe confirme un paiement, la commission de la vente est figée avec le taux en vigueur :
+base = prix du véhicule après remise, frais du devis exclus (ils restent à la plateforme), arrondi
+au plus proche. Le compte du vendeur reçoit deux lignes, la vente et la commission retenue. Le
+vendeur voit, par vente, le taux, la base, la commission et son net ; l'équipe voit les totaux par
+vendeur et par devise, la répartition des encaissements et corrige un compte par une ligne
+d'ajustement motivée. Aucun taux n'est livré : tant que l'équipe n'en a pas enregistré, aucun
+paiement ne peut être confirmé. Les reversements sont le lot 17 (BD-02). Détail dans le journal
+(« Prompt 16 »).
 
 ## État au 3 décembre 2026 — lot 15
 
@@ -177,7 +188,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 13 | Compte client, demandes et devis | 04, 12 | BD-04 et BD-11 pour un total définitif | Écrit, testé et vu au navigateur le 3 décembre 2026 ; frais de livraison saisis à la main tant que BD-04 est ouverte ; e-mails attendent CT-03 |
 | 14 | Réservations et commandes concurrentes | 13 | BD-05 | BD-05 tranchée le 2 décembre 2026 ; écrit, testé et vu au navigateur le 3 décembre 2026 ; confirmation de la commande attend le paiement (lot 15, BD-03) |
 | 15 | Encaissements de la plateforme | 14 | BD-03 | BD-03 tranchée en partie le 3 décembre 2026 (voie manuelle, mobile money, un seul paiement) ; écrit, testé et vu au navigateur le même jour ; numéro marchand à enregistrer ; prestataire en ligne non retenu |
-| 16 | Commissions et écritures vendeurs | 15 | BD-01 | Bloqué par décisions |
+| 16 | Commissions et écritures vendeurs | 15 | BD-01 | BD-01 tranchée en partie le 3 décembre 2026 (base, frais, moment, arrondi) ; écrit, testé et vu au navigateur le même jour ; taux à saisir par l'équipe sur chaque base ; exceptions par vendeur ouvertes |
 | 17 | Reversements aux vendeurs | 16 | BD-02 | Bloqué par décisions |
 | 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | Bloqué par décisions |
 | 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | Bloqué par décisions |
@@ -226,6 +237,86 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 3 décembre 2026 — Prompt 16, commissions et écritures vendeurs
+
+**Décisions du porteur, prises le 3 décembre 2026** (BD-01 en partie, détail dans
+`business-decisions.md`) : base = prix après remise, frais du devis exclus ; les frais du devis
+reviennent à la plateforme ; commission figée à la confirmation du paiement ; arrondi à l'unité la
+plus proche, la moitié vers le haut. Le taux n'est pas une décision du code : l'équipe l'enregistre.
+Les exceptions par vendeur restent ouvertes.
+
+**Changements** (nouveau module `src/modules/finance`)
+
+- Calcul exact (`commission-math.ts`) : montants en unités entières, taux en dix-millièmes de
+  pour cent, une seule division arrondie selon la règle ; aucun nombre à virgule flottante.
+- Règles (`commission-rules.ts`) : `/admin/commissions`, taux de 0 à 100 avec quatre décimales,
+  dès maintenant ou à partir d'une date à venir (0 h, heure de Djibouti) ; une date passée est
+  refusée. Les termes de BD-01 sont écrits avec chaque règle. Une règle ne se modifie jamais.
+  Historique des taux et taux à venir affichés.
+- Gel (`ledger.ts`, appelé par `confirmPayment` dans sa transaction) : copie de la règle en vigueur
+  dans `commission_snapshots`, ligne « vente » (prix après remise) et ligne « commission » au compte
+  du vendeur ; rien à 0 % pour la commission. Sans taux, la confirmation est refusée et le
+  paiement reste à vérifier. Confirmer deux fois n'écrit rien de plus.
+- Vendeur : `/vendeur/ventes` montre le solde par devise (ventes, commissions, corrections, net en
+  sa faveur, avec la mention qu'une vente n'est pas un reversement), la commission et le net de
+  chaque vente, et ses corrections ; `/vendeur/ventes/<référence>` détaille le calcul et les
+  écritures. Toujours aucune donnée du client.
+- Équipe : `/admin/commissions` (taux ; encaissé, part des ventes, frais, commissions, revenu de
+  la plateforme, dû aux vendeurs, écart de rapprochement, par devise ; comptes par vendeur et
+  devise) ; `/admin/commissions/<vendeur>` (solde, lignes, correction avec sens, montant, motif et
+  commande facultative, après confirmation ; une même correction répétée dans la minute est
+  refusée) ; bloc « Commission de la vente » sur la fiche de commande.
+- Base : migration `20261203140000_commission_rules` (`commission_snapshots_rule_match`,
+  `seller_ledger_entries_commission_amount`), vérifiées après les règles propres à la ligne.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 951 tests réussis, 58 fichiers |
+| Nouveaux tests | 14 d'intégration (exemple fictif 1 000 000 DJF à 5 % avec remise de 50 000 et livraison de 30 000 hors base : commission 47 500, net 902 500 ; rapprochement ; sans taux ; double confirmation ; 0 % ; taux modifié après une vente ; taux à venir ; exception d'un vendeur ; saisies refusées ; droits ; remboursement puis corrections ; isolement des vendeurs), 24 unitaires (lecture des taux, arrondis, calcul), 2 règles de base |
+| Tests anciens touchés | Les tests de paiement enregistrent désormais un taux fictif avant de confirmer |
+
+**Vu dans le navigateur de l'application (Chromium), le 3 décembre 2026**, sur le build de
+production et `marketplace_dev`, avec l'administrateur et le vendeur de test. Une commande fictive
+CMD-BKMXFKH8 (VEH-DEMO0001, Garage Démo : 1 000 000 DJF, remise 50 000, livraison fictive 30 000) et
+sa déclaration ont été créées par un script temporaire, supprimé ensuite.
+
+| Parcours | Constat |
+|----------|---------|
+| `/admin/commissions` en vendeur | 404 |
+| Confirmation du paiement sans taux | Refus « Aucun taux de commission n'est en vigueur… » ; la commande reste en attente |
+| Taux « 100,5 » | Refus près du champ |
+| Taux fictif de 5 % | « Taux en vigueur : 5 % depuis le 3 décembre 2026 » (valeur de test dans `marketplace_dev` seulement) |
+| Confirmation | Bloc « Commission de la vente » : 950 000, base 950 000, 5 %, 47 500, net 902 500 |
+| Compte de Garage Démo | Vente +950 000, commission -47 500 (« 5 % × 950 000 DJF »), net 902 500 |
+| Correction de 2 500 à la charge du vendeur, sur CMD-BKMXFKH8 | Ligne avec motif et auteur ; net 900 000 ; formulaire vidé |
+| Répartition DJF | Encaissé 2 430 000 = ventes 950 000 + frais 40 000 + 1 440 000 de CMD-JY5JHN0H, payée avant le lot 16 et signalée en écart |
+| `/vendeur/ventes` du vendeur de test (Garage Lot Neuf) | CMD-JY5JHN0H « Non enregistrée », et son détail explique pourquoi |
+
+**Défauts trouvés au navigateur et corrigés** : une vente payée avant le lot 16 affichait au
+vendeur « Calculée au paiement » ; la fiche de compte de l'administration employait les mots du
+vendeur (« Votre compte », « Net en votre faveur ») ; deux signes moins différents ; la note
+d'écart laissait croire qu'une correction le faisait disparaître. Les deux premiers sont vérifiés
+après reconstruction, les deux derniers par le typage et les tests.
+
+**Limites**
+
+- Aucun taux réel : à enregistrer par l'équipe dans `/admin/commissions` sur chaque base. La base
+  de développement garde le taux fictif de 5 % et la correction fictive (les règles et les
+  écritures sont permanentes).
+- Exceptions par vendeur : appliquées par le calcul si une règle existe, mais aucun écran pour en
+  créer, tant que la décision est ouverte. Une exception ne se termine qu'en en créant une autre.
+- Les pages de Garage Démo côté vendeur n'ont pas été ouvertes au navigateur (mot de passe de ce
+  compte inconnu) ; elles sont couvertes par les tests.
+- Remboursements : aucune ligne « remboursement » n'est écrite (lot 19, BD-06) ; d'ici là l'équipe
+  corrige par un ajustement.
+- Les ventes confirmées avant le lot 16 n'ont pas d'écritures ; elles apparaissent en écart.
+- Rien n'est encore « éligible » au reversement : c'est BD-02 (lot 17).
+
+**Prochaine étape** : lot 17, reversements aux vendeurs, qui attend BD-02 (déclencheur, délai,
+validation, retenues, litiges).
 
 ### 3 décembre 2026 — Prompt 15, encaissements de la plateforme
 

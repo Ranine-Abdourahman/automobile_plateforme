@@ -392,6 +392,7 @@ describe("rule coverage", () => {
       "20261202140100_seller_dossier_rules",
       "20261203100100_customer_sales_rules",
       "20261203120000_payment_rules",
+      "20261203140000_commission_rules",
     ]
       .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
       .join("\n");

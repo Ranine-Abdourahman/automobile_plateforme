@@ -195,6 +195,19 @@ const EXACT: Record<string, string> = {
   "Le nouveau mot de passe est obligatoire.": "The new password is required.",
   "Les deux saisies ne sont pas identiques.": "The two entries do not match.",
   "Le mot de passe actuel est obligatoire.": "The current password is required.",
+  // Commissions and sellers' accounts (lot 16)
+  "Aucun taux de commission n’est en vigueur : enregistrez-le dans « Commissions » avant de confirmer un paiement.":
+    "No commission rate is in force: record it under “Commissions” before confirming a payment.",
+  "Indiquez un taux entre 0 et 100, avec quatre décimales au plus.": "Enter a rate between 0 and 100, with four decimals at most.",
+  "Choisissez une date à venir, ou laissez vide pour appliquer le taux dès maintenant.": "Choose a future date, or leave it empty to apply the rate from now.",
+  "Un taux commence déjà à cette date. Choisissez une autre date.": "A rate already starts on this date. Choose another date.",
+  "Choisissez une devise de la liste.": "Choose a currency from the list.",
+  "Indiquez un montant supérieur à zéro.": "Enter an amount greater than zero.",
+  "Choisissez le sens de la correction.": "Choose the direction of the correction.",
+  "Indiquez le motif de la correction.": "Enter the reason for the correction.",
+  "Aucune commande de ce vendeur ne porte cette référence.": "No order of this seller has this reference.",
+  "Cette commande est dans une autre devise.": "This order is in another currency.",
+  "Cette correction vient d’être enregistrée. Rechargez la page avant d’en saisir une autre.": "This correction has just been recorded. Reload the page before entering another one.",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */

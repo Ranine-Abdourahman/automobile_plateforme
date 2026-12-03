@@ -1,6 +1,7 @@
 import { type Locale, pickLabel } from "@/app/_i18n/locale";
 import { formatMoney, money } from "@/core/money/money";
 import type { ListingAttribute, ListingPrice } from "@/modules/catalog";
+import { rateLabel } from "@/modules/finance";
 
 /** "3 200 000 DJF": the amount always travels with its currency code (UI-09). */
 export function formatPrice(price: ListingPrice, locale: Locale): string {
@@ -35,4 +36,16 @@ export function formatLocation(city: string | null, countryCode: string | null, 
   }
   if (city && country && city.toLowerCase() !== country.toLowerCase()) return `${city}, ${country}`;
   return city || country;
+}
+
+/** A commission rate for people: "5", "2,5" in French, "2.5" in English. */
+export function formatRate(rate: bigint, locale: Locale): string {
+  const text = rateLabel(rate);
+  return locale === "fr" ? text.replace(".", ",") : text;
+}
+
+/** A signed amount of a ledger line: "+950 000 DJF", "-47 500 DJF". */
+export function formatSignedAmount(amountMinor: bigint, currencyCode: string, minorUnitDigits: number, locale: Locale): string {
+  const absolute = formatPrice({ amountMinor: amountMinor < 0n ? -amountMinor : amountMinor, currencyCode, minorUnitDigits }, locale);
+  return `${amountMinor < 0n ? "-" : "+"}${absolute}`;
 }

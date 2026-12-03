@@ -373,6 +373,7 @@ export async function cancelOrder(principal: Principal, reference: string, input
 const orderSelect = {
   id: true,
   reference: true,
+  sellerCompanyId: true,
   status: true,
   currencyCode: true,
   vehiclePriceAmountMinor: true,
@@ -512,6 +513,7 @@ export async function listSellerSales(principal: Principal) {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
     select: {
+      id: true,
       reference: true,
       status: true,
       createdAt: true,

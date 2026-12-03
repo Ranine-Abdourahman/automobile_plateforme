@@ -810,8 +810,11 @@ le plafond de son paiement) ; `refunds_id_order_id_key` (sert à la clé étrang
 
 ### `commission_rules` — règles de commission
 
-Une règle : celle de la plateforme, ou une exception pour un vendeur. Vide tant que BD-01 est
-ouverte. Un nouveau taux est une nouvelle ligne. Ligne permanente.
+Une règle : celle de la plateforme, ou une exception pour un vendeur. Un nouveau taux est une
+nouvelle ligne. Ligne permanente. Depuis le lot 16 (BD-01 du 3 décembre 2026), l'équipe enregistre
+le taux dans `/admin/commissions` ; base après remise, frais exclus, arrondi `HALF_UP` sont écrits
+avec lui. La règle en vigueur pour une vente est la dernière exception du vendeur déjà commencée,
+sinon la dernière règle de la plateforme déjà commencée.
 
 | Colonne | Type | Sens |
 |---------|------|------|
@@ -849,7 +852,11 @@ recalcule pas ; une correction passe par une écriture d'ajustement. Ligne perma
 Règles : `commission_snapshots_order_id_key` ; `commission_snapshots_order_seller_currency_fkey`
 (vendeur et devise sont ceux de la vente) ; `commission_snapshots_amounts_check` (commission entre
 0 et la base) ; `commission_snapshots_rate_check` ; `commission_snapshots_permanent` ;
-`commission_snapshots_id_order_id_key` (sert à la clé étrangère des écritures).
+`commission_snapshots_id_order_id_key` (sert à la clé étrangère des écritures) ;
+`commission_snapshots_rule_match` (lot 16 : la commission copie exactement sa règle, et cette règle
+est celle de la plateforme ou du vendeur de la vente).
+
+Écrite à la confirmation du paiement de la vente (lot 16), dans la même transaction.
 
 ### `seller_ledger_entries` — écritures vendeur
 
@@ -879,7 +886,12 @@ la même vente) ; `seller_ledger_entries_sale_order_key`,
 commission ou un remboursement ne s'écrit qu'une fois) ;
 `seller_ledger_entries_order_seller_currency_fkey` (une ligne de vente a le vendeur et la devise de
 la vente) ; `seller_ledger_entries_id_seller_company_id_currency_code_key` (sert à la clé étrangère
-des affectations).
+des affectations) ; `seller_ledger_entries_commission_amount` (lot 16 : une ligne de commission
+retient exactement la commission figée).
+
+Lot 16 : la confirmation d'un paiement écrit la vente (prix après remise ; les frais du devis
+restent à la plateforme) et la commission (absente à 0 %). L'équipe ajoute des ajustements avec
+motif depuis `/admin/commissions/<vendeur>`. Les lignes de remboursement viendront avec le lot 19.
 
 ### `payouts` — reversements
 

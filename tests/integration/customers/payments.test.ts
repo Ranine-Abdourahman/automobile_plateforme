@@ -13,7 +13,7 @@ import {
   rejectPayment,
   setPaymentMethod,
 } from "@/modules/sales";
-import { HOLD_HOURS, HOUR, admin, deliver, quoted, setUpSettings } from "./helpers";
+import { HOLD_HOURS, HOUR, admin, deliver, quoted, recordTestRate, setUpSettings } from "./helpers";
 
 const db = getDb();
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
@@ -22,6 +22,7 @@ const nextTransaction = () => `MM-${Date.now()}-${++transaction}`;
 
 beforeEach(async () => {
   await setUpSettings();
+  await recordTestRate();
   // Test data only: the method decided on 3 December 2026, without its real instructions.
   await setPaymentMethod({ code: "mobile_money", labels: { fr: "Mobile money", en: "Mobile money" }, instructions: null, isActive: true });
 });

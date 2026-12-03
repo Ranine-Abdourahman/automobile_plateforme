@@ -8,10 +8,11 @@ import { fill, getI18n } from "@/app/_i18n/locale";
 import { translateServerMessage } from "@/app/_i18n/server-messages";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
 import { ActionButton, TextActionForm } from "@/app/_ui/action-button";
-import { formatPrice } from "@/app/_ui/format";
+import { formatPrice, formatRate } from "@/app/_ui/format";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
+import { getOrderCommission } from "@/modules/finance";
 import { getOrderForAdmin } from "@/modules/sales";
 import { cancelOrderAction, confirmPaymentAction, rejectPaymentAction } from "./actions";
 
@@ -35,6 +36,8 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
   const words = t.admin.ordersAdmin;
   const common = { pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix };
   const cancellable = order.status === "AWAITING_CONFIRMATION" || order.status === "AWAITING_PAYMENT";
+  const commission = await getOrderCommission(principal, order.id);
+  const money = (amountMinor: bigint) => formatPrice({ amountMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
   return (
     <AccountShell space="admin" active="orders" title={orderTitle(order, t.seller.untitled)}>
@@ -86,6 +89,31 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
           </div>
         )}
       </Panel>
+
+      {commission && (
+        <Panel id="commission" title={t.admin.commissionsAdmin.orderPanel}>
+          <dl className="grid max-w-xl gap-x-6 gap-y-1 text-sm sm:grid-cols-[1fr_auto]">
+            {(
+              [
+                [t.sales.calc.sale, money(commission.saleMinor)],
+                [t.sales.calc.base, money(commission.baseMinor)],
+                [t.sales.calc.rate, `${formatRate(commission.rate, locale)} %`],
+                [t.sales.calc.commission, money(commission.commissionMinor)],
+                [t.admin.commissionsAdmin.netOwed, money(commission.sellerNetMinor)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt>{label}</dt>
+                <dd className="text-right font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-sm text-ink-soft">{fill(t.sales.calc.frozen, { date: formatDateTime(commission.frozenAt, locale) })}</p>
+          <Link href={`/admin/commissions/${order.sellerCompanyId}`} className="text-link self-start text-sm">
+            {t.admin.commissionsAdmin.sellerLink}
+          </Link>
+        </Panel>
+      )}
 
       <Panel id="conditions" title={t.orders.amountsTitle}>
         <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={words.customerTitle} />

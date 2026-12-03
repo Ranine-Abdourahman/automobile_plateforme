@@ -56,6 +56,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "requests", label: n.requests, icon: "inbox", href: "/admin/demandes" },
       { key: "orders", label: n.orders, icon: "package", href: "/admin/commandes" },
       { key: "payments", label: n.payments, icon: "wallet", href: "/admin/paiements" },
+      { key: "commissions", label: n.commissions, icon: "list", href: "/admin/commissions" },
       { key: "deliveries", label: n.deliveries, icon: "truck" },
       { key: "claims", label: n.claims, icon: "flag" },
       { key: "payouts", label: n.payouts, icon: "list" },

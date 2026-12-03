@@ -11,6 +11,7 @@ import { type RateLimitRule, takeAttempt } from "@/core/security/rate-limit";
 import { createObjectStorage } from "@/core/storage";
 import type { PaymentStatus } from "@/generated/prisma/client";
 import { assertVerifiedCustomer, quoteTotals } from "@/modules/customers";
+import { freezeSaleCommission } from "@/modules/finance";
 import { type Principal, assertAdministrator } from "@/modules/identity";
 import { PAYMENT_EVENTS } from "./payment-events";
 
@@ -210,7 +211,8 @@ async function paymentForTeam(tx: DbTransaction, reference: string) {
 /**
  * The team confirms a payment after finding it on the operator's statement.
  * The payment becomes a receipt of funds and the order is confirmed: the hold
- * becomes the sale, the vehicle is sold. Confirming twice changes nothing.
+ * becomes the sale, the vehicle is sold, and the commission of the sale is
+ * frozen into the seller's account (lot 16). Confirming twice changes nothing.
  */
 export async function confirmPayment(principal: Principal, paymentReference: string, now: Date = new Date()): Promise<void> {
   assertAdministrator(principal);
@@ -230,6 +232,8 @@ export async function confirmPayment(principal: Principal, paymentReference: str
     });
     if (confirmed.count !== 1) throw new ConflictError("Ce paiement a déjà été traité. Rechargez la page.");
     await tx.order.update({ where: { id: payment.order.id }, data: { status: "CONFIRMED" } });
+    // The commission is frozen now, with the rule in force (decision BD-01): no rate, no confirmation.
+    await freezeSaleCommission(tx, payment.order.id, now);
     const transitions: { entityType: "PAYMENT" | "ORDER" | "RESERVATION" | "VEHICLE_COMMERCIAL"; entityId: string; fromStatus: string; toStatus: string; actorId: string }[] = [
       { entityType: "PAYMENT", entityId: payment.id, fromStatus: "PENDING", toStatus: "CONFIRMED", actorId: principal.userId },
       { entityType: "ORDER", entityId: payment.order.id, fromStatus: "AWAITING_PAYMENT", toStatus: "CONFIRMED", actorId: principal.userId },

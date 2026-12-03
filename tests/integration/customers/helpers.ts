@@ -72,3 +72,14 @@ export async function quoted(options: { customer?: CustomerPrincipal; quote?: Pa
   const version = await db.quoteVersion.findFirstOrThrow({ where: { quote: { request: { reference } }, status: "SENT" } });
   return { customer, moderator, vehicle, reference, versionId: version.id };
 }
+
+/**
+ * A platform commission rate for tests, started in the past. Explicitly
+ * fictitious (lot 16): 5 %, never a production value.
+ */
+export async function recordTestRate(ratePercent = "5.0000", effectiveFrom = new Date("2026-01-01T00:00:00Z")) {
+  const author = await createAdmin();
+  return db.commissionRule.create({
+    data: { ratePercent, appliesAfterDiscount: true, includesFees: false, roundingMode: "HALF_UP", effectiveFrom, createdById: author.id },
+  });
+}
