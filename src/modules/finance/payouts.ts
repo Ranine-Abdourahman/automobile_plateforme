@@ -9,6 +9,7 @@ import { enqueueEvent } from "@/core/events/outbox";
 import { parseDecimalAmount } from "@/core/money/money";
 import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/references/public-reference";
 import { createObjectStorage } from "@/core/storage";
+import { type ProofFormat, checkProofFile } from "@/core/storage/proof-file";
 import type { ClaimStatus, PayoutStatus } from "@/generated/prisma/client";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 
@@ -33,13 +34,7 @@ import { type Principal, assertAdministrator, assertCan } from "@/modules/identi
  */
 
 const OPEN_CLAIMS: ClaimStatus[] = ["OPEN", "IN_REVIEW", "AWAITING_REPLY"];
-const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 const REFERENCE_TEXT = /^[A-Za-z0-9][A-Za-z0-9._/-]{2,79}$/;
-const PROOF_SIGNATURES = [
-  { contentType: "image/jpeg", extension: "jpg", matches: (d: Buffer) => d[0] === 0xff && d[1] === 0xd8 && d[2] === 0xff },
-  { contentType: "image/png", extension: "png", matches: (d: Buffer) => d.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
-  { contentType: "application/pdf", extension: "pdf", matches: (d: Buffer) => d.subarray(0, 5).toString("latin1") === "%PDF-" },
-];
 
 export const PAYOUT_EVENTS = {
   executed: "finance.payout.executed",
@@ -426,12 +421,12 @@ export async function recordPayoutExecution(
   } catch (error) {
     fieldErrors.amount = [error instanceof ValidationError ? error.message : "Montant invalide."];
   }
-  let proofFormat: (typeof PROOF_SIGNATURES)[number] | undefined;
+  let proofFormat: ProofFormat | undefined;
   if (!input.proof || input.proof.data.length === 0) fieldErrors.proof = ["Joignez la preuve du virement."];
-  else if (input.proof.data.length > MAX_PROOF_BYTES) fieldErrors.proof = ["Le fichier dépasse 10 Mo."];
   else {
-    proofFormat = PROOF_SIGNATURES.find((signature) => signature.matches(input.proof!.data));
-    if (!proofFormat) fieldErrors.proof = ["Formats acceptés : PDF, JPEG ou PNG."];
+    const checked = checkProofFile(input.proof.data);
+    if ("error" in checked) fieldErrors.proof = [checked.error];
+    else proofFormat = checked.format;
   }
   if (Object.keys(fieldErrors).length > 0) throw new ValidationError(undefined, fieldErrors);
 

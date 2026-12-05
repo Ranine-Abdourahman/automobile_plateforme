@@ -388,6 +388,7 @@ const orderSelect = {
   fees: { orderBy: { position: "asc" }, select: { label: true, amountMinor: true } },
   reservation: { select: { status: true, expiresAt: true } },
   quote: { select: { reference: true, request: { select: { reference: true } } } },
+  delivery: { select: { status: true, estimatedDeliveryAt: true, scheduledDeliveryAt: true, deliveredAt: true } },
   payments: {
     orderBy: { createdAt: "desc" },
     select: {
@@ -524,6 +525,7 @@ export async function listSellerSales(principal: Principal) {
       vehicle: { select: { reference: true } },
       vehicleSnapshot: true,
       payments: { where: { status: "CONFIRMED" }, select: { confirmedAt: true } },
+      delivery: { select: { status: true, sellerReadyAt: true } },
     },
   });
   return rows.map(({ payments, ...row }) => ({ ...row, paidAt: payments[0]?.confirmedAt ?? null }));

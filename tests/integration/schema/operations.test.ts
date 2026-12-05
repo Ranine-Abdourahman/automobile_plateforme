@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getDb } from "@/core/db/client";
 import { generatePublicReference } from "@/core/references/public-reference";
-import { SQLSTATE, createCustomer, createSale, createStoredFile, violation } from "../fixtures";
+import { SQLSTATE, createConfirmedPayment, createCustomer, createSale, createStoredFile, violation } from "../fixtures";
 
 const db = getDb();
 
@@ -41,6 +41,7 @@ describe("deliveries", () => {
 
   it("are delivered with the date, the recipient, the administrator and the proof", async () => {
     const sale = await createSale();
+    await createConfirmedPayment(sale);
     const proof = await createStoredFile();
     const delivery = await db.delivery.create({ data: { orderId: sale.order.id } });
 
@@ -61,6 +62,7 @@ describe("deliveries", () => {
 
   it("keep the proof and the recipient of a hand-over as recorded", async () => {
     const sale = await createSale();
+    await createConfirmedPayment(sale);
     const delivery = await db.delivery.create({
       data: {
         orderId: sale.order.id,
@@ -75,6 +77,64 @@ describe("deliveries", () => {
     const refused = await violation(db.delivery.update({ where: { id: delivery.id }, data: { recipientName: "Quelqu'un d'autre" } }));
 
     expect(refused).toEqual({ sqlState: SQLSTATE.check, constraint: "deliveries_write_once" });
+  });
+});
+
+describe("deliveries, lot 18", () => {
+  const handOver = (adminId: string) => ({
+    status: "DELIVERED" as const,
+    deliveredAt: new Date(),
+    recipientName: "Client Démo",
+    deliveryConfirmedById: adminId,
+    proofJustification: "Remise constatée (fictif)",
+  });
+
+  it("are never handed over without a confirmed payment", async () => {
+    const sale = await createSale();
+    const delivery = await db.delivery.create({ data: { orderId: sale.order.id } });
+
+    const updated = await violation(db.delivery.update({ where: { id: delivery.id }, data: handOver(sale.admin.id) }));
+    const inserted = await violation(db.delivery.create({ data: { orderId: (await createSale()).order.id, ...handOver(sale.admin.id) } }));
+
+    expect(updated).toEqual({ sqlState: SQLSTATE.check, constraint: "deliveries_paid_before_handover" });
+    expect(inserted).toEqual({ sqlState: SQLSTATE.check, constraint: "deliveries_paid_before_handover" });
+  });
+
+  it("stay delivered", async () => {
+    const sale = await createSale();
+    await createConfirmedPayment(sale);
+    const delivery = await db.delivery.create({ data: { orderId: sale.order.id, ...handOver(sale.admin.id) } });
+
+    const refused = await violation(db.delivery.update({ where: { id: delivery.id }, data: { status: "INCIDENT" } }));
+
+    expect(refused).toEqual({ sqlState: SQLSTATE.check, constraint: "deliveries_final_status" });
+  });
+
+  it("keep the seller's confirmation with its author, once", async () => {
+    const sale = await createSale();
+    const delivery = await db.delivery.create({ data: { orderId: sale.order.id } });
+
+    const halfDone = await violation(db.delivery.update({ where: { id: delivery.id }, data: { sellerReadyAt: new Date() } }));
+    await db.delivery.update({ where: { id: delivery.id }, data: { sellerReadyAt: new Date(), sellerReadyById: sale.seller.user.id } });
+    const rewritten = await violation(db.delivery.update({ where: { id: delivery.id }, data: { sellerReadyAt: new Date(Date.now() + 60_000) } }));
+    const unknownAuthor = await violation(
+      db.delivery.create({ data: { orderId: (await createSale()).order.id, sellerReadyAt: new Date(), sellerReadyById: "00000000-0000-7000-8000-0000000000ff" } }),
+    );
+
+    expect(halfDone).toEqual({ sqlState: SQLSTATE.check, constraint: "deliveries_seller_ready_check" });
+    expect(rewritten).toEqual({ sqlState: SQLSTATE.check, constraint: "deliveries_seller_ready_once" });
+    expect(unknownAuthor).toEqual({ sqlState: SQLSTATE.foreignKey, constraint: "deliveries_seller_ready_by_id_fkey" });
+  });
+
+  it("attach only a stored file to a step", async () => {
+    const sale = await createSale();
+    const delivery = await db.delivery.create({ data: { orderId: sale.order.id } });
+    const step = { deliveryId: delivery.id, status: "COLLECTED" as const, occurredAt: new Date(), recordedById: sale.admin.id };
+
+    await db.deliveryEvent.create({ data: { ...step, attachmentFileId: (await createStoredFile()).id } });
+    const refused = await violation(db.deliveryEvent.create({ data: { ...step, attachmentFileId: "00000000-0000-7000-8000-0000000000ff" } }));
+
+    expect(refused).toEqual({ sqlState: SQLSTATE.foreignKey, constraint: "delivery_events_attachment_file_id_fkey" });
   });
 });
 

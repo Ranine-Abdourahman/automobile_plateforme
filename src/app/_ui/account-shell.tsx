@@ -25,7 +25,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
         { key: "orders", label: n.orders, icon: "package", href: "/compte/commandes" },
         { key: "profile", label: n.profile, icon: "user", href: "/compte/profil" },
         { key: "payments", label: n.payments, icon: "wallet" },
-        { key: "deliveries", label: n.deliveries, icon: "truck" },
+        { key: "deliveries", label: n.deliveries, icon: "truck", href: "/compte/livraisons" },
         { key: "documents", label: n.documents, icon: "file" },
       ],
     };
@@ -57,7 +57,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "orders", label: n.orders, icon: "package", href: "/admin/commandes" },
       { key: "payments", label: n.payments, icon: "wallet", href: "/admin/paiements" },
       { key: "commissions", label: n.commissions, icon: "list", href: "/admin/commissions" },
-      { key: "deliveries", label: n.deliveries, icon: "truck" },
+      { key: "deliveries", label: n.deliveries, icon: "truck", href: "/admin/livraisons" },
       { key: "claims", label: n.claims, icon: "flag" },
       { key: "payouts", label: n.payouts, icon: "list", href: "/admin/reversements" },
       { key: "settings", label: n.settings, icon: "settings" },

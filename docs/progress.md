@@ -1,6 +1,17 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 5 décembre 2026 (lot 17 écrit, testé et vu au navigateur ; BD-02 tranchée en partie le même jour).
+Dernière mise à jour : 5 décembre 2026 (lot 18 écrit et testé, pas encore vu au navigateur ; BD-04 tranchée en partie le même jour).
+
+## État au 5 décembre 2026 — lot 18
+
+L’équipe de la plateforme organise la livraison d’une commande payée en totalité : elle l’ouvre,
+complète l’enlèvement et la destination, saisit les étapes (prise en charge avec l’état au départ,
+transit, arrivée, rendez-vous), les incidents et la remise avec un bon signé ou, à défaut, une
+justification. Le vendeur confirme seulement que le véhicule est disponible et où l’enlever. Le
+client suit les étapes, l’estimation (présentée comme une estimation), le rendez-vous et la
+preuve ; chacun est prévenu par e-mail. Une livraison « Livrée » rend la vente reversable (lot 17).
+Pas d’importation ; assurance et responsabilités restent ouvertes (BD-04). Détail dans le journal
+(« Prompt 18 »).
 
 ## État au 5 décembre 2026 — lot 17
 
@@ -201,7 +212,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 15 | Encaissements de la plateforme | 14 | BD-03 | BD-03 tranchée en partie le 3 décembre 2026 (voie manuelle, mobile money, un seul paiement) ; écrit, testé et vu au navigateur le même jour ; numéro marchand à enregistrer ; prestataire en ligne non retenu |
 | 16 | Commissions et écritures vendeurs | 15 | BD-01 | BD-01 tranchée en partie le 3 décembre 2026 (base, frais, moment, arrondi) ; écrit, testé et vu au navigateur le même jour ; taux à saisir par l'équipe sur chaque base ; exceptions par vendeur ouvertes |
 | 17 | Reversements aux vendeurs | 16 | BD-02 | BD-02 tranchée en partie le 5 décembre 2026 (déclencheur, validation, sommes dues) ; écrit, testé et vu au navigateur le même jour ; délai et retenue ouverts ; livraison saisie à la main en attendant le lot 18 |
-| 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | Bloqué par décisions |
+| 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | BD-04 tranchée en partie le 5 décembre 2026 (pas d’importation, preuve, paiement complet, frais inchangés) ; écrit et testé le même jour ; écrans pas encore vus au navigateur ; assurance et responsabilités ouvertes |
 | 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | Bloqué par décisions |
 | 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | Bloqué par décisions |
 | 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | Non démarré |
@@ -248,6 +259,66 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 5 décembre 2026 — Prompt 18, enlèvement, transport et livraison
+
+**Décisions du porteur, prises le 5 décembre 2026** (BD-04 en partie, détail dans
+`business-decisions.md`) : aucune importation au lancement ; la remise exige un fichier de preuve
+ou, à défaut, une justification écrite ; jamais de remise d’une commande non payée en totalité ;
+zones et frais comme aujourd’hui (frais saisis dans le devis). Assurance et responsabilités
+restent ouvertes.
+
+**Changements**
+
+- Migration `20261205090000_delivery_rules` : confirmation du vendeur (`seller_ready_at`,
+  `seller_ready_by_id`, écrite une fois), pièce jointe d’une étape (`attachment_file_id`),
+  livraison « Livrée » définitive, et aucune remise sans paiement confirmé
+  (`deliveries_paid_before_handover`). Règles nommées dans les tests de schéma.
+- Module (`src/modules/sales/deliveries.ts`, `delivery-events.ts`) : ouverture (commande
+  confirmée et payée → « En préparation »), enlèvement et destination modifiables jusqu’à la
+  remise, étapes qui avancent (une étape peut être sautée ; après un incident, toute étape
+  reprend), prise en charge avec constat obligatoire (commande → « En livraison »), rendez-vous
+  futur obligatoire pour « Livraison planifiée », dates ni futures ni antérieures à l’ouverture,
+  incidents avec explication, remise (après la prise en charge, paiement complet vérifié, preuve
+  ou justification, commande → « Livrée »). Chaque action : verrou, audit, transition de commande ;
+  deux remises simultanées : une seule passe. E-mails (fr/en) au client à chaque étape et au
+  vendeur à l’ouverture et à la remise.
+- Fichiers : contrôle commun des preuves (`src/core/storage/proof-file.ts`, PDF, JPEG, PNG,
+  10 Mo) repris par les paiements et les reversements ; les pièces jointes d’étape sont lisibles
+  par le client, et par le vendeur pour la seule prise en charge.
+- Équipe : `/admin/livraisons` (commandes payées à livrer avec « Ouvrir la livraison », liste
+  filtrable par étape, réponse du vendeur) et `/admin/livraisons/<commande>` (vendeur et client,
+  modalités du devis, enlèvement et destination, étape, incident, remise, historique) ; panneau
+  « Livraison » sur la page de commande. `FieldsForm` gagne la date et l’heure et les valeurs
+  initiales ; `toDisplayDateTimeInput` et `fromDisplayDateTimeInput` (heure de Djibouti).
+- Client : panneau « Livraison » sur `/compte/commandes/<référence>`, page `/compte/livraisons`,
+  entrée de menu ouverte, carte « Livraisons » de l’accueil chiffrée.
+- Vendeur : panneau « Enlèvement et livraison » sur `/vendeur/ventes/<référence>` avec la
+  confirmation de disponibilité ; colonne « Livraison » (et « À confirmer ») dans `/vendeur/ventes`.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 975 tests réussis, 60 fichiers ; lint sans avertissement après correction |
+| Nouveaux tests | 6 d’intégration (ouverture ; parcours complet avec e-mails et vente reversable de 902 500 ; absence, incident et remise sur justification ; deux remises simultanées ; droits ; vues vendeur et client et accès aux fichiers), règles de schéma du lot, conversions de date et heure |
+
+**Pas encore vu au navigateur** : la lecture des identifiants de test administrateur dans `.env`
+a été refusée par le mode automatique ; les écrans sont couverts par le typage, le build et les
+tests du module. En développement, CMD-JY5JHN0H (confirmée, payée, sans livraison) se prête à la
+vérification de l’ouverture et du parcours complet.
+
+**Limites**
+
+- Pas d’importation (BD-04) ; assurance et responsabilités en cas de dommage : ouvertes.
+- Frais de livraison toujours saisis dans chaque devis ; aucune grille par zone.
+- Les e-mails restent en file dans `marketplace_dev` (envoi désactivé) ; leur contenu est vérifié
+  par les tests.
+- Les pages vendeur ne sont pas vues au navigateur (mot de passe de Garage Démo inconnu).
+- En développement, CMD-BKMXFKH8 garde une livraison fictive « Livrée » écrite au lot 17 alors que
+  la commande est restée « Confirmée » ; elle précède les règles du lot 18.
+
+**Prochaine étape** : lot 19, annulations, litiges et remboursements, qui attend BD-06.
 
 ### 5 décembre 2026 — Prompt 17, reversements aux vendeurs
 

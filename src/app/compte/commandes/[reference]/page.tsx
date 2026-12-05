@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCustomer } from "@/app/_auth/session";
+import { DeliveryHistory, DeliverySummary } from "@/app/_commerce/delivery-view";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
 import { PaymentSummary } from "@/app/_commerce/payment-view";
 import { fill, getI18n, pickLabel } from "@/app/_i18n/locale";
@@ -11,7 +12,7 @@ import { Icon } from "@/app/_ui/icons";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
-import { getOwnOrder, listActivePaymentMethods } from "@/modules/sales";
+import { getCustomerDelivery, getOwnOrder, listActivePaymentMethods } from "@/modules/sales";
 import { declarePaymentAction } from "../../actions";
 import { PaymentForm } from "./payment-form";
 
@@ -22,7 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One order of the customer (lots 14 and 15): its state, the end of the hold,
- * its payment (declared, being checked, received) and what it froze.
+ * its payment (declared, being checked, received), its delivery (lot 18) and
+ * what it froze.
  */
 export default async function CustomerOrderPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireCustomer();
@@ -38,6 +40,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const words = t.orders;
   const canDeclare = order.status === "AWAITING_PAYMENT" && !order.livePayment;
   const methods = canDeclare ? await listActivePaymentMethods() : [];
+  const delivery = await getCustomerDelivery(principal, order.reference);
   const amount = formatPrice({ amountMinor: order.dueMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
   return (
@@ -96,6 +99,24 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
           </section>
         )}
       </Panel>
+
+      {order.status !== "CANCELLED" && order.status !== "AWAITING_CONFIRMATION" && order.status !== "AWAITING_PAYMENT" && (
+        <Panel id="livraison" title={t.deliveries.panelTitle}>
+          {delivery ? (
+            <>
+              <DeliverySummary delivery={delivery} locale={locale} t={t} />
+              {delivery.events.length > 0 && (
+                <section className="flex flex-col gap-3 border-t border-line pt-4">
+                  <h3 className="font-bold">{t.deliveries.historyTitle}</h3>
+                  <DeliveryHistory events={delivery.events} locale={locale} t={t} />
+                </section>
+              )}
+            </>
+          ) : (
+            <p className="text-sm">{t.deliveries.notOpen}</p>
+          )}
+        </Panel>
+      )}
 
       <Panel id="conditions" title={t.orders.amountsTitle}>
         <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={t.orders.customerTitle} />

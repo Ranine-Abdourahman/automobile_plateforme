@@ -986,11 +986,24 @@ L'enlèvement chez le vendeur et la remise au client, assurés par l'équipe de 
 | `proof_file_id` | `uuid?` | Preuve de livraison → `stored_files`. |
 | `proof_justification` | `text?` | Justification contrôlée, en l'absence de preuve. |
 | `delivery_confirmed_by_id` | `uuid?` | Administrateur qui a confirmé la remise → `users`. |
+| `seller_ready_at`, `seller_ready_by_id` | `timestamptz?`, `uuid?` | Confirmation par le vendeur que le véhicule est disponible, avec son auteur → `users` (lot 18). |
 
 Règles : `deliveries_order_id_key` ; `deliveries_delivered_check` (`DELIVERED` exige date,
 réceptionnaire, administrateur, et une preuve ou une justification) ;
 `deliveries_pickup_phone_format_check` ; `deliveries_write_once` (commande, date de remise,
 réceptionnaire, preuve : une remise confirmée reste telle quelle) ; `deliveries_no_delete`.
+Ajoutées au lot 18 (`20261205090000_delivery_rules`) : `deliveries_seller_ready_by_id_fkey` ;
+`deliveries_seller_ready_check` (date et auteur ensemble) ; `deliveries_seller_ready_once` (la
+confirmation du vendeur ne se réécrit pas) ; `deliveries_final_status` (une livraison « Livrée »
+le reste : un problème ultérieur est une réclamation) ; `deliveries_paid_guard`, contrainte
+`deliveries_paid_before_handover` (pas de « Livrée » sans paiement confirmé, BD-04).
+
+Usage (lot 18) : l’équipe ouvre la livraison d’une commande confirmée et payée en totalité
+(commande → « En préparation »), complète l’enlèvement et la destination, saisit les étapes
+(commande → « En livraison » à la prise en charge), les incidents et la remise (commande →
+« Livrée »). Le client voit les étapes, l’estimation (toujours présentée comme telle), le
+rendez-vous et la preuve ; le vendeur voit les étapes, l’état au départ et l’enlèvement, jamais la
+destination ni la preuve de remise.
 
 ### `delivery_events` — événements logistiques
 
@@ -1005,10 +1018,11 @@ l'historique de la livraison.
 | `occurred_at` | `timestamptz` | Instant réel de l'événement. |
 | `estimated_delivery_at` | `timestamptz?` | Estimation annoncée avec cet événement, quand elle change. |
 | `note` | `text?` | Constat : état au départ, réserves, explication. |
+| `attachment_file_id` | `uuid?` | Photo ou rapport joint à l’étape → `stored_files` (lot 18). Lisible par le client ; par le vendeur pour la seule prise en charge. |
 | `recorded_by_id` | `uuid` | Administrateur qui a saisi → `users`. |
 
 Règles : `delivery_events_incident_check` (un incident nomme sa nature, et seulement lui) ;
-`delivery_events_permanent`.
+`delivery_events_permanent` ; `delivery_events_attachment_file_id_fkey` (lot 18).
 
 ### `claims` — réclamations
 

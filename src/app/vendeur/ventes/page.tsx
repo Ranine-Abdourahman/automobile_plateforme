@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireSeller } from "@/app/_auth/session";
+import { DeliveryStatusBadge } from "@/app/_commerce/delivery-view";
 import { LedgerLines, LedgerTotals } from "@/app/_commerce/ledger-view";
 import { fill, getI18n } from "@/app/_i18n/locale";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
@@ -55,7 +56,7 @@ export default async function SellerSalesPage() {
             </Panel>
           )}
           <div className="card overflow-x-auto p-5">
-            <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
+            <table className="w-full min-w-[64rem] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-soft">
                   <th scope="col" className="py-2 pr-4 font-semibold">{words.columns.order}</th>
@@ -63,6 +64,7 @@ export default async function SellerSalesPage() {
                   <th scope="col" className="py-2 pr-4 text-right font-semibold">{words.columns.price}</th>
                   <th scope="col" className="py-2 pr-4 font-semibold">{words.columns.status}</th>
                   <th scope="col" className="py-2 pr-4 font-semibold">{words.columns.paid}</th>
+                  <th scope="col" className="py-2 pr-4 font-semibold">{t.deliveries.panelTitle}</th>
                   <th scope="col" className="py-2 pr-4 text-right font-semibold">{words.commission}</th>
                   <th scope="col" className="py-2 text-right font-semibold">{words.net}</th>
                 </tr>
@@ -90,6 +92,16 @@ export default async function SellerSalesPage() {
                         <Badge tone={sale.status === "CANCELLED" ? "neutral" : sale.status === "AWAITING_PAYMENT" ? "orange" : "blue"}>{t.orders.statuses[sale.status]}</Badge>
                       </td>
                       <td className="py-3 pr-4">{sale.paidAt ? fill(words.paid, { date: formatDate(sale.paidAt, locale) }) : sale.status === "CANCELLED" ? "—" : words.notPaid}</td>
+                      <td className="py-3 pr-4">
+                        {sale.delivery ? (
+                          <span className="flex flex-col items-start gap-1">
+                            <DeliveryStatusBadge status={sale.delivery.status} t={t} />
+                            {sale.delivery.status === "TO_COLLECT" && !sale.delivery.sellerReadyAt && <Badge tone="orange">{t.deliveries.toConfirm}</Badge>}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="whitespace-nowrap py-3 pr-4 text-right">
                         {commission ? (
                           <>

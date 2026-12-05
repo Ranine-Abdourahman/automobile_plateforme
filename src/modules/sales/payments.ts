@@ -9,6 +9,7 @@ import { enqueueEvent } from "@/core/events/outbox";
 import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/references/public-reference";
 import { type RateLimitRule, takeAttempt } from "@/core/security/rate-limit";
 import { createObjectStorage } from "@/core/storage";
+import { type ProofFormat, checkProofFile } from "@/core/storage/proof-file";
 import type { PaymentStatus } from "@/generated/prisma/client";
 import { assertVerifiedCustomer, quoteTotals } from "@/modules/customers";
 import { freezeSaleCommission } from "@/modules/finance";
@@ -30,15 +31,9 @@ import { PAYMENT_EVENTS } from "./payment-events";
  * one live payment per order. The seller never confirms anything.
  */
 
-const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 const REFERENCE_TEXT = /^[A-Za-z0-9][A-Za-z0-9._/-]{2,79}$/;
 const LIVE: PaymentStatus[] = ["PENDING", "CONFIRMED"];
 const DUPLICATE_REFERENCE_RULE = "payments_method_external_reference_key";
-const PROOF_SIGNATURES = [
-  { contentType: "image/jpeg", extension: "jpg", matches: (d: Buffer) => d[0] === 0xff && d[1] === 0xd8 && d[2] === 0xff },
-  { contentType: "image/png", extension: "png", matches: (d: Buffer) => d.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
-  { contentType: "application/pdf", extension: "pdf", matches: (d: Buffer) => d.subarray(0, 5).toString("latin1") === "%PDF-" },
-];
 
 /** Technical limit against flooding; not a business rule. */
 const DECLARATIONS_PER_CUSTOMER: RateLimitRule = { limit: 20, windowSeconds: 60 * 60 };
@@ -104,13 +99,11 @@ export async function declarePayment(
   }
   const method = await getDb().paymentMethod.findFirst({ where: { code: input.methodCode, isActive: true }, select: { id: true } });
   if (!method) fieldErrors.methodCode = ["Choisissez un moyen de paiement de la liste."];
-  let proofFormat: (typeof PROOF_SIGNATURES)[number] | undefined;
+  let proofFormat: ProofFormat | undefined;
   if (input.proof && input.proof.data.length > 0) {
-    if (input.proof.data.length > MAX_PROOF_BYTES) fieldErrors.proof = ["Le fichier dépasse 10 Mo."];
-    else {
-      proofFormat = PROOF_SIGNATURES.find((signature) => signature.matches(input.proof!.data));
-      if (!proofFormat) fieldErrors.proof = ["Formats acceptés : PDF, JPEG ou PNG."];
-    }
+    const checked = checkProofFile(input.proof.data);
+    if ("error" in checked) fieldErrors.proof = [checked.error];
+    else proofFormat = checked.format;
   }
   if (Object.keys(fieldErrors).length > 0) throw new ValidationError(undefined, fieldErrors);
 

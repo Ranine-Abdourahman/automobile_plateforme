@@ -24,6 +24,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *     vehicle (approved, active category, active seller) are public (CLI-04);
  *   - a document is read by its recipient;
  *   - the proof of a payment or of a delivery, by the customer of the order;
+ *   - a file of a delivery step, by the customer of the order; the state of
+ *     the unit at collection, by its seller too;
  *   - the proof of a payout and the media of a listing, by their seller;
  *   - everything, by an administrator who passed the second factor.
  *
@@ -47,6 +49,7 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
       paymentProofs: { select: { order: { select: { customerId: true } } } },
       deliveryProofs: { select: { order: { select: { customerId: true } } } },
       payoutProofs: { select: { sellerCompanyId: true } },
+      deliveryEventAttachments: { select: { status: true, delivery: { select: { order: { select: { customerId: true, sellerCompanyId: true } } } } } },
       listingMedia: {
         select: {
           listingRevisionId: true,
@@ -83,10 +86,12 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
     file.document?.customerId,
     ...file.paymentProofs.map((payment) => payment.order.customerId),
     ...file.deliveryProofs.map((delivery) => delivery.order.customerId),
+    ...file.deliveryEventAttachments.map((event) => event.delivery.order.customerId),
   ];
   const sellerCompanyIds = [
     file.document?.sellerCompanyId,
     ...file.payoutProofs.map((payout) => payout.sellerCompanyId),
+    ...file.deliveryEventAttachments.filter((event) => event.status === "COLLECTED").map((event) => event.delivery.order.sellerCompanyId),
     ...file.listingMedia.map((media) => media.revision.vehicle.sellerCompanyId),
   ];
 

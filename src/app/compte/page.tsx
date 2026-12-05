@@ -42,7 +42,7 @@ export default async function CustomerHomePage() {
         <StatCard label={words.cards.quotes} icon="file" value={dashboard.quotesToAnswer.length} />
         <StatCard label={words.cards.orders} icon="package" value={dashboard.activeOrders.length} />
         <StatCard label={words.cards.requests} icon="inbox" value={dashboard.openRequests} />
-        <StatCard label={words.cards.deliveries} icon="truck" soonLabel={t.common.comingSoon} />
+        <StatCard label={words.cards.deliveries} icon="truck" value={dashboard.activeOrders.filter((order) => order.delivery && order.delivery.status !== "DELIVERED").length} />
       </div>
 
       {nothing ? (

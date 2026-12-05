@@ -223,6 +223,33 @@ const EXACT: Record<string, string> = {
     "The amount transferred must equal the approved amount. If the transfer differs, record a failure and prepare a new payout.",
   "Cette référence de virement est déjà enregistrée pour un autre reversement.": "This transfer reference is already recorded for another payout.",
   "Ce reversement a déjà changé d’état. Rechargez la page.": "This payout has already changed state. Reload the page.",
+  // Pickup, transport and delivery (lot 18)
+  "Cette commande n’est pas entièrement payée : une livraison ne s’ouvre et une remise ne se fait qu’après la confirmation du paiement.":
+    "This order is not fully paid: a delivery opens, and a hand-over happens, only once the payment is confirmed.",
+  "Cette date est antérieure à l’ouverture de la livraison.": "This date is before the delivery was opened.",
+  "Cette date est dans le futur : indiquez quand c’est arrivé.": "This date is in the future: enter when it happened.",
+  "Cette livraison a changé entre-temps. Rechargez la page.": "This delivery has changed in the meantime. Reload the page.",
+  "Cette livraison est déjà confirmée.": "This delivery is already confirmed.",
+  "Cette livraison est terminée : elle ne se modifie plus.": "This delivery is closed: it no longer changes.",
+  "Cette livraison est terminée : un problème après la remise est une réclamation.": "This delivery is closed: a problem after the hand-over is a claim.",
+  "Cette étape est déjà passée : choisissez une étape suivante, ou signalez un incident.": "This step is already past: choose a later step, or report an incident.",
+  "Choisissez un type d’incident de la liste.": "Choose a type of incident from the list.",
+  "Choisissez une date à venir.": "Choose a date to come.",
+  "Choisissez une étape de la liste.": "Choose a step from the list.",
+  "Décrivez l’incident.": "Describe the incident.",
+  "Décrivez l’état du véhicule au départ (et les réserves éventuelles).": "Describe the state of the vehicle at departure (and any reservations).",
+  "Indiquez la date du rendez-vous de livraison.": "Enter the date of the delivery appointment.",
+  "Indiquez la personne à contacter sur place.": "Enter the person to contact on site.",
+  "Indiquez le nom de la personne qui a reçu le véhicule.": "Enter the name of the person who received the vehicle.",
+  "Indiquez où le véhicule peut être enlevé.": "Enter where the vehicle can be collected.",
+  "Indiquez une date et une heure valides.": "Enter a valid date and time.",
+  "Joignez le bon de livraison signé, ou expliquez ci-dessous pourquoi il n’y en a pas.":
+    "Attach the signed delivery note, or explain below why there is none.",
+  "La livraison de cette commande est déjà ouverte. Rechargez la page.": "The delivery of this order is already open. Reload the page.",
+  "Le véhicule est déjà pris en charge par notre équipe.": "Our team has already collected the vehicle.",
+  "Le véhicule n’est pas encore pris en charge : enregistrez d’abord l’enlèvement.": "The vehicle is not collected yet: record the collection first.",
+  "Seule une commande confirmée peut être livrée.": "Only a confirmed order can be delivered.",
+  "Vous avez déjà confirmé la disponibilité de ce véhicule.": "You have already confirmed that this vehicle is available.",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */

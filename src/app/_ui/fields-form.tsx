@@ -10,7 +10,9 @@ export type FormField = {
   name: string;
   label: string;
   hint?: string;
-  kind?: "text" | "date" | "textarea" | "select" | "file";
+  kind?: "text" | "date" | "datetime" | "textarea" | "select" | "file";
+  /** The value shown first, kept when the form is emptied after a success. */
+  defaultValue?: string;
   /** For a file: the accepted types, such as "image/jpeg,image/png,application/pdf". */
   accept?: string;
   options?: { value: string; label: string }[];
@@ -82,9 +84,9 @@ export function FieldsForm({
               {field.label}
             </label>
             {field.kind === "textarea" ? (
-              <textarea {...common} rows={3} maxLength={field.maxLength ?? 500} />
+              <textarea {...common} rows={3} maxLength={field.maxLength ?? 500} defaultValue={field.defaultValue} />
             ) : field.kind === "select" ? (
-              <select {...common} defaultValue={field.options?.[0]?.value}>
+              <select {...common} defaultValue={field.defaultValue ?? field.options?.[0]?.value}>
                 {field.options?.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -94,7 +96,14 @@ export function FieldsForm({
             ) : field.kind === "file" ? (
               <input {...common} type="file" accept={field.accept} className="field-input sm:max-w-md" />
             ) : (
-              <input {...common} type={field.kind === "date" ? "date" : "text"} inputMode={field.inputMode} maxLength={field.maxLength ?? 80} autoComplete="off" />
+              <input
+                {...common}
+                type={field.kind === "date" ? "date" : field.kind === "datetime" ? "datetime-local" : "text"}
+                inputMode={field.inputMode}
+                maxLength={field.maxLength ?? 80}
+                defaultValue={field.defaultValue}
+                autoComplete="off"
+              />
             )}
             {field.hint && (
               <p id={`${fieldId}-hint`} className="text-sm text-ink-soft">

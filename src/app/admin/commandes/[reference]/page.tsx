@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdministrator } from "@/app/_auth/session";
+import { DeliveryStatusBadge } from "@/app/_commerce/delivery-view";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
 import { PaymentSummary } from "@/app/_commerce/payment-view";
 import { fill, getI18n } from "@/app/_i18n/locale";
@@ -89,6 +90,26 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
           </div>
         )}
       </Panel>
+
+      {(order.delivery || order.status === "CONFIRMED") && (
+        <Panel id="livraison" title={t.deliveries.panelTitle}>
+          {order.delivery ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <DeliveryStatusBadge status={order.delivery.status} t={t} />
+              <Link href={`/admin/livraisons/${order.reference}`} className="text-link text-sm">
+                {t.admin.deliveriesAdmin.manage}
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm">{t.admin.deliveriesAdmin.notOpen}</span>
+              <Link href={`/admin/livraisons/${order.reference}`} className="text-link text-sm">
+                {t.admin.deliveriesAdmin.manage}
+              </Link>
+            </div>
+          )}
+        </Panel>
+      )}
 
       {commission && (
         <Panel id="commission" title={t.admin.commissionsAdmin.orderPanel}>

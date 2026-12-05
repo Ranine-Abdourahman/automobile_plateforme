@@ -427,7 +427,8 @@ model User {
   ledgerEntriesCreated   SellerLedgerEntry[]
   payoutsApproved        Payout[]                @relation("PayoutApprovedBy")
   payoutsExecuted        Payout[]                @relation("PayoutExecutedBy")
-  deliveriesConfirmed    Delivery[]
+  deliveriesConfirmed    Delivery[]              @relation("DeliveryConfirmedBy")
+  deliveriesReadied      Delivery[]              @relation("DeliverySellerReadyBy")
   deliveryEventsRecorded DeliveryEvent[]
   claimsClosed           Claim[]
   notifications          Notification[]
@@ -709,12 +710,13 @@ model StoredFile {
 
   uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
 
-  listingMedia   ListingMedia[]
-  paymentProofs  Payment[]
-  payoutProofs   Payout[]
-  deliveryProofs Delivery[]
-  document       Document?
-  sellerDocument SellerCompanyDocument?
+  listingMedia             ListingMedia[]
+  paymentProofs            Payment[]
+  payoutProofs             Payout[]
+  deliveryProofs           Delivery[]
+  deliveryEventAttachments DeliveryEvent[]
+  document                 Document?
+  sellerDocument           SellerCompanyDocument?
 
   @@map("stored_files")
 }
@@ -1434,13 +1436,17 @@ model Delivery {
   /// Controlled justification when no proof file exists.
   proofJustification    String?        @map("proof_justification")
   deliveryConfirmedById String?        @map("delivery_confirmed_by_id") @db.Uuid
+  /// The seller confirmed the unit is available and ready for collection (lot 18).
+  sellerReadyAt         DateTime?      @map("seller_ready_at") @db.Timestamptz(6)
+  sellerReadyById       String?        @map("seller_ready_by_id") @db.Uuid
   createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  order       Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  proofFile   StoredFile?     @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
-  confirmedBy User?           @relation(fields: [deliveryConfirmedById], references: [id], onDelete: Restrict)
-  events      DeliveryEvent[]
+  order         Order           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  proofFile     StoredFile?     @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
+  confirmedBy   User?           @relation("DeliveryConfirmedBy", fields: [deliveryConfirmedById], references: [id], onDelete: Restrict)
+  sellerReadyBy User?           @relation("DeliverySellerReadyBy", fields: [sellerReadyById], references: [id], onDelete: Restrict)
+  events        DeliveryEvent[]
 
   @@index([status])
   @@map("deliveries")
@@ -1459,11 +1465,14 @@ model DeliveryEvent {
   /// The estimate announced with this event, when it changes.
   estimatedDeliveryAt DateTime?             @map("estimated_delivery_at") @db.Timestamptz(6)
   note                String?
+  /// A photo or report of the step: the state of the unit at departure, for instance (lot 18).
+  attachmentFileId    String?               @map("attachment_file_id") @db.Uuid
   recordedById        String                @map("recorded_by_id") @db.Uuid
   createdAt           DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
-  recordedBy User     @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  delivery   Delivery    @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+  recordedBy User        @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  attachment StoredFile? @relation(fields: [attachmentFileId], references: [id], onDelete: Restrict)
 
   @@index([deliveryId, occurredAt])
   @@map("delivery_events")

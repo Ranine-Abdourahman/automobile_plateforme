@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISPLAY_TIME_ZONE, formatDate, formatDateTime, toDisplayCalendarDate } from "@/core/time/display-time";
+import { DISPLAY_TIME_ZONE, formatDate, formatDateTime, fromDisplayDateTimeInput, toDisplayCalendarDate, toDisplayDateTimeInput } from "@/core/time/display-time";
 
 // The test run forces the machine time zone to America/Los_Angeles (see
 // vitest.config.mts): any accidental use of local time gives a different day.
@@ -28,5 +28,12 @@ describe("display time", () => {
 
     expect(text).toContain("19 novembre 2026");
     expect(text).toContain("00:30");
+  });
+
+  it("reads and writes date-and-time fields in Djibouti time", () => {
+    expect(toDisplayDateTimeInput(new Date("2026-12-05T21:45:00Z"))).toBe("2026-12-06T00:45");
+    expect(fromDisplayDateTimeInput("2026-12-06T00:45")?.toISOString()).toBe("2026-12-05T21:45:00.000Z");
+    expect(fromDisplayDateTimeInput("")).toBeNull();
+    expect(Number.isNaN(fromDisplayDateTimeInput("06/12/2026")?.getTime())).toBe(true);
   });
 });
