@@ -1,6 +1,17 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 3 décembre 2026 (lot 16 écrit, testé et vu au navigateur ; BD-01 tranchée en partie le même jour).
+Dernière mise à jour : 5 décembre 2026 (lot 17 écrit, testé et vu au navigateur ; BD-02 tranchée en partie le même jour).
+
+## État au 5 décembre 2026 — lot 17
+
+Les ventes deviennent reversables quand leur livraison est « Livrée » et qu’aucune réclamation
+n’est ouverte sur la commande ; ce que le vendeur doit est déduit des reversements suivants.
+L’équipe voit les sommes de chaque vendeur par devise (en attente, reversable, en cours, versé),
+prépare un reversement, le suspend, le retire, l’approuve sur des coordonnées validées, puis
+enregistre le virement avec sa référence, son montant et sa preuve, ou son échec. Le vendeur voit
+ses sommes, les écritures pas encore reversées et pourquoi, et ses reversements ; il est prévenu
+par e-mail d’un versement ou d’un échec. Délai et retenue restent ouverts (BD-02). Détail dans le
+journal (« Prompt 17 »).
 
 ## État au 3 décembre 2026 — lot 16
 
@@ -189,7 +200,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 14 | Réservations et commandes concurrentes | 13 | BD-05 | BD-05 tranchée le 2 décembre 2026 ; écrit, testé et vu au navigateur le 3 décembre 2026 ; confirmation de la commande attend le paiement (lot 15, BD-03) |
 | 15 | Encaissements de la plateforme | 14 | BD-03 | BD-03 tranchée en partie le 3 décembre 2026 (voie manuelle, mobile money, un seul paiement) ; écrit, testé et vu au navigateur le même jour ; numéro marchand à enregistrer ; prestataire en ligne non retenu |
 | 16 | Commissions et écritures vendeurs | 15 | BD-01 | BD-01 tranchée en partie le 3 décembre 2026 (base, frais, moment, arrondi) ; écrit, testé et vu au navigateur le même jour ; taux à saisir par l'équipe sur chaque base ; exceptions par vendeur ouvertes |
-| 17 | Reversements aux vendeurs | 16 | BD-02 | Bloqué par décisions |
+| 17 | Reversements aux vendeurs | 16 | BD-02 | BD-02 tranchée en partie le 5 décembre 2026 (déclencheur, validation, sommes dues) ; écrit, testé et vu au navigateur le même jour ; délai et retenue ouverts ; livraison saisie à la main en attendant le lot 18 |
 | 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | Bloqué par décisions |
 | 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | Bloqué par décisions |
 | 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | Bloqué par décisions |
@@ -237,6 +248,77 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 5 décembre 2026 — Prompt 17, reversements aux vendeurs
+
+**Décisions du porteur, prises le 5 décembre 2026** (BD-02 en partie, PR-06 et PR-15, détail dans
+`business-decisions.md`) : un reversement est déclenché par la livraison acceptée sans
+réclamation ouverte ; un administrateur l’approuve ; une somme due par le vendeur après un
+versement est déduite des reversements suivants. Délai avant reversement et retenue de garantie
+restent ouverts : aucun n’est appliqué.
+
+**Changements** (`src/modules/finance/payouts.ts`, `payout-events.ts`)
+
+- Situation d’une écriture : la vente et sa commission attendent ensemble la livraison
+  « Livrée » et la fin des réclamations (ouverte, en examen, en attente de réponse) ; les réserves
+  de livraison ne bloquent pas ; toute autre somme due par le vendeur est déduite tout de suite.
+- Relevé par vendeur et devise : en attente, reversable (net de ce qu’il doit), dans un
+  reversement en cours, versé.
+- Circuit : préparé (`ELIGIBLE`, sous verrou du vendeur, refusé si le total n’est pas positif),
+  en attente d’examen, repris, retiré avant l’approbation (`NOT_ELIGIBLE`, écritures libérées),
+  approuvé (coordonnées validées exigées et figées ; refus si une écriture n’est plus payable),
+  virement en cours (facultatif), versé (référence unique, montant égal au montant approuvé, preuve
+  JPEG, PNG ou PDF de 10 Mo), échec (écritures libérées). Chaque étape : transition, audit ; un
+  changement d’état simultané est refusé. Versé et échec préviennent les membres du vendeur par
+  e-mail (fr/en).
+- Équipe : `/admin/reversements` (sommes par vendeur, « Préparer » avec confirmation du montant,
+  liste filtrable par état) et `/admin/reversements/<référence>` (résumé, étapes, formulaire du
+  virement avec la preuve, écritures, historique). `FieldsForm` accepte un champ fichier.
+- Vendeur : `/vendeur/reversements` et `/vendeur/reversements/<référence>` (résumé, preuve,
+  écritures, historique sans motif interne, sauf celui d’un échec). Les entrées « Reversements »
+  des deux menus sont ouvertes ; la note de `/vendeur/ventes` renvoie aux reversements.
+- Aucune migration : les règles existantes empêchent qu’une écriture soit dans deux reversements
+  vivants, qu’un reversement approuvé change de contenu et qu’un versement soit incomplet.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 961 tests réussis, 59 fichiers |
+| Nouveaux tests | 10 d’intégration (vente non livrée ; réclamation ouverte puis résolue ; circuit complet avec montant faux, preuve absente, e-mail ; deux préparations simultanées ; approbation sans coordonnées ; échec puis nouveau reversement ; réclamation après préparation, attente, reprise refusée, retrait ; référence de virement en double ; somme due déduite du reversement suivant ; droits et isolement) |
+
+**Vu dans le navigateur de l’application (Chromium), le 5 décembre 2026**, sur le build de
+production et `marketplace_dev`, avec l’administrateur de test. Une livraison fictive « Livrée »
+de CMD-BKMXFKH8 et des coordonnées fictives validées de Garage Démo ont été écrites par des scripts
+temporaires, supprimés ensuite.
+
+| Parcours | Constat |
+|----------|---------|
+| Avant la livraison | Garage Démo DJF : en attente 902 500, reversable -2 500 (la correction), aucun bouton « Préparer » |
+| Après la livraison | Reversable 900 000 ; « Préparer » confirme le montant ; REV-6CBWCSX5 avec vente, commission et correction |
+| Approbation sans coordonnées | Refus avec le message attendu ; l’état reste « Préparé » |
+| Approbation avec coordonnées | « Approuvé », coordonnées affichées |
+| Virement de 899 000 | Refus près du champ montant |
+| Virement de 900 000 avec preuve PNG | « Versé », référence, montant, preuve lisible (200, image/png) ; relevé : versé 900 000 |
+| Page en anglais | Libellés, montants et dates en anglais |
+
+**Défaut trouvé et corrigé** : la commission d’une vente non livrée était comptée comme
+« reversable » (toute ligne négative l’était) ; elle suit désormais sa vente. Le message « validez
+les coordonnées dans sa fiche » renvoyait à un écran qui ne le permet pas ; il est reformulé.
+
+**Limites**
+
+- Coordonnées de reversement : validées seulement à l’activation du dossier. Un vendeur actif sans
+  coordonnées validées, ou qui en change, n’a pas encore de parcours de revalidation (lot 23).
+- Livraisons : aucun écran avant le lot 18 ; en développement, la livraison de CMD-BKMXFKH8 est
+  fictive, comme les coordonnées de Garage Démo et le reversement REV-6CBWCSX5 (permanents).
+- L’e-mail de versement reste en file dans `marketplace_dev` (envoi désactivé) ; son contenu est
+  vérifié par les tests.
+- Les pages vendeur n’ont pas été ouvertes au navigateur (mot de passe de Garage Démo inconnu) ;
+  elles sont couvertes par le typage, le build et les tests du module.
+- Délai avant reversement et retenue de garantie : ouverts (BD-02).
+
+**Prochaine étape** : lot 18, enlèvement, transport et livraison, qui attend BD-04.
 
 ### 3 décembre 2026 — Prompt 16, commissions et écritures vendeurs
 

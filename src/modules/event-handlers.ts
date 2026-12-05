@@ -4,6 +4,7 @@ import { createMailTransport } from "@/core/mail/mail-transport";
 import { admissionEventHandlers } from "@/modules/admissions";
 import { catalogEventHandlers } from "@/modules/catalog";
 import { customerEventHandlers } from "@/modules/customers";
+import { payoutEventHandlers } from "@/modules/finance";
 import { paymentEventHandlers, salesEventHandlers } from "@/modules/sales";
 
 /**
@@ -20,5 +21,6 @@ export function buildEventHandlers(): OutboxHandlers {
     ...customerEventHandlers({ mail, baseUrl: env.APP_URL }),
     ...salesEventHandlers({ mail, baseUrl: env.APP_URL }),
     ...paymentEventHandlers({ mail, baseUrl: env.APP_URL }),
+    ...payoutEventHandlers({ mail, baseUrl: env.APP_URL }),
   };
 }

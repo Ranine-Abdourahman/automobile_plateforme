@@ -208,6 +208,21 @@ const EXACT: Record<string, string> = {
   "Aucune commande de ce vendeur ne porte cette référence.": "No order of this seller has this reference.",
   "Cette commande est dans une autre devise.": "This order is in another currency.",
   "Cette correction vient d’être enregistrée. Rechargez la page avant d’en saisir une autre.": "This correction has just been recorded. Reload the page before entering another one.",
+  // Payouts to sellers (lot 17)
+  "Rien n’est à reverser à ce vendeur dans cette devise : aucune somme éligible, ou ce qu’il doit dépasse ce qui lui revient.":
+    "Nothing is to be paid to this seller in this currency: no sum is payable, or what the seller owes exceeds what is due to them.",
+  "Une vente de ce reversement n’est plus éligible (réclamation ouverte) : retirez le reversement et préparez-en un nouveau.":
+    "A sale of this payout is no longer payable (open claim): withdraw the payout and prepare a new one.",
+  "Ce vendeur n’a pas de coordonnées de reversement validées : aucun reversement ne peut être approuvé sans elles.":
+    "This seller has no validated payout details: no payout can be approved without them.",
+  "Indiquez le motif.": "Enter the reason.",
+  "Indiquez la référence du virement (3 à 80 lettres, chiffres, point, tiret ou barre oblique).":
+    "Enter the transfer reference (3 to 80 letters, digits, dots, hyphens or slashes).",
+  "Joignez la preuve du virement.": "Attach the proof of the transfer.",
+  "Le montant viré doit être égal au montant approuvé. Si le virement diffère, enregistrez un échec et préparez un nouveau reversement.":
+    "The amount transferred must equal the approved amount. If the transfer differs, record a failure and prepare a new payout.",
+  "Cette référence de virement est déjà enregistrée pour un autre reversement.": "This transfer reference is already recorded for another payout.",
+  "Ce reversement a déjà changé d’état. Rechargez la page.": "This payout has already changed state. Reload the page.",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */

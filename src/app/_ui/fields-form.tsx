@@ -10,7 +10,9 @@ export type FormField = {
   name: string;
   label: string;
   hint?: string;
-  kind?: "text" | "date" | "textarea" | "select";
+  kind?: "text" | "date" | "textarea" | "select" | "file";
+  /** For a file: the accepted types, such as "image/jpeg,image/png,application/pdf". */
+  accept?: string;
   options?: { value: string; label: string }[];
   inputMode?: "decimal" | "text";
   maxLength?: number;
@@ -89,6 +91,8 @@ export function FieldsForm({
                   </option>
                 ))}
               </select>
+            ) : field.kind === "file" ? (
+              <input {...common} type="file" accept={field.accept} className="field-input sm:max-w-md" />
             ) : (
               <input {...common} type={field.kind === "date" ? "date" : "text"} inputMode={field.inputMode} maxLength={field.maxLength ?? 80} autoComplete="off" />
             )}

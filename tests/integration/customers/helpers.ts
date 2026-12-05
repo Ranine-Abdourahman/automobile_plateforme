@@ -5,7 +5,7 @@ import { setOnboardingSettings } from "@/modules/admissions";
 import { createCustomerRequest, customerEventHandlers, sendQuoteVersion } from "@/modules/customers";
 import type { Principal } from "@/modules/identity";
 import { paymentEventHandlers, salesEventHandlers, setOrderHoldHours } from "@/modules/sales";
-import { createAdmin, createCurrency, createCustomer, createVehicle } from "../fixtures";
+import { type SellerFixture, createAdmin, createCurrency, createCustomer, createVehicle } from "../fixtures";
 
 const db = getDb();
 
@@ -63,10 +63,10 @@ export function quoteInput(overrides: Partial<Parameters<typeof sendQuoteVersion
 }
 
 /** A public vehicle, a verified customer's quote request about it, and a sent quote version. */
-export async function quoted(options: { customer?: CustomerPrincipal; quote?: Partial<Parameters<typeof sendQuoteVersion>[2]> } = {}) {
+export async function quoted(options: { customer?: CustomerPrincipal; seller?: SellerFixture; quote?: Partial<Parameters<typeof sendQuoteVersion>[2]> } = {}) {
   const customer = options.customer ?? (await verifiedCustomer());
   const moderator = await admin();
-  const vehicle = await createVehicle();
+  const vehicle = await createVehicle({ seller: options.seller });
   const { reference } = await createCustomerRequest(customer, { vehicleReference: vehicle.vehicle.reference, kind: "QUOTE", message: "Quel est votre meilleur prix ?" });
   await sendQuoteVersion(moderator, reference, quoteInput(options.quote));
   const version = await db.quoteVersion.findFirstOrThrow({ where: { quote: { request: { reference } }, status: "SENT" } });

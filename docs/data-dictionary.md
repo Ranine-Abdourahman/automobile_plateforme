@@ -923,6 +923,22 @@ n'exécute qu'un reversement) ; `payouts_idempotency_key_key` ; `payouts_referen
 et exécution : un reversement exécuté le reste) ; `payouts_no_delete` ;
 `payouts_id_seller_company_id_currency_code_key` (sert à la clé étrangère des affectations).
 
+Usage (lot 17, BD-02 du 5 décembre 2026). Une écriture de vente et sa commission sont payables
+quand la livraison de la commande est « Livrée » et qu’aucune réclamation n’y est ouverte (ouverte,
+en examen ou en attente de réponse) ; toute autre somme due par le vendeur (correction à sa charge,
+remboursement, écriture sans commande) est déduite dès le reversement suivant. L’équipe prépare un
+reversement par vendeur et devise (`ELIGIBLE`), sous verrou de la ligne du vendeur : deux
+préparations simultanées ne prennent jamais les mêmes écritures, et rien n’est préparé si le total
+n’est pas positif. Il peut être suspendu (`HELD_FOR_REVIEW`) puis repris, ou retiré avant
+l’approbation (`NOT_ELIGIBLE`, ses affectations libérées avec le motif). L’approbation exige des
+coordonnées validées et que chaque écriture soit encore payable ; elle fige les coordonnées.
+`IN_PROGRESS` est facultatif. L’exécution exige la référence du virement, un montant égal à la somme
+des affectations et la preuve (JPEG, PNG ou PDF, 10 Mo, rangée sous `payout-proofs/`) ; l’échec
+libère les affectations. Chaque étape a sa ligne de `status_transitions` (`PAYOUT`) et d’audit ;
+l’exécution et l’échec préviennent les membres actifs du vendeur par e-mail
+(`finance.payout.executed`, `finance.payout.failed`). Les transitions sont contrôlées par le
+module : la base garantit l’unicité des affectations, l’approbation et l’exécution complètes.
+
 ### `payout_allocations` — affectations
 
 Une écriture vendeur couverte par un reversement. Une écriture a au plus une affectation vivante.
