@@ -2,7 +2,8 @@
  * Sales: the order created by the acceptance of a quote, the hold of its
  * vehicle and its end without payment (lot 14, BD-05), the cancellation by
  * the team, the payments received by the platform (lot 15, BD-03), and the
- * pickup, transport and delivery (lot 18, BD-04). The only entry point of the
+ * pickup, transport and delivery (lot 18, BD-04), the cancellation of a paid
+ * order and the return of its unit to sale after a check (lot 19, BD-06). The only entry point of the
  * module.
  */
 export {
@@ -15,6 +16,7 @@ export {
   listOrders,
   listOwnOrders,
   listSellerSales,
+  releaseVehicleAfterCheck,
 } from "./orders";
 export type { OrderDetail } from "./orders";
 export {

@@ -7,7 +7,7 @@ import { parseDecimalAmount } from "@/core/money/money";
 import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
 import type { LedgerEntryType } from "@/generated/prisma/client";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
-import { calculateCommission, rateFromDecimal } from "./commission-math";
+import { calculateCommission, divideRounded, rateFromDecimal } from "./commission-math";
 import { COMMISSION_RATE_MISSING_MESSAGE, findRuleInForce } from "./commission-rules";
 
 /**
@@ -96,6 +96,80 @@ export async function freezeSaleCommission(tx: DbTransaction, orderId: string, n
       commissionAmountMinor: calculation.commissionMinor.toString(),
     },
   });
+}
+
+/**
+ * Writes the seller's share of a refund that has just been executed, in the
+ * caller's transaction (lot 19, decision BD-06 of 6 December 2026: prorata).
+ * Refunding a part of what was received takes the same part of the sale from
+ * the seller and gives back the same part of the commission; the platform
+ * bears its part of the commission and of the fees. The shares are computed on
+ * the refunds executed so far, so a sale refunded in full in several steps
+ * comes back to exactly zero. Returns the line written, if any.
+ */
+export async function recordRefundShare(tx: DbTransaction, refundId: string, now: Date): Promise<{ amountMinor: bigint } | null> {
+  const refund = await tx.refund.findUniqueOrThrow({
+    where: { id: refundId },
+    select: { id: true, reference: true, status: true, orderId: true, paymentId: true, amountMinor: true },
+  });
+  if (refund.status !== "EXECUTED") throw new BusinessRuleError("Ce remboursement n’est pas exécuté.", "REFUND_NOT_EXECUTED");
+  if (await tx.sellerLedgerEntry.count({ where: { refundId, entryType: "REFUND" } })) return null;
+  const order = await tx.order.findUniqueOrThrow({
+    where: { id: refund.orderId },
+    select: {
+      sellerCompanyId: true,
+      currencyCode: true,
+      vehiclePriceAmountMinor: true,
+      discountAmountMinor: true,
+      commissionSnapshots: { select: { commissionAmountMinor: true } },
+      payments: { where: { status: "CONFIRMED" }, select: { amountMinor: true, refunds: { where: { status: "EXECUTED" }, select: { amountMinor: true } } } },
+      ledgerEntries: { where: { entryType: "REFUND" }, select: { amountMinor: true } },
+    },
+  });
+  const receivedMinor = order.payments.reduce((sum, payment) => sum + payment.amountMinor, 0n);
+  const refundedMinor = order.payments.flatMap((payment) => payment.refunds).reduce((sum, executed) => sum + executed.amountMinor, 0n);
+  if (receivedMinor <= 0n) return null;
+  const saleMinor = order.vehiclePriceAmountMinor - order.discountAmountMinor;
+  const commissionMinor = order.commissionSnapshots[0]?.commissionAmountMinor ?? 0n;
+  const saleShareMinor = divideRounded(saleMinor * refundedMinor, receivedMinor, "HALF_UP");
+  const commissionShareMinor = divideRounded(commissionMinor * refundedMinor, receivedMinor, "HALF_UP");
+  const writtenMinor = order.ledgerEntries.reduce((sum, line) => sum + line.amountMinor, 0n);
+  const amountMinor = -(saleShareMinor - commissionShareMinor) - writtenMinor;
+  if (amountMinor >= 0n) return null;
+  await tx.sellerLedgerEntry.create({
+    data: {
+      sellerCompanyId: order.sellerCompanyId,
+      currencyCode: order.currencyCode,
+      orderId: refund.orderId,
+      entryType: "REFUND",
+      refundId: refund.id,
+      amountMinor,
+      description: `Remboursement ${refund.reference} : part de la vente moins la commission rendue, au prorata.`,
+      createdAt: now,
+    },
+  });
+  await recordAudit(tx, {
+    actorId: null,
+    action: "finance.refund.share_recorded",
+    entityType: "refund",
+    entityId: refund.id,
+    metadata: {
+      receivedMinor: receivedMinor.toString(),
+      refundedMinor: refundedMinor.toString(),
+      saleShareMinor: saleShareMinor.toString(),
+      commissionShareMinor: commissionShareMinor.toString(),
+      amountMinor: amountMinor.toString(),
+    },
+  });
+  return { amountMinor };
+}
+
+/** Whether the sale of an order is already in an approved, started or executed payout: a refund then becomes a sum the seller owes. */
+export async function isSalePaidOut(tx: DbTransaction, orderId: string): Promise<boolean> {
+  const count = await tx.payoutAllocation.count({
+    where: { releasedAt: null, ledgerEntry: { orderId, entryType: "SALE" }, payout: { status: { in: ["APPROVED", "IN_PROGRESS", "EXECUTED"] } } },
+  });
+  return count > 0;
 }
 
 type Totals = { saleMinor: bigint; commissionMinor: bigint; refundMinor: bigint; adjustmentMinor: bigint; netMinor: bigint };

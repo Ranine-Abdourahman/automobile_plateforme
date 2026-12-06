@@ -111,6 +111,7 @@ Chaque axe d'état a son propre type. Changer un état ne modifie jamais un autr
 | `delivery_status` | `TO_COLLECT`, `COLLECTED`, `IN_TRANSIT`, `ARRIVED`, `DELIVERY_SCHEDULED`, `DELIVERED`, `INCIDENT` | Étape logistique : à enlever, pris en charge, en transit, arrivé, livraison planifiée, livré, incident. |
 | `delivery_incident_type` | `CUSTOMER_ABSENT`, `DELAY`, `TRANSPORT_INTERRUPTED`, `DAMAGE`, `NON_CONFORMING_VEHICLE`, `DELIVERY_REFUSED` | Incident : client absent, retard, transport interrompu, dommage, véhicule non conforme, livraison refusée. |
 | `claim_status` | `OPEN`, `IN_REVIEW`, `AWAITING_REPLY`, `RESOLVED`, `CLOSED` | Réclamation : ouverte, en examen, en attente de réponse, résolue, clôturée. |
+| `claim_channel` | `CUSTOMER`, `SELLER`, `INTERNAL` | Canal d'un message de réclamation (lot 19) : entre le client et l'équipe, entre le vendeur et l'équipe, note interne de l'équipe. |
 | `document_type` | `QUOTE`, `ORDER_CONFIRMATION`, `PAYMENT_RECEIPT`, `INVOICE`, `CREDIT_NOTE`, `REFUND_RECEIPT`, `DELIVERY_NOTE`, `SELLER_STATEMENT` | Devis, confirmation de commande, justificatif d'encaissement, facture, avoir, justificatif de remboursement, bon de livraison, relevé vendeur. |
 | `transition_entity_type` | `USER`, `SELLER_APPLICATION`, `SELLER_INVITATION`, `SELLER_COMPANY`, `PAYOUT_DETAILS`, `VEHICLE_PUBLICATION`, `VEHICLE_COMMERCIAL`, `LISTING_REVISION`, `QUOTE_VERSION`, `RESERVATION`, `ORDER`, `PAYMENT`, `REFUND`, `PAYOUT`, `CLAIM` | Objet dont `status_transitions` garde l'historique. |
 | `session_scope` | `ACCOUNT`, `SELLER_ONBOARDING` | Nature d'une session : compte connecté par mot de passe, ou session restreinte d'une inscription vendeur, ouverte par le code à usage unique. |
@@ -715,7 +716,8 @@ cités ensemble) ; `orders_quote_version_accepted` (la version citée a été ac
 `orders_listing_revision_approved` (on ne vend qu'une révision approuvée) ;
 `orders_write_once` (tout sauf `status` : parties, véhicule, prix, instantanés ; réservation et
 devis sont figés dès l'achat, même absents) ; `orders_no_delete` ; `orders_status_transition` (les états
-d'une commande suivent l'ordre de COM-07 ; `DELIVERED` et `CANCELLED` sont finaux, lot 14) ;
+d'une commande suivent l'ordre de COM-07 ; `DELIVERED` et `CANCELLED` sont finaux, lot 14 ; depuis
+le lot 19, une commande payée s'annule jusqu'à la remise, en livraison comprise) ;
 `orders_amounts_check` ; `orders_snapshots_check` ; `orders_reference_key` ;
 `orders_reference_format_check` ; `orders_quote_version_id_key` ; `orders_idempotency_key_key` ;
 `orders_id_currency_code_key`, `orders_id_seller_company_id_currency_code_key` et
@@ -792,6 +794,7 @@ une commande ne crée aucun remboursement ; approuver un remboursement ne l'exé
 | `approved_by_id`, `approved_at` | `uuid?`, `timestamptz?` | Responsable de la décision, et quand. |
 | `executed_by_id`, `executed_at` | `uuid?`, `timestamptz?` | Administrateur qui a exécuté le remboursement, et quand. |
 | `execution_reference` | `text?` | Référence du virement de remboursement. Unique. |
+| `proof_file_id` | `uuid?` | Preuve du transfert → `stored_files` (lot 19). Exigée par le module à l'exécution ; lisible par le client de la commande. |
 
 Le montant remboursé n'est pas stocké : c'est la somme des remboursements `EXECUTED`.
 
@@ -804,9 +807,17 @@ paiement) ; `refunds_approval_check` (approuvé ou exécuté exige le responsabl
 `refunds_claim_id_order_id_fkey` (la réclamation citée porte sur la même commande) ;
 `refunds_amount_check` ; `refunds_reason_check` ;
 `refunds_idempotency_key_key` ; `refunds_reference_key` ; `refunds_reference_format_check` ;
-`refunds_write_once` (paiement, montant, approbation et exécution : un remboursement exécuté le
-reste, et ne s'exécute pas deux fois) ; `refunds_no_delete` (un remboursement supprimé libérerait
+`refunds_write_once` (paiement, montant, approbation, exécution et, depuis le lot 19, preuve : un
+remboursement exécuté le reste, et ne s'exécute pas deux fois) ; `refunds_status_transition`
+(lot 19 : demandé → en examen → approuvé → exécuté ; refus ou retrait possible jusqu'à
+l'exécution ; exécuté et refusé sont finaux) ; `refunds_proof_file_id_fkey` (lot 19) ; `refunds_no_delete` (un remboursement supprimé libérerait
 le plafond de son paiement) ; `refunds_id_order_id_key` (sert à la clé étrangère des écritures).
+
+Lot 19 (BD-06) : l'équipe demande un remboursement (avec une clé d'idempotence), le vérifie, l'approuve,
+puis enregistre le transfert fait hors de la plateforme, du montant approuvé, avec sa référence et sa
+preuve. Un échec de transfert est une ligne du journal d'audit (`aftersales.refund.execution_failed`) ;
+le remboursement reste approuvé. Aucun frais n'est retenu. Le client ne lit « Remboursé » qu'une fois
+le remboursement exécuté.
 
 ### `commission_rules` — règles de commission
 
@@ -887,11 +898,18 @@ commission ou un remboursement ne s'écrit qu'une fois) ;
 `seller_ledger_entries_order_seller_currency_fkey` (une ligne de vente a le vendeur et la devise de
 la vente) ; `seller_ledger_entries_id_seller_company_id_currency_code_key` (sert à la clé étrangère
 des affectations) ; `seller_ledger_entries_commission_amount` (lot 16 : une ligne de commission
-retient exactement la commission figée).
+retient exactement la commission figée) ; `seller_ledger_entries_refund_executed` (lot 19 : une
+ligne de remboursement exige un remboursement exécuté).
 
 Lot 16 : la confirmation d'un paiement écrit la vente (prix après remise ; les frais du devis
 restent à la plateforme) et la commission (absente à 0 %). L'équipe ajoute des ajustements avec
-motif depuis `/admin/commissions/<vendeur>`. Les lignes de remboursement viendront avec le lot 19.
+motif depuis `/admin/commissions/<vendeur>`.
+
+Lot 19 (BD-06) : l'exécution d'un remboursement écrit une seule ligne `REFUND`, la part nette du
+vendeur : `-(arrondi(vente × remboursé ÷ encaissé) − arrondi(commission × remboursé ÷ encaissé))`,
+calculée sur le cumul des remboursements exécutés de la commande, moins ce qui est déjà écrit, arrondi
+à la moitié vers le haut. Si la vente était déjà reversée, la ligne est due tout de suite et se déduit
+des reversements suivants ; l'équipe reçoit une alerte. Rien n'est prélevé automatiquement.
 
 ### `payouts` — reversements
 
@@ -1044,7 +1062,32 @@ Règles : `claims_order_id_customer_id_fkey` (le client de la réclamation est l
 commande) ; `claims_closure_check` (`CLOSED` exige date, auteur et motif) ;
 `claims_resolution_check` ; `claims_content_check` ; `claims_reference_key` ;
 `claims_reference_format_check` ; `claims_write_once` (commande, client et clôture) ;
-`claims_no_delete` ; `claims_id_order_id_key` (sert à la clé étrangère des remboursements).
+`claims_no_delete` ; `claims_id_order_id_key` (sert à la clé étrangère des remboursements) ;
+`claims_awaiting_party_check` (lot 19 : « en attente de réponse » nomme le client ou le vendeur,
+jamais une note interne, et seulement dans cet état) ; `claims_one_open_per_order` (une seule
+réclamation en cours par commande) ; `claims_status_transition` (une réclamation close le reste ;
+une résolution contestée revient en examen).
+
+Colonne ajoutée au lot 19 : `awaiting_party` (`claim_channel?`), la partie dont la réponse est attendue.
+
+### `claim_messages` — messages d'une réclamation (lot 19)
+
+Les échanges d'une réclamation, par canal. Le client ne lit que le canal `CUSTOMER`, le vendeur que
+le canal `SELLER` ; l'équipe lit tout. Ligne permanente.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `claim_id` | `uuid` | Réclamation → `claims`. |
+| `channel` | `claim_channel` | Canal du message. |
+| `author_id` | `uuid` | Auteur → `users`. |
+| `body` | `text?` | Texte. |
+| `attachment_file_id` | `uuid?` | Pièce jointe → `stored_files`, lisible par la partie de son canal. |
+| `created_at` | `timestamptz` | Envoi. |
+
+Règles : `claim_messages_content_check` (un texte ou un fichier) ; `claim_messages_author` (un
+administrateur écrit partout ; le client de la réclamation sur le canal client ; un membre du vendeur
+de la commande sur le canal vendeur) ; `claim_messages_permanent` ; `claim_messages_claim_id_fkey`,
+`claim_messages_author_id_fkey`, `claim_messages_attachment_file_id_fkey`.
 
 ## 10. Traçabilité
 

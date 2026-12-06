@@ -276,6 +276,16 @@ enum ClaimStatus {
   @@map("claim_status")
 }
 
+/// Who sees a message of a claim: the customer and the team, the seller and
+/// the team, or the team alone (internal note).
+enum ClaimChannel {
+  CUSTOMER
+  SELLER
+  INTERNAL
+
+  @@map("claim_channel")
+}
+
 enum DocumentType {
   QUOTE
   ORDER_CONFIRMATION
@@ -429,6 +439,7 @@ model User {
   payoutsExecuted        Payout[]                @relation("PayoutExecutedBy")
   deliveriesConfirmed    Delivery[]              @relation("DeliveryConfirmedBy")
   deliveriesReadied      Delivery[]              @relation("DeliverySellerReadyBy")
+  claimMessages          ClaimMessage[]          @relation("ClaimMessageAuthor")
   deliveryEventsRecorded DeliveryEvent[]
   claimsClosed           Claim[]
   notifications          Notification[]
@@ -715,6 +726,8 @@ model StoredFile {
   payoutProofs             Payout[]
   deliveryProofs           Delivery[]
   deliveryEventAttachments DeliveryEvent[]
+  claimMessageAttachments  ClaimMessage[]
+  refundProofs             Refund[]
   document                 Document?
   sellerDocument           SellerCompanyDocument?
 
@@ -1246,15 +1259,18 @@ model Refund {
   executedAt         DateTime?    @map("executed_at") @db.Timestamptz(6)
   /// Reference of the transfer that returned the money. Used once.
   executionReference String?      @unique @map("execution_reference")
+  /// Proof of the transfer that returned the money (lot 19). Written once.
+  proofFileId        String?      @map("proof_file_id") @db.Uuid
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  payment     Payment @relation(fields: [paymentId, orderId, currencyCode], references: [id, orderId, currencyCode], onDelete: Restrict)
+  payment     Payment     @relation(fields: [paymentId, orderId, currencyCode], references: [id, orderId, currencyCode], onDelete: Restrict)
   /// (claim_id, order_id): the claim is about the same order.
-  claim       Claim?  @relation(fields: [claimId, orderId], references: [id, orderId], onDelete: Restrict)
-  requestedBy User    @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
-  approvedBy  User?   @relation("RefundApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
-  executedBy  User?   @relation("RefundExecutedBy", fields: [executedById], references: [id], onDelete: Restrict)
+  claim       Claim?      @relation(fields: [claimId, orderId], references: [id, orderId], onDelete: Restrict)
+  requestedBy User        @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy  User?       @relation("RefundApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  executedBy  User?       @relation("RefundExecutedBy", fields: [executedById], references: [id], onDelete: Restrict)
+  proofFile   StoredFile? @relation(fields: [proofFileId], references: [id], onDelete: Restrict)
 
   ledgerEntries SellerLedgerEntry[]
   documents     Document[]
@@ -1480,29 +1496,51 @@ model DeliveryEvent {
 
 /// A complaint opened by the customer of an order, about that order.
 model Claim {
-  id            String      @id @default(uuid(7)) @db.Uuid
-  reference     String      @unique
-  orderId       String      @map("order_id") @db.Uuid
+  id            String        @id @default(uuid(7)) @db.Uuid
+  reference     String        @unique
+  orderId       String        @map("order_id") @db.Uuid
   /// The customer of the order, guaranteed by the foreign key (order_id, customer_id).
-  customerId    String      @map("customer_id") @db.Uuid
-  status        ClaimStatus @default(OPEN)
+  customerId    String        @map("customer_id") @db.Uuid
+  status        ClaimStatus   @default(OPEN)
+  /// While AWAITING_REPLY: whose answer is awaited, the customer or the seller.
+  awaitingParty ClaimChannel? @map("awaiting_party")
   reason        String
   description   String
   resolution    String?
-  closureReason String?     @map("closure_reason")
-  closedAt      DateTime?   @map("closed_at") @db.Timestamptz(6)
-  closedById    String?     @map("closed_by_id") @db.Uuid
-  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  closureReason String?       @map("closure_reason")
+  closedAt      DateTime?     @map("closed_at") @db.Timestamptz(6)
+  closedById    String?       @map("closed_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  order    Order    @relation(fields: [orderId, customerId], references: [id, customerId], onDelete: Restrict)
-  closedBy User?    @relation(fields: [closedById], references: [id], onDelete: Restrict)
+  order    Order          @relation(fields: [orderId, customerId], references: [id, customerId], onDelete: Restrict)
+  closedBy User?          @relation(fields: [closedById], references: [id], onDelete: Restrict)
   refunds  Refund[]
+  messages ClaimMessage[]
 
   @@unique([id, orderId])
   @@index([orderId])
   @@index([status])
   @@map("claims")
+}
+
+/// A message of a claim, or an internal note of the team. Permanent. The
+/// channel says who reads it; the database checks its author may write there.
+model ClaimMessage {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  claimId          String       @map("claim_id") @db.Uuid
+  channel          ClaimChannel
+  authorId         String       @map("author_id") @db.Uuid
+  body             String?
+  attachmentFileId String?      @map("attachment_file_id") @db.Uuid
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  claim      Claim       @relation(fields: [claimId], references: [id], onDelete: Restrict)
+  author     User        @relation("ClaimMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  attachment StoredFile? @relation(fields: [attachmentFileId], references: [id], onDelete: Restrict)
+
+  @@index([claimId, createdAt])
+  @@map("claim_messages")
 }
 
 // ─────────────────────────────────────────────────────────────

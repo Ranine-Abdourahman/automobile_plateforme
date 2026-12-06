@@ -26,6 +26,7 @@ import {
   minutesFromNow,
   orderData,
   paymentData,
+  executedRefundData,
   refundData,
   reservationData,
   violation,
@@ -308,7 +309,7 @@ const CASES: Case[] = [
     sqlState: SQLSTATE.unique,
     write: async () => {
       const { sale, payment } = await paidSale();
-      const refund = await db.refund.create({ data: refundData(payment, sale.admin.id) });
+      const refund = await db.refund.create({ data: executedRefundData(payment, sale.admin.id) });
       const line = { entryType: "REFUND" as const, amountMinor: -100_000n, refundId: refund.id };
       await createSaleEntry(sale, line);
       return createSaleEntry(sale, line);
@@ -394,6 +395,7 @@ describe("rule coverage", () => {
       "20261203120000_payment_rules",
       "20261203140000_commission_rules",
       "20261205090000_delivery_rules",
+      "20261206090000_after_sales",
     ]
       .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
       .join("\n");

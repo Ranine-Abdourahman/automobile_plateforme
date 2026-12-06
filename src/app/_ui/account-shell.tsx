@@ -26,6 +26,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
         { key: "profile", label: n.profile, icon: "user", href: "/compte/profil" },
         { key: "payments", label: n.payments, icon: "wallet" },
         { key: "deliveries", label: n.deliveries, icon: "truck", href: "/compte/livraisons" },
+        { key: "claims", label: n.claims, icon: "flag", href: "/compte/reclamations" },
         { key: "documents", label: n.documents, icon: "file" },
       ],
     };
@@ -40,6 +41,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
         { key: "dossier", label: n.dossier, icon: "building", href: "/vendeur/dossier" },
         { key: "sales", label: n.sales, icon: "package", href: "/vendeur/ventes" },
         { key: "payouts", label: n.payouts, icon: "wallet", href: "/vendeur/reversements" },
+        { key: "claims", label: n.claims, icon: "flag", href: "/vendeur/reclamations" },
         { key: "documents", label: n.documents, icon: "file" },
       ],
     };
@@ -58,7 +60,8 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "payments", label: n.payments, icon: "wallet", href: "/admin/paiements" },
       { key: "commissions", label: n.commissions, icon: "list", href: "/admin/commissions" },
       { key: "deliveries", label: n.deliveries, icon: "truck", href: "/admin/livraisons" },
-      { key: "claims", label: n.claims, icon: "flag" },
+      { key: "claims", label: n.claims, icon: "flag", href: "/admin/reclamations" },
+      { key: "refunds", label: n.refunds, icon: "wallet", href: "/admin/remboursements" },
       { key: "payouts", label: n.payouts, icon: "list", href: "/admin/reversements" },
       { key: "settings", label: n.settings, icon: "settings" },
     ],

@@ -2,6 +2,7 @@ import { getEnv } from "@/core/config/env";
 import type { OutboxHandlers } from "@/core/events/outbox";
 import { createMailTransport } from "@/core/mail/mail-transport";
 import { admissionEventHandlers } from "@/modules/admissions";
+import { afterSalesEventHandlers } from "@/modules/aftersales";
 import { catalogEventHandlers } from "@/modules/catalog";
 import { customerEventHandlers } from "@/modules/customers";
 import { payoutEventHandlers } from "@/modules/finance";
@@ -23,5 +24,6 @@ export function buildEventHandlers(): OutboxHandlers {
     ...paymentEventHandlers({ mail, baseUrl: env.APP_URL }),
     ...payoutEventHandlers({ mail, baseUrl: env.APP_URL }),
     ...deliveryEventHandlers({ mail, baseUrl: env.APP_URL }),
+    ...afterSalesEventHandlers({ mail, baseUrl: env.APP_URL }),
   };
 }

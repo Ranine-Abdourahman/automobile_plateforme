@@ -4,9 +4,13 @@ import { revalidatePath } from "next/cache";
 import { type FormState, toFormError } from "@/app/_auth/form-state";
 import { getPrincipal } from "@/app/_auth/session";
 import { getI18n } from "@/app/_i18n/locale";
-import { cancelOrder, confirmPayment, rejectPayment } from "@/modules/sales";
+import { cancelOrder, confirmPayment, rejectPayment, releaseVehicleAfterCheck } from "@/modules/sales";
 
-/** Cancellation of a waiting order by the team (lot 14), bound to the order; the module checks the administrator again. */
+/**
+ * Cancellation of an order by the team, bound to the order; the module checks
+ * the administrator again. A waiting order frees its vehicle (lot 14); a paid
+ * order, up to the hand-over, keeps it sold until it is checked (lot 19).
+ */
 export async function cancelOrderAction(reference: string, _previous: FormState, formData: FormData): Promise<FormState> {
   const { locale, t } = await getI18n();
   const reason = formData.get("message");
@@ -20,7 +24,28 @@ export async function cancelOrderAction(reference: string, _previous: FormState,
   }
   revalidatePath("/admin/commandes");
   revalidatePath(`/admin/commandes/${reference}`);
+  revalidatePath("/admin/livraisons", "layout");
+  revalidatePath("/admin/reversements", "layout");
   revalidatePath("/vehicules", "layout");
+  revalidatePath("/compte", "layout");
+  revalidatePath("/vendeur", "layout");
+  return { status: "done", message: t.admin.review.done };
+}
+
+/** Puts the vehicle of a cancelled paid order back on sale, once checked (lot 19). */
+export async function releaseVehicleAction(reference: string, _previous: FormState, formData: FormData): Promise<FormState> {
+  const { locale, t } = await getI18n();
+  const note = formData.get("message");
+  try {
+    await releaseVehicleAfterCheck(await getPrincipal(), reference, { note: typeof note === "string" ? note : "" });
+  } catch (error) {
+    const failure = toFormError(error, locale);
+    if (failure.status === "error" && failure.fieldErrors.note) failure.fieldErrors.message = failure.fieldErrors.note;
+    return failure;
+  }
+  revalidatePath(`/admin/commandes/${reference}`);
+  revalidatePath("/vehicules", "layout");
+  revalidatePath("/vendeur/annonces", "layout");
   return { status: "done", message: t.admin.review.done };
 }
 

@@ -48,7 +48,9 @@ export default async function AdminDeliveryPage({ params }: { params: Promise<{ 
   ].filter(Boolean);
   const input = (instant: Date | null) => (instant ? toDisplayDateTimeInput(instant) : "");
   const now = toDisplayDateTimeInput(new Date());
-  const final = delivery?.status === "DELIVERED";
+  // A delivered order no longer changes; nor does the delivery of a cancelled order, which is stopped (lot 19).
+  const cancelled = order.status === "CANCELLED";
+  const final = delivery?.status === "DELIVERED" || cancelled;
   const steps = DELIVERY_STEPS.map((value) => ({ value, label: t.deliveries.statuses[value] }));
   const incidents = INCIDENT_TYPES.map((value) => ({ value, label: t.deliveries.incidents[value] }));
 
@@ -104,7 +106,7 @@ export default async function AdminDeliveryPage({ params }: { params: Promise<{ 
         <>
           <Panel id="livraison" title={t.deliveries.panelTitle}>
             <DeliverySummary delivery={delivery} locale={locale} t={t} />
-            {final && <p className="text-sm text-ink-soft">{words.finalNote}</p>}
+            {final && <p className="text-sm text-ink-soft">{cancelled ? words.cancelledNote : words.finalNote}</p>}
           </Panel>
 
           {!final && (

@@ -149,6 +149,8 @@ async function lockDelivery(tx: DbTransaction, orderReference: string) {
       delivery: { select: { id: true, status: true, estimatedDeliveryAt: true, scheduledDeliveryAt: true, sellerReadyAt: true, createdAt: true } },
     },
   });
+  // A cancelled order (lot 19) stops its delivery: nothing more is recorded on it.
+  if (order.status === "CANCELLED") throw new BusinessRuleError("Cette commande est annulée : sa livraison est arrêtée.", "ORDER_CANCELLED");
   return order;
 }
 

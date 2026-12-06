@@ -250,10 +250,56 @@ const EXACT: Record<string, string> = {
   "Le véhicule n’est pas encore pris en charge : enregistrez d’abord l’enlèvement.": "The vehicle is not collected yet: record the collection first.",
   "Seule une commande confirmée peut être livrée.": "Only a confirmed order can be delivered.",
   "Vous avez déjà confirmé la disponibilité de ce véhicule.": "You have already confirmed that this vehicle is available.",
+  // Cancellations, claims and refunds (lot 19)
+  "Une commande livrée ne s’annule plus : un problème après la remise se traite par une réclamation.":
+    "A delivered order can no longer be cancelled: a problem after the hand-over is handled through a claim.",
+  "Cette commande est déjà annulée.": "This order is already cancelled.",
+  "Indiquez ce qui a été contrôlé.": "Enter what was checked.",
+  "Seul le véhicule d’une commande annulée se remet en vente ici.": "Only the vehicle of a cancelled order is put back on sale here.",
+  "Ce véhicule fait l’objet d’une autre commande.": "This vehicle is the subject of another order.",
+  "Ce véhicule n’est plus marqué vendu. Rechargez la page.": "This vehicle is no longer marked as sold. Reload the page.",
+  "Cette commande est annulée : sa livraison est arrêtée.": "This order is cancelled: its delivery is stopped.",
+  "Cette réclamation a changé entre-temps. Rechargez la page.": "This claim has changed in the meantime. Reload the page.",
+  "Une réclamation est déjà en cours sur cette commande : ajoutez-y votre message.":
+    "A claim is already open on this order: add your message to it.",
+  "Écrivez un message ou joignez un fichier.": "Write a message or attach a file.",
+  "Choisissez le motif de la réclamation.": "Choose the reason for the claim.",
+  "Décrivez le problème.": "Describe the problem.",
+  "Une réclamation porte sur une commande payée. Pour une question avant le paiement, écrivez à notre équipe.":
+    "A claim concerns a paid order. For a question before payment, write to our team.",
+  "Choisissez à qui s’adresse le message.": "Choose who the message is for.",
+  "Cette réclamation est close : elle ne reçoit plus de message.": "This claim is closed: it no longer takes messages.",
+  "Cette réclamation est close.": "This claim is closed.",
+  "Choisissez à qui poser la question.": "Choose whom to ask.",
+  "Écrivez la question.": "Write the question.",
+  "Décrivez la résolution proposée.": "Describe the proposed resolution.",
+  "Indiquez le motif de la clôture.": "Enter the reason for closing.",
+  "Cette réclamation est déjà close.": "This claim is already closed.",
+  "Ce remboursement a changé entre-temps. Rechargez la page.": "This refund has changed in the meantime. Reload the page.",
+  "Indiquez un montant positif.": "Enter a positive amount.",
+  "Indiquez le motif du remboursement.": "Enter the reason for the refund.",
+  "Aucun paiement confirmé sur cette commande : il n’y a rien à rembourser.": "No confirmed payment on this order: there is nothing to refund.",
+  "Ce montant dépasse ce qui reste remboursable sur ce paiement.": "This amount exceeds what remains refundable on this payment.",
+  "Ce paiement est déjà entièrement remboursé ou en cours de remboursement.": "This payment is already fully refunded or being refunded.",
+  "Cette réclamation ne porte pas sur cette commande.": "This claim does not concern this order.",
+  "Indiquez ce qui a échoué.": "Enter what failed.",
+  "Indiquez la référence du transfert (3 à 80 lettres, chiffres, point, tiret ou barre oblique).":
+    "Enter the transfer reference (3 to 80 letters, digits, dots, hyphens or slashes).",
+  "Joignez la preuve du transfert.": "Attach the proof of the transfer.",
+  "Ce remboursement est déjà exécuté, avec un autre transfert.": "This refund is already executed, with another transfer.",
+  "Seul un remboursement approuvé s’exécute.": "Only an approved refund is executed.",
+  "Le montant envoyé doit être égal au montant approuvé. Sinon, enregistrez un échec, retirez ce remboursement et demandez-en un nouveau.":
+    "The amount sent must equal the approved amount. Otherwise, record a failure, withdraw this refund and request a new one.",
+  "Cette référence de transfert est déjà enregistrée pour un autre remboursement.": "This transfer reference is already recorded for another refund.",
+  "Ce remboursement n’est pas exécuté.": "This refund is not executed.",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */
 const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = [
+  {
+    french: /^Remboursement (\S+) : part de la vente moins la commission rendue, au prorata\.$/,
+    english: (reference) => `Refund ${reference}: share of the sale less the commission given back, pro rata.`,
+  },
   {
     french: /^Trop de tentatives\. Veuillez réessayer dans (\d+) minutes?\.$/,
     english: (minutes) => `Too many attempts. Please try again in ${minutes} minute${minutes === "1" ? "" : "s"}.`,

@@ -1,6 +1,17 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 5 décembre 2026 (lot 18 écrit et testé, pas encore vu au navigateur ; BD-04 tranchée en partie le même jour).
+Dernière mise à jour : 6 décembre 2026 (lot 19 écrit et testé, pas encore vu au navigateur ; BD-06 tranchée le même jour).
+
+## État au 6 décembre 2026 — lot 19
+
+Seule l’équipe annule une commande payée, jusqu’à la remise ; le véhicule reste vendu jusqu’à sa
+remise en vente après contrôle. Le client ouvre une réclamation sur une commande payée et échange
+avec l’équipe ; le vendeur aussi, sur son propre canal ; l’équipe laisse des notes internes, pose
+des questions, propose une résolution et clôt. Un remboursement est demandé, vérifié, approuvé,
+puis enregistré avec la référence et la preuve du transfert ; le client ne lit « Remboursé »
+qu’après. La part du vendeur est retirée au prorata, commission rendue comprise ; déjà reversée,
+elle se déduit des reversements suivants avec une alerte à l’équipe (BD-06). Détail dans le
+journal (« Prompt 19 »).
 
 ## État au 5 décembre 2026 — lot 18
 
@@ -213,7 +224,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 16 | Commissions et écritures vendeurs | 15 | BD-01 | BD-01 tranchée en partie le 3 décembre 2026 (base, frais, moment, arrondi) ; écrit, testé et vu au navigateur le même jour ; taux à saisir par l'équipe sur chaque base ; exceptions par vendeur ouvertes |
 | 17 | Reversements aux vendeurs | 16 | BD-02 | BD-02 tranchée en partie le 5 décembre 2026 (déclencheur, validation, sommes dues) ; écrit, testé et vu au navigateur le même jour ; délai et retenue ouverts ; livraison saisie à la main en attendant le lot 18 |
 | 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | BD-04 tranchée en partie le 5 décembre 2026 (pas d’importation, preuve, paiement complet, frais inchangés) ; écrit et testé le même jour ; écrans pas encore vus au navigateur ; assurance et responsabilités ouvertes |
-| 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | Bloqué par décisions |
+| 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | BD-06 tranchée le 6 décembre 2026 (annulation par l’équipe avant remise, commission au prorata, somme déjà reversée déduite des suivants, montant rendu net) ; écrit et testé le même jour ; écrans pas encore vus au navigateur |
 | 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | Bloqué par décisions |
 | 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | Non démarré |
 | 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Non démarré |
@@ -259,6 +270,69 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 6 décembre 2026 — Prompt 19, annulations, litiges et remboursements
+
+**Décisions du porteur, prises le 6 décembre 2026** (BD-06 et PR-14, détail dans
+`business-decisions.md`) : seule l’équipe annule une commande payée, jusqu’à la remise ; après
+la remise, seulement un remboursement à la suite d’une réclamation ; commission rendue au
+prorata ; une somme déjà reversée devient une ligne négative déduite des reversements suivants,
+avec une alerte, jamais un prélèvement ; aucun frais retenu sur un remboursement.
+
+**Changements**
+
+- Migration `20261206090000_after_sales` : canal des messages (`claim_channel`), table
+  `claim_messages` (auteur vérifié par canal, messages permanents), partie attendue d’une
+  réclamation, une seule réclamation en cours par commande, états de la réclamation et du
+  remboursement, preuve du transfert (écrite une fois), ligne de remboursement au compte du
+  vendeur seulement après l’exécution, annulation d’une commande « En livraison ». Règles nommées
+  dans les tests de schéma.
+- Ventes : `cancelOrder` annule aussi une commande payée (confirmée, en préparation ou en
+  livraison) sans libérer le véhicule ; refus pour une commande livrée ;
+  `releaseVehicleAfterCheck` remet en vente le véhicule d’une commande annulée, avec le contrôle
+  noté ; une livraison d’une commande annulée est arrêtée.
+- Finance : `recordRefundShare` (une ligne `REFUND`, part nette au prorata, arrondie à la moitié
+  vers le haut) et `isSalePaidOut` ; les lignes d’une vente avec un remboursement en cours, ou
+  annulée sans être entièrement remboursée, restent hors reversement (nouveaux états
+  « Remboursement en cours » et « Vente annulée, remboursement à terminer »).
+- Nouveau module `src/modules/aftersales` : réclamations (ouverture par le client vérifié d’une
+  commande payée, messages par canal, question à une partie, examen, résolution, clôture) ;
+  remboursements (demande idempotente, vérification, approbation, échec noté au journal, retrait,
+  exécution du montant approuvé avec référence et preuve) ; e-mails (fr/en) au client et au
+  vendeur, notifications aux administrateurs (réclamation ouverte, réponse d’une partie,
+  remboursement après reversement).
+- Fichiers : une pièce jointe de réclamation est lisible par la partie de son canal ; la preuve
+  d’un remboursement, par le client.
+- Client : `/compte/reclamations` et `/compte/reclamations/<référence>` (fil, réponse avec
+  fichier) ; panneau « Réclamation » et liste des remboursements sur la page de commande.
+- Vendeur : `/vendeur/reclamations` et sa page de détail (son canal seulement, sans contact du
+  client ni remboursement).
+- Équipe : `/admin/reclamations` (filtre par état) et sa page (tous les canaux, note interne,
+  question, résolution, clôture, remboursements et demande) ; `/admin/remboursements` et sa page
+  (étapes, échec, envoi, part du vendeur) ; page de commande : annulation d’une commande payée,
+  remboursements et demande, remise en vente après contrôle ; formulaires de livraison masqués
+  pour une commande annulée. Entrées de menu ouvertes.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 1002 tests réussis, 62 fichiers |
+| Nouveaux tests | 12 d’intégration (annulation sans paiement ; annulation après paiement, remise en vente et remboursement total ; commande livrée ; remboursement partiel au prorata et plafond ; rejeu idempotent ; exécution, échec et preuve ; retrait ; sommes bloquées ; remboursement après reversement avec alerte ; réclamation sur commande payée ; canaux et fichiers ; parcours complet avec e-mails) et 12 de schéma |
+
+**Pas encore vu au navigateur** : même raison qu’au lot 18 (identifiants de test non lus en mode
+automatique).
+
+**Limites**
+
+- Les notifications aux administrateurs sont écrites en base ; aucun écran ne les affiche encore.
+- Un seul paiement par commande (BD-03) : un remboursement porte sur ce paiement.
+- Aucun avoir ni justificatif de remboursement généré (BD-10, lot 20).
+- En développement, la migration a été corrigée après son application (règle d’écriture unique
+  des remboursements) : la correction a été appliquée à la main à `marketplace_dev` et à la base
+  de test, avec la nouvelle empreinte.
+
+**Prochaine étape** : lot 20, documents.
 
 ### 5 décembre 2026 — Prompt 18, enlèvement, transport et livraison
 

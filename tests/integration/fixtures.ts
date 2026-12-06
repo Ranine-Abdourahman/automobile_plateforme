@@ -332,6 +332,23 @@ export function refundData(
   };
 }
 
+/** A refund already sent: approved, then executed with its transfer reference (lot 19). */
+export function executedRefundData(
+  payment: Payment,
+  adminId: string,
+  overrides: Partial<Prisma.RefundUncheckedCreateInput> = {},
+): Prisma.RefundUncheckedCreateInput {
+  return refundData(payment, adminId, {
+    status: "EXECUTED",
+    approvedById: adminId,
+    approvedAt: new Date(),
+    executedById: adminId,
+    executedAt: new Date(),
+    executionReference: `REMB-${next()}`,
+    ...overrides,
+  });
+}
+
 /** The gross amount of a sale, credited to the seller's account. */
 export async function createSaleEntry(
   sale: SaleFixture,

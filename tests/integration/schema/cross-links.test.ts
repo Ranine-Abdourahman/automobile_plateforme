@@ -18,6 +18,7 @@ import {
   createStoredFile,
   createVehicle,
   orderData,
+  executedRefundData,
   refundData,
   violation,
 } from "../fixtures";
@@ -52,7 +53,7 @@ async function commissionSnapshot(sale: SaleFixture) {
 }
 
 async function refundOf(sale: SaleFixture) {
-  return db.refund.create({ data: refundData(await createConfirmedPayment(sale), sale.admin.id) });
+  return db.refund.create({ data: executedRefundData(await createConfirmedPayment(sale), sale.admin.id) });
 }
 
 async function claimOf(sale: SaleFixture) {

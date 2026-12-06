@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdministrator } from "@/app/_auth/session";
+import { RefundList, moneyOf } from "@/app/_commerce/claim-view";
 import { DeliveryStatusBadge } from "@/app/_commerce/delivery-view";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
 import { PaymentSummary } from "@/app/_commerce/payment-view";
@@ -9,20 +11,26 @@ import { fill, getI18n } from "@/app/_i18n/locale";
 import { translateServerMessage } from "@/app/_i18n/server-messages";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
 import { ActionButton, TextActionForm } from "@/app/_ui/action-button";
+import { FieldsForm } from "@/app/_ui/fields-form";
 import { formatPrice, formatRate } from "@/app/_ui/format";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
 import { getOrderCommission } from "@/modules/finance";
 import { getOrderForAdmin } from "@/modules/sales";
-import { cancelOrderAction, confirmPaymentAction, rejectPaymentAction } from "./actions";
+import { requestRefundAction } from "../../reclamations/actions";
+import { cancelOrderAction, confirmPaymentAction, rejectPaymentAction, releaseVehicleAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
   return { title: t.admin.ordersAdmin.title };
 }
 
-/** One order for the team (lot 14): what it froze, its history, and its cancellation while it waits. */
+/**
+ * One order for the team (lot 14): what it froze, its history and its
+ * cancellation; its payment (lot 15), its delivery (lot 18); its refunds, the
+ * cancellation of a paid order and the return of its vehicle to sale (lot 19).
+ */
 export default async function AdminOrderPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireAdministrator();
   const { reference } = await params;
@@ -36,7 +44,16 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
   }
   const words = t.admin.ordersAdmin;
   const common = { pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix };
-  const cancellable = order.status === "AWAITING_CONFIRMATION" || order.status === "AWAITING_PAYMENT";
+  const waiting = order.status === "AWAITING_CONFIRMATION" || order.status === "AWAITING_PAYMENT";
+  const paidCancellable = order.status === "CONFIRMED" || order.status === "PREPARING" || order.status === "IN_DELIVERY";
+  const cancellable = waiting || paidCancellable;
+  const confirmed = order.payments.filter((payment) => payment.status === "CONFIRMED");
+  const refunds = confirmed.flatMap((payment) => payment.refunds);
+  const refundable = confirmed.reduce(
+    (sum, payment) => sum + payment.amountMinor - payment.refunds.filter((refund) => refund.status !== "REJECTED").reduce((total, refund) => total + refund.amountMinor, 0n),
+    0n,
+  );
+  const refundWords = t.admin.refundsAdmin;
   const commission = await getOrderCommission(principal, order.id);
   const money = (amountMinor: bigint) => formatPrice({ amountMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
@@ -90,6 +107,32 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
           </div>
         )}
       </Panel>
+
+      {confirmed.length > 0 && (
+        <Panel id="remboursements" title={words.refundsTitle}>
+          {refunds.length > 0 && <RefundList refunds={refunds} money={moneyOf(order, locale)} locale={locale} t={t} team link={(refund) => `/admin/remboursements/${refund}`} />}
+          <section className="flex flex-col gap-3 border-t border-line pt-4">
+            <h3 className="font-bold">{refundWords.requestTitle}</h3>
+            {refundable > 0n ? (
+              <>
+                <p className="text-sm text-ink-soft">{fill(refundWords.requestLead, { amount: money(refundable) })}</p>
+                <FieldsForm
+                  action={requestRefundAction.bind(null, order.reference, null, randomUUID())}
+                  fields={[
+                    { name: "amount", label: refundWords.amount, hint: refundWords.amountHint, inputMode: "decimal", maxLength: 24 },
+                    { name: "reason", label: refundWords.reason, kind: "textarea", maxLength: 2000, width: "full" },
+                  ]}
+                  submitLabel={refundWords.request}
+                  confirm={{ title: refundWords.requestConfirmTitle, body: refundWords.requestConfirmBody, confirmLabel: refundWords.request }}
+                  words={common}
+                />
+              </>
+            ) : (
+              <p className="text-sm">{refundWords.nothingRefundable}</p>
+            )}
+          </section>
+        </Panel>
+      )}
 
       {(order.delivery || order.status === "CONFIRMED") && (
         <Panel id="livraison" title={t.deliveries.panelTitle}>
@@ -155,14 +198,29 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
 
       {cancellable && (
         <Panel id="annulation" title={words.cancelTitle}>
-          <p className="text-sm text-ink-soft">{words.cancelLead}</p>
+          <p className="text-sm text-ink-soft">{paidCancellable ? words.cancelPaidLead : words.cancelLead}</p>
           <TextActionForm
             action={cancelOrderAction.bind(null, order.reference)}
             label={words.cancelLabel}
             submitLabel={words.cancel}
             tone="secondary"
             rows={2}
-            confirm={{ title: words.cancelConfirmTitle, body: words.cancelConfirmBody, confirmLabel: words.cancelConfirm }}
+            confirm={{ title: words.cancelConfirmTitle, body: paidCancellable ? words.cancelPaidConfirmBody : words.cancelConfirmBody, confirmLabel: words.cancelConfirm }}
+            words={common}
+          />
+        </Panel>
+      )}
+
+      {order.status === "CANCELLED" && order.vehicle.commercialStatus === "SOLD" && (
+        <Panel id="remise-en-vente" title={words.releaseTitle}>
+          <p className="text-sm text-ink-soft">{words.releaseLead}</p>
+          <TextActionForm
+            action={releaseVehicleAction.bind(null, order.reference)}
+            label={words.releaseLabel}
+            submitLabel={words.release}
+            tone="secondary"
+            rows={2}
+            confirm={{ title: words.releaseConfirmTitle, body: words.releaseConfirmBody, confirmLabel: words.release }}
             words={common}
           />
         </Panel>

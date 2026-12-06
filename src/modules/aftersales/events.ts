@@ -1,0 +1,144 @@
+import { getDb } from "@/core/db/client";
+import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
+import type { MailTransport } from "@/core/mail/mail-transport";
+import { CLAIM_EVENTS, NOTIFICATION_CLAIM_ANSWERED, NOTIFICATION_CLAIM_OPENED } from "./claims";
+import { NOTIFICATION_REFUND_AFTER_PAYOUT, REFUND_EVENTS } from "./refunds";
+
+type Person = { fullName: string; locale: string | null };
+type Kind = "claimOpened" | "teamMessage" | "claimResolved" | "claimClosed" | "sellerResolved" | "refundExecuted";
+
+/**
+ * The e-mails of claims and refunds (lot 19), in the language of each account.
+ * No amount and no text of the other party: the pages have them.
+ */
+export function afterSalesMessage(kind: Kind, person: Person, details: { reference: string; orderReference: string; link: string; text?: string | null }): { subject: string; text: string } {
+  const { reference, orderReference, link } = details;
+  const extra = details.text ? `\n\n${details.text}` : "";
+  if (person.locale === "en") {
+    const hello = `Hello ${person.fullName},\n\n`;
+    return {
+      claimOpened: { subject: `Claim ${reference} received`, text: `${hello}Your claim ${reference} about order ${orderReference} is recorded. Our team examines it and answers you in your customer space.\n\n${link}` },
+      teamMessage: { subject: `Claim ${reference}: a message from our team`, text: `${hello}Our team wrote to you about claim ${reference} (order ${orderReference}).${extra}\n\nAnswer from your space:\n${link}` },
+      claimResolved: { subject: `Claim ${reference}: proposed resolution`, text: `${hello}Our team proposes a resolution for claim ${reference}.${extra}\n\nIf it does not suit you, answer from your space:\n${link}` },
+      claimClosed: { subject: `Claim ${reference} closed`, text: `${hello}Claim ${reference} about order ${orderReference} is closed.${extra}\n\n${link}` },
+      sellerResolved: { subject: `Claim ${reference} on sale ${orderReference}: resolution`, text: `${hello}Our team proposed a resolution for claim ${reference} on your sale ${orderReference}.\n\n${link}` },
+      refundExecuted: { subject: `Order ${orderReference}: refund sent`, text: `${hello}Our team sent refund ${reference} for your order ${orderReference}. Its amount and reference are on your order page.\n\n${link}` },
+    }[kind];
+  }
+  const bonjour = `Bonjour ${person.fullName},\n\n`;
+  return {
+    claimOpened: {
+      subject: `Réclamation ${reference} reçue`,
+      text: `${bonjour}Votre réclamation ${reference} sur la commande ${orderReference} est enregistrée. Notre équipe l’examine et vous répond dans votre espace client.\n\n${link}`,
+    },
+    teamMessage: {
+      subject: `Réclamation ${reference} : un message de notre équipe`,
+      text: `${bonjour}Notre équipe vous a écrit au sujet de la réclamation ${reference} (commande ${orderReference}).${extra}\n\nRépondez depuis votre espace :\n${link}`,
+    },
+    claimResolved: {
+      subject: `Réclamation ${reference} : résolution proposée`,
+      text: `${bonjour}Notre équipe propose une résolution pour la réclamation ${reference}.${extra}\n\nSi elle ne vous convient pas, répondez depuis votre espace :\n${link}`,
+    },
+    claimClosed: { subject: `Réclamation ${reference} close`, text: `${bonjour}La réclamation ${reference} sur la commande ${orderReference} est close.${extra}\n\n${link}` },
+    sellerResolved: {
+      subject: `Réclamation ${reference} sur la vente ${orderReference} : résolution`,
+      text: `${bonjour}Notre équipe a proposé une résolution pour la réclamation ${reference} sur votre vente ${orderReference}.\n\n${link}`,
+    },
+    refundExecuted: {
+      subject: `Commande ${orderReference} : remboursement envoyé`,
+      text: `${bonjour}Notre équipe a envoyé le remboursement ${reference} de votre commande ${orderReference}. Son montant et sa référence figurent sur la page de votre commande.\n\n${link}`,
+    },
+  }[kind];
+}
+
+function field(event: OutboxEventEnvelope, name: string): string {
+  const value = (event.payload as Record<string, unknown>)[name];
+  if (typeof value !== "string") throw new Error(`Event ${event.id} carries no ${name}.`);
+  return value;
+}
+
+export function afterSalesEventHandlers(dependencies: { mail: MailTransport; baseUrl?: string }): Record<string, OutboxHandler> {
+  const url = (path: string) => new URL(path, dependencies.baseUrl ?? "http://localhost:3000").toString();
+  const loadClaim = (claimId: string) =>
+    getDb().claim.findUniqueOrThrow({
+      where: { id: claimId },
+      select: {
+        id: true,
+        reference: true,
+        resolution: true,
+        closureReason: true,
+        order: {
+          select: {
+            reference: true,
+            customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } },
+            sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { email: true, fullName: true, locale: true } } } },
+          },
+        },
+      },
+    });
+  type Claim = Awaited<ReturnType<typeof loadClaim>>;
+  const toCustomer = async (claim: Claim, kind: Kind, text?: string | null) => {
+    const person = claim.order.customer.user;
+    const details = { reference: claim.reference, orderReference: claim.order.reference, link: url(`/compte/reclamations/${claim.reference}`), text };
+    await dependencies.mail.send({ to: person.email, ...afterSalesMessage(kind, person, details) });
+  };
+  const toSeller = async (claim: Claim, kind: Kind, text?: string | null) => {
+    for (const member of claim.order.sellerCompany.members) {
+      const details = { reference: claim.reference, orderReference: claim.order.reference, link: url(`/vendeur/reclamations/${claim.reference}`), text };
+      await dependencies.mail.send({ to: member.email, ...afterSalesMessage(kind, member, details) });
+    }
+  };
+  const notifyAdmins = async (type: string, params: Record<string, string>, dedupeKey: string) => {
+    const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
+    await getDb().notification.createMany({ data: admins.map((admin) => ({ recipientId: admin.id, type, params, dedupeKey })), skipDuplicates: true });
+  };
+
+  return {
+    async [CLAIM_EVENTS.opened](event) {
+      const claim = await loadClaim(field(event, "claimId"));
+      await notifyAdmins(NOTIFICATION_CLAIM_OPENED, { claimReference: claim.reference, orderReference: claim.order.reference }, `${NOTIFICATION_CLAIM_OPENED}:${claim.id}`);
+      await toCustomer(claim, "claimOpened");
+    },
+    async [CLAIM_EVENTS.message](event) {
+      const message = await getDb().claimMessage.findUniqueOrThrow({
+        where: { id: field(event, "messageId") },
+        select: { id: true, claimId: true, channel: true, body: true, author: { select: { role: true } } },
+      });
+      const claim = await loadClaim(message.claimId);
+      if (message.author.role !== "ADMIN") {
+        await notifyAdmins(NOTIFICATION_CLAIM_ANSWERED, { claimReference: claim.reference, channel: message.channel }, `${NOTIFICATION_CLAIM_ANSWERED}:${message.id}`);
+        return;
+      }
+      // A note of the team to a party: that party is told, with the text.
+      if (message.channel === "CUSTOMER") await toCustomer(claim, "teamMessage", message.body);
+      if (message.channel === "SELLER") await toSeller(claim, "teamMessage", message.body);
+    },
+    async [CLAIM_EVENTS.updated](event) {
+      const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { toStatus: true } });
+      const claim = await loadClaim(field(event, "claimId"));
+      if (transition.toStatus === "RESOLVED") {
+        await toCustomer(claim, "claimResolved", claim.resolution);
+        await toSeller(claim, "sellerResolved");
+      }
+      if (transition.toStatus === "CLOSED") await toCustomer(claim, "claimClosed", claim.closureReason);
+    },
+    async [REFUND_EVENTS.executed](event) {
+      const refund = await getDb().refund.findUniqueOrThrow({
+        where: { id: field(event, "refundId") },
+        select: { id: true, reference: true, payment: { select: { order: { select: { reference: true, customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } } } } } } },
+      });
+      const order = refund.payment.order;
+      const person = order.customer.user;
+      const details = { reference: refund.reference, orderReference: order.reference, link: url(`/compte/commandes/${order.reference}`) };
+      await dependencies.mail.send({ to: person.email, ...afterSalesMessage("refundExecuted", person, details) });
+      // The sale was already paid to the seller: the team has a sum to recover from the next payouts (BD-06).
+      if ((event.payload as Record<string, unknown>).sellerPaidOut === true && field(event, "sellerShareMinor") !== "0") {
+        await notifyAdmins(
+          NOTIFICATION_REFUND_AFTER_PAYOUT,
+          { refundReference: refund.reference, orderReference: order.reference, sellerShareMinor: field(event, "sellerShareMinor") },
+          `${NOTIFICATION_REFUND_AFTER_PAYOUT}:${refund.id}`,
+        );
+      }
+    },
+  };
+}

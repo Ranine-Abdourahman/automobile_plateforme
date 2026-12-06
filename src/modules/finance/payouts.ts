@@ -10,17 +10,20 @@ import { parseDecimalAmount } from "@/core/money/money";
 import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/references/public-reference";
 import { createObjectStorage } from "@/core/storage";
 import { type ProofFormat, checkProofFile } from "@/core/storage/proof-file";
-import type { ClaimStatus, PayoutStatus } from "@/generated/prisma/client";
+import type { ClaimStatus, PayoutStatus, RefundStatus } from "@/generated/prisma/client";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 
 /**
  * Payouts to sellers (lot 17, decision BD-02 of 5 December 2026).
  *
- * When a sum is payable: the sale line of an order becomes eligible once its
- * delivery is delivered (lot 18) and no claim of that order is still open
- * (any claim not resolved nor closed blocks). Sums owed BY the seller
- * (negative lines) and lines about no order are deducted at once: a refund
- * after a payout lowers the next payouts, nothing is taken from the seller
+ * When a sum is payable: the lines of a sale (the sale, its commission and
+ * the seller's share of its refunds) become eligible together once its
+ * delivery is delivered (lot 18), no claim of that order is still open (any
+ * claim not resolved nor closed blocks) and no refund of it is in progress
+ * (lot 19). A cancelled sale is settled once every sum received is refunded:
+ * its lines then cancel each other out. Other sums owed BY the seller and
+ * lines about no order are deducted at once: a refund executed after a payout
+ * lowers the next payouts (BD-06), nothing is taken from the seller
  * automatically.
  *
  * The cycle of a payout, for one seller and one currency: prepared (ELIGIBLE),
@@ -34,6 +37,7 @@ import { type Principal, assertAdministrator, assertCan } from "@/modules/identi
  */
 
 const OPEN_CLAIMS: ClaimStatus[] = ["OPEN", "IN_REVIEW", "AWAITING_REPLY"];
+const REFUNDS_IN_PROGRESS: RefundStatus[] = ["REQUESTED", "IN_REVIEW", "APPROVED"];
 const REFERENCE_TEXT = /^[A-Za-z0-9][A-Za-z0-9._/-]{2,79}$/;
 
 export const PAYOUT_EVENTS = {
@@ -41,7 +45,7 @@ export const PAYOUT_EVENTS = {
   failed: "finance.payout.failed",
 } as const;
 
-export type LineState = "eligible" | "awaiting_delivery" | "open_claim";
+export type LineState = "eligible" | "awaiting_delivery" | "open_claim" | "refund_in_progress" | "cancelled";
 
 const OPEN_LINE_SELECT = {
   id: true,
@@ -53,8 +57,10 @@ const OPEN_LINE_SELECT = {
   order: {
     select: {
       reference: true,
+      status: true,
       delivery: { select: { status: true, deliveredAt: true } },
       claims: { where: { status: { in: OPEN_CLAIMS } }, select: { id: true } },
+      payments: { where: { status: "CONFIRMED" }, select: { amountMinor: true, refunds: { select: { status: true, amountMinor: true } } } },
     },
   },
 } as const;
@@ -62,18 +68,31 @@ const OPEN_LINE_SELECT = {
 type OpenLine = {
   entryType: string;
   amountMinor: bigint;
-  order: { delivery: { status: string } | null; claims: { id: string }[] } | null;
+  order: {
+    status: string;
+    delivery: { status: string } | null;
+    claims: { id: string }[];
+    payments: { amountMinor: bigint; refunds: { status: string; amountMinor: bigint }[] }[];
+  } | null;
 };
 
 /**
- * Whether a line not yet in a payout may be paid now, and if not, why. A sale
- * and its commission wait together for the delivery and the end of the
- * claims; any other sum the seller owes is deducted at once (BD-02).
+ * Whether a line not yet in a payout may be paid now, and if not, why. A sale,
+ * its commission and its refunds wait together for the delivery, the end of
+ * the claims and of the refunds in progress; any other sum the seller owes is
+ * deducted at once (BD-02).
  */
 export function lineState(line: OpenLine): LineState {
-  const followsSale = line.entryType === "SALE" || line.entryType === "COMMISSION";
+  const followsSale = line.entryType === "SALE" || line.entryType === "COMMISSION" || line.entryType === "REFUND";
   if (!line.order || (!followsSale && line.amountMinor < 0n)) return "eligible";
+  const refunds = line.order.payments.flatMap((payment) => payment.refunds);
+  if (refunds.some((refund) => REFUNDS_IN_PROGRESS.includes(refund.status as RefundStatus))) return "refund_in_progress";
   if (line.order.claims.length > 0) return "open_claim";
+  if (line.order.status === "CANCELLED") {
+    const received = line.order.payments.reduce((sum, payment) => sum + payment.amountMinor, 0n);
+    const refunded = refunds.filter((refund) => refund.status === "EXECUTED").reduce((sum, refund) => sum + refund.amountMinor, 0n);
+    return refunded >= received ? "eligible" : "cancelled";
+  }
   return line.order.delivery?.status === "DELIVERED" ? "eligible" : "awaiting_delivery";
 }
 

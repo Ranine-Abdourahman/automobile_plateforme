@@ -27,6 +27,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *   - a file of a delivery step, by the customer of the order; the state of
  *     the unit at collection, by its seller too;
  *   - the proof of a payout and the media of a listing, by their seller;
+ *   - a file sent in a claim, by the party of its channel (the customer, or
+ *     the members of the seller); an internal note's file, by the team only;
+ *   - the proof of a refund, by the customer of the order;
  *   - everything, by an administrator who passed the second factor.
  *
  * In every other case the file does not exist for the caller: the answer for
@@ -49,6 +52,8 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
       paymentProofs: { select: { order: { select: { customerId: true } } } },
       deliveryProofs: { select: { order: { select: { customerId: true } } } },
       payoutProofs: { select: { sellerCompanyId: true } },
+      claimMessageAttachments: { select: { channel: true, claim: { select: { order: { select: { customerId: true, sellerCompanyId: true } } } } } },
+      refundProofs: { select: { payment: { select: { order: { select: { customerId: true } } } } } },
       deliveryEventAttachments: { select: { status: true, delivery: { select: { order: { select: { customerId: true, sellerCompanyId: true } } } } } },
       listingMedia: {
         select: {
@@ -87,12 +92,15 @@ export async function authorizeFileRead(principal: Principal, fileId: string): P
     ...file.paymentProofs.map((payment) => payment.order.customerId),
     ...file.deliveryProofs.map((delivery) => delivery.order.customerId),
     ...file.deliveryEventAttachments.map((event) => event.delivery.order.customerId),
+    ...file.claimMessageAttachments.filter((message) => message.channel === "CUSTOMER").map((message) => message.claim.order.customerId),
+    ...file.refundProofs.map((refund) => refund.payment.order.customerId),
   ];
   const sellerCompanyIds = [
     file.document?.sellerCompanyId,
     ...file.payoutProofs.map((payout) => payout.sellerCompanyId),
     ...file.deliveryEventAttachments.filter((event) => event.status === "COLLECTED").map((event) => event.delivery.order.sellerCompanyId),
     ...file.listingMedia.map((media) => media.revision.vehicle.sellerCompanyId),
+    ...file.claimMessageAttachments.filter((message) => message.channel === "SELLER").map((message) => message.claim.order.sellerCompanyId),
   ];
 
   const allowed =

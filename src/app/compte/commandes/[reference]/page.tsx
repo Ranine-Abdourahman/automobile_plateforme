@@ -2,17 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCustomer } from "@/app/_auth/session";
+import { ClaimStatusBadge, RefundList, moneyOf } from "@/app/_commerce/claim-view";
 import { DeliveryHistory, DeliverySummary } from "@/app/_commerce/delivery-view";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
 import { PaymentSummary } from "@/app/_commerce/payment-view";
 import { fill, getI18n, pickLabel } from "@/app/_i18n/locale";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
+import { FieldsForm } from "@/app/_ui/fields-form";
 import { formatPrice } from "@/app/_ui/format";
 import { Icon } from "@/app/_ui/icons";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
+import { CLAIM_REASONS, listOwnClaims } from "@/modules/aftersales";
 import { getCustomerDelivery, getOwnOrder, listActivePaymentMethods } from "@/modules/sales";
+import { openClaimAction } from "../../reclamations/actions";
 import { declarePaymentAction } from "../../actions";
 import { PaymentForm } from "./payment-form";
 
@@ -23,8 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One order of the customer (lots 14 and 15): its state, the end of the hold,
- * its payment (declared, being checked, received), its delivery (lot 18) and
- * what it froze.
+ * its payment (declared, being checked, received) and its refunds, its
+ * delivery (lot 18), its claim (lot 19) and what it froze.
  */
 export default async function CustomerOrderPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireCustomer();
@@ -41,6 +45,10 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const canDeclare = order.status === "AWAITING_PAYMENT" && !order.livePayment;
   const methods = canDeclare ? await listActivePaymentMethods() : [];
   const delivery = await getCustomerDelivery(principal, order.reference);
+  const claims = order.receivedMinor > 0n ? (await listOwnClaims(principal)).filter((claim) => claim.order.reference === order.reference) : [];
+  const currentClaim = claims.find((claim) => claim.status !== "CLOSED");
+  const refunds = order.payments.flatMap((payment) => payment.refunds);
+  const common = { pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix };
   const amount = formatPrice({ amountMinor: order.dueMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
   return (
@@ -67,6 +75,12 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
 
       <Panel id="paiement" title={t.payments.title}>
         <PaymentSummary order={order} locale={locale} t={t} />
+        {refunds.some((refund) => refund.status !== "REJECTED") && (
+          <section className="flex flex-col gap-2 border-t border-line pt-4">
+            <h3 className="font-bold">{t.refunds.title}</h3>
+            <RefundList refunds={refunds} money={moneyOf(order, locale)} locale={locale} t={t} />
+          </section>
+        )}
         {canDeclare && (
           <section className="flex flex-col gap-3 border-t border-line pt-4">
             <h3 className="font-bold">{t.payments.howTitle}</h3>
@@ -114,6 +128,52 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
             </>
           ) : (
             <p className="text-sm">{t.deliveries.notOpen}</p>
+          )}
+        </Panel>
+      )}
+
+      {order.receivedMinor > 0n && (
+        <Panel id="reclamation" title={t.claims.panelTitle}>
+          {currentClaim ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <ClaimStatusBadge status={currentClaim.status} t={t} />
+              <span className="font-mono text-xs">{currentClaim.reference}</span>
+              <Link href={`/compte/reclamations/${currentClaim.reference}`} className="text-link text-sm">
+                {t.claims.see}
+              </Link>
+            </div>
+          ) : (
+            <section className="flex flex-col gap-3">
+              <h3 className="font-bold">{t.claims.openTitle}</h3>
+              <p className="text-sm text-ink-soft">{t.claims.openLead}</p>
+              <FieldsForm
+                action={openClaimAction.bind(null, order.reference)}
+                fields={[
+                  { name: "reason", label: t.claims.reason, kind: "select", options: CLAIM_REASONS.map((value) => ({ value, label: t.claims.reasons[value] })) },
+                  { name: "description", label: t.claims.description, kind: "textarea", maxLength: 4000, width: "full" },
+                  { name: "attachment", label: t.claims.attachment, hint: t.claims.attachmentHint, kind: "file", accept: "image/jpeg,image/png,application/pdf" },
+                ]}
+                submitLabel={t.claims.open}
+                words={common}
+              />
+            </section>
+          )}
+          {claims.some((claim) => claim.status === "CLOSED") && (
+            <section className="flex flex-col gap-2 border-t border-line pt-4">
+              <h3 className="font-bold">{t.claims.previous}</h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {claims
+                  .filter((claim) => claim.status === "CLOSED")
+                  .map((claim) => (
+                    <li key={claim.reference}>
+                      <Link href={`/compte/reclamations/${claim.reference}`} className="text-link font-mono">
+                        {claim.reference}
+                      </Link>{" "}
+                      · {fill(t.claims.openedOn, { date: formatDateTime(claim.createdAt, locale) })}
+                    </li>
+                  ))}
+              </ul>
+            </section>
           )}
         </Panel>
       )}

@@ -331,10 +331,18 @@ export async function expireOrderHolds(now: Date = new Date()): Promise<{ expire
   return { expired, keptForPayment };
 }
 
+/** A paid order the team may still cancel: the unit is not handed over yet (BD-06). */
+const PAID_CANCELLABLE: OrderStatus[] = ["CONFIRMED", "PREPARING", "IN_DELIVERY"];
+
 /**
- * The team cancels an order before its confirmation, with a reason told to
- * the customer; the unit is released. Later states involve payments and
- * refunds (lots 15 and 19).
+ * The team cancels an order, with a reason told to the customer.
+ *
+ * Before its payment, the unit is released at once (lot 14). After it, and
+ * until the hand-over (decision BD-06 of 6 December 2026), the order ends but
+ * nothing else moves: the money is returned by a refund, a separate operation
+ * (lot 19), and the unit stays sold until the team has checked it and puts it
+ * back on sale (`releaseVehicleAfterCheck`). A delivered order is not
+ * cancelled: a problem after the hand-over is a claim.
  */
 export async function cancelOrder(principal: Principal, reference: string, input: { reason: string }, now: Date = new Date()): Promise<void> {
   assertAdministrator(principal);
@@ -346,18 +354,35 @@ export async function cancelOrder(principal: Principal, reference: string, input
   await withTransaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { reference }, select: { id: true, vehicleId: true, reservationId: true, status: true } });
     if (!order) throw new NotFoundError();
-    if (order.status !== "AWAITING_CONFIRMATION" && order.status !== "AWAITING_PAYMENT") {
-      throw new BusinessRuleError("Cette commande ne s’annule plus ici : elle n’est plus en attente.", "ORDER_NOT_CANCELLABLE");
+    const waiting = order.status === "AWAITING_CONFIRMATION" || order.status === "AWAITING_PAYMENT";
+    if (!waiting && !PAID_CANCELLABLE.includes(order.status)) {
+      throw new BusinessRuleError(
+        order.status === "DELIVERED"
+          ? "Une commande livrée ne s’annule plus : un problème après la remise se traite par une réclamation."
+          : "Cette commande est déjà annulée.",
+        "ORDER_NOT_CANCELLABLE",
+      );
     }
     // The lock of the order first, as a declaration of payment takes it (lot 15).
     const locked = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data: { updatedAt: now } });
     if (locked.count !== 1) throw new ConflictError("Cette commande vient de changer. Rechargez la page.");
-    if (await tx.payment.count({ where: { orderId: order.id, status: { in: [...PAYMENT_IN_PROGRESS] } } })) {
-      throw new BusinessRuleError("Un paiement est en cours sur cette commande : traitez-le avant de l’annuler.", "PAYMENT_IN_PROGRESS");
+    let transitionId: string;
+    if (waiting) {
+      if (await tx.payment.count({ where: { orderId: order.id, status: { in: [...PAYMENT_IN_PROGRESS] } } })) {
+        throw new BusinessRuleError("Un paiement est en cours sur cette commande : traitez-le avant de l’annuler.", "PAYMENT_IN_PROGRESS");
+      }
+      await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+      transitionId = await releaseOrder(tx, order, { reservationStatus: "CANCELLED", actorId: principal.userId, reason });
+    } else {
+      // Paid: the unit stays sold until it is checked (SAV-10); the money goes back by a refund.
+      await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+      const transition = await tx.statusTransition.create({
+        data: { entityType: "ORDER", entityId: order.id, fromStatus: order.status, toStatus: "CANCELLED", actorId: principal.userId, reason },
+        select: { id: true },
+      });
+      transitionId = transition.id;
     }
-    await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
-    const transitionId = await releaseOrder(tx, order, { reservationStatus: "CANCELLED", actorId: principal.userId, reason });
-    await recordAudit(tx, { actorId: principal.userId, action: "sales.order.cancelled", entityType: "order", entityId: order.id, reason });
+    await recordAudit(tx, { actorId: principal.userId, action: "sales.order.cancelled", entityType: "order", entityId: order.id, reason, metadata: { paid: !waiting } });
     await enqueueEvent(tx, {
       type: ORDER_EVENTS.cancelled,
       aggregateType: "order",
@@ -365,6 +390,34 @@ export async function cancelOrder(principal: Principal, reference: string, input
       payload: { orderId: order.id, transitionId },
       dedupeKey: `${ORDER_EVENTS.cancelled}:${order.id}`,
     });
+  });
+}
+
+/**
+ * The team puts back on sale the unit of a cancelled paid order, once it has
+ * checked it (SAV-10): its state, its papers, its return to the seller. The
+ * cancellation never does it by itself. The check is written as the reason.
+ */
+export async function releaseVehicleAfterCheck(principal: Principal, orderReference: string, input: { note: string }): Promise<void> {
+  assertAdministrator(principal);
+  validReference(orderReference);
+  const note = input.note.trim();
+  if (!note) throw new ValidationError(undefined, { note: ["Indiquez ce qui a été contrôlé."] });
+  if (note.length > 2000) throw new ValidationError(undefined, { note: ["Le texte ne peut pas dépasser 2000 caractères."] });
+
+  await withTransaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { reference: orderReference }, select: { id: true, status: true, vehicleId: true } });
+    if (!order) throw new NotFoundError();
+    if (order.status !== "CANCELLED") throw new BusinessRuleError("Seul le véhicule d’une commande annulée se remet en vente ici.", "ORDER_NOT_CANCELLED");
+    if (await tx.order.count({ where: { vehicleId: order.vehicleId, status: { not: "CANCELLED" } } })) {
+      throw new BusinessRuleError("Ce véhicule fait l’objet d’une autre commande.", "VEHICLE_IN_ORDER");
+    }
+    const released = await tx.vehicle.updateMany({ where: { id: order.vehicleId, commercialStatus: "SOLD" }, data: { commercialStatus: "AVAILABLE" } });
+    if (released.count !== 1) throw new ConflictError("Ce véhicule n’est plus marqué vendu. Rechargez la page.");
+    await tx.statusTransition.create({
+      data: { entityType: "VEHICLE_COMMERCIAL", entityId: order.vehicleId, fromStatus: "SOLD", toStatus: "AVAILABLE", actorId: principal.userId, reason: note },
+    });
+    await recordAudit(tx, { actorId: principal.userId, action: "sales.vehicle.released_after_check", entityType: "vehicle", entityId: order.vehicleId, reason: note, metadata: { orderId: order.id } });
   });
 }
 
@@ -389,6 +442,7 @@ const orderSelect = {
   reservation: { select: { status: true, expiresAt: true } },
   quote: { select: { reference: true, request: { select: { reference: true } } } },
   delivery: { select: { status: true, estimatedDeliveryAt: true, scheduledDeliveryAt: true, deliveredAt: true } },
+  vehicle: { select: { commercialStatus: true } },
   payments: {
     orderBy: { createdAt: "desc" },
     select: {
@@ -401,7 +455,7 @@ const orderSelect = {
       createdAt: true,
       confirmedAt: true,
       paymentMethod: { select: { labels: true } },
-      refunds: { select: { amountMinor: true, status: true } },
+      refunds: { orderBy: { createdAt: "asc" }, select: { reference: true, amountMinor: true, status: true, createdAt: true, executedAt: true, proofFileId: true } },
     },
   },
 } satisfies Prisma.OrderSelect;

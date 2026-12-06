@@ -123,7 +123,7 @@ type Line = {
   description: string | null;
   createdAt: Date;
   orderReference: string | null;
-  state?: "eligible" | "awaiting_delivery" | "open_claim";
+  state?: "eligible" | "awaiting_delivery" | "open_claim" | "refund_in_progress" | "cancelled";
 };
 
 /** Lines of a payout, or lines not yet paid with their situation. */
