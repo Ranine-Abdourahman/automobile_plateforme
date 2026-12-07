@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireCustomer } from "@/app/_auth/session";
 import { ClaimStatusBadge, RefundList, moneyOf } from "@/app/_commerce/claim-view";
 import { DeliveryHistory, DeliverySummary } from "@/app/_commerce/delivery-view";
+import { DocumentList } from "@/app/_commerce/document-list";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
 import { PaymentSummary } from "@/app/_commerce/payment-view";
 import { fill, getI18n, pickLabel } from "@/app/_i18n/locale";
@@ -15,6 +16,7 @@ import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
 import { CLAIM_REASONS, listOwnClaims } from "@/modules/aftersales";
+import { listOrderDocuments } from "@/modules/documents";
 import { getCustomerDelivery, getOwnOrder, listActivePaymentMethods } from "@/modules/sales";
 import { openClaimAction } from "../../reclamations/actions";
 import { declarePaymentAction } from "../../actions";
@@ -28,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * One order of the customer (lots 14 and 15): its state, the end of the hold,
  * its payment (declared, being checked, received) and its refunds, its
- * delivery (lot 18), its claim (lot 19) and what it froze.
+ * delivery (lot 18), its claim (lot 19), its documents (lot 20) and what it froze.
  */
 export default async function CustomerOrderPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireCustomer();
@@ -48,6 +50,7 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
   const claims = order.receivedMinor > 0n ? (await listOwnClaims(principal)).filter((claim) => claim.order.reference === order.reference) : [];
   const currentClaim = claims.find((claim) => claim.status !== "CLOSED");
   const refunds = order.payments.flatMap((payment) => payment.refunds);
+  const documents = await listOrderDocuments(principal, order.reference);
   const common = { pending: t.common.pending, cancel: t.form.cancel, errorPrefix: t.common.errorPrefix };
   const amount = formatPrice({ amountMinor: order.dueMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
@@ -177,6 +180,11 @@ export default async function CustomerOrderPage({ params }: { params: Promise<{ 
           )}
         </Panel>
       )}
+
+      <Panel id="documents" title={t.documents.orderTitle}>
+        <DocumentList documents={documents} locale={locale} t={t} />
+        <p className="text-xs text-ink-soft">{t.documents.pending}</p>
+      </Panel>
 
       <Panel id="conditions" title={t.orders.amountsTitle}>
         <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={t.orders.customerTitle} />

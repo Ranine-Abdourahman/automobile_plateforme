@@ -8,6 +8,8 @@ import { API_POLICY } from "./src/core/security/content-security-policy";
  */
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The PDF documents (lot 20): pdfkit reads its font files from its own folder at run time, so it is not bundled.
+  serverExternalPackages: ["pdfkit"],
   experimental: {
     // A supporting document of a seller file may weigh up to 10 MB (lot 09), plus the form overhead.
     serverActions: { bodySizeLimit: "11mb" },

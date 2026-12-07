@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { requireAdministrator } from "@/app/_auth/session";
 import { RefundList, moneyOf } from "@/app/_commerce/claim-view";
 import { DeliveryStatusBadge } from "@/app/_commerce/delivery-view";
+import { DocumentList } from "@/app/_commerce/document-list";
 import { OrderConditions, orderTitle } from "@/app/_commerce/order-view";
 import { PaymentSummary } from "@/app/_commerce/payment-view";
 import { fill, getI18n } from "@/app/_i18n/locale";
@@ -16,10 +17,11 @@ import { formatPrice, formatRate } from "@/app/_ui/format";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
+import { listOrderDocuments } from "@/modules/documents";
 import { getOrderCommission } from "@/modules/finance";
 import { getOrderForAdmin } from "@/modules/sales";
 import { requestRefundAction } from "../../reclamations/actions";
-import { cancelOrderAction, confirmPaymentAction, rejectPaymentAction, releaseVehicleAction } from "./actions";
+import { cancelOrderAction, confirmPaymentAction, reissueDocumentAction, rejectPaymentAction, releaseVehicleAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -29,7 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * One order for the team (lot 14): what it froze, its history and its
  * cancellation; its payment (lot 15), its delivery (lot 18); its refunds, the
- * cancellation of a paid order and the return of its vehicle to sale (lot 19).
+ * cancellation of a paid order and the return of its vehicle to sale (lot 19);
+ * its documents, which the team may reissue word for word (lot 20).
  */
 export default async function AdminOrderPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireAdministrator();
@@ -55,6 +58,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
   );
   const refundWords = t.admin.refundsAdmin;
   const commission = await getOrderCommission(principal, order.id);
+  const documents = await listOrderDocuments(principal, order.reference);
+  // Only the latest version of a document is reissued: every version carries the same content.
+  const sameDocument = (document: (typeof documents)[number]) =>
+    [document.type, document.customerId, document.sellerCompanyId, document.quoteVersion?.quote.reference, document.quoteVersion?.versionNumber, document.payment?.reference, document.refund?.reference, document.payout?.reference].join("|");
+  const latest = new Set(
+    documents.filter((document) => !documents.some((other) => sameDocument(other) === sameDocument(document) && other.version > document.version)).map((document) => document.reference),
+  );
   const money = (amountMinor: bigint) => formatPrice({ amountMinor, currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits }, locale);
 
   return (
@@ -178,6 +188,16 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ ref
           </Link>
         </Panel>
       )}
+
+      <Panel id="documents" title={t.documents.orderTitle}>
+        <DocumentList
+          documents={documents}
+          locale={locale}
+          t={t}
+          team
+          reissue={(documentReference) => (latest.has(documentReference) ? reissueDocumentAction.bind(null, order.reference, documentReference) : null)}
+        />
+      </Panel>
 
       <Panel id="conditions" title={t.orders.amountsTitle}>
         <OrderConditions order={order} locale={locale} t={t} showSeller customerTitle={words.customerTitle} />

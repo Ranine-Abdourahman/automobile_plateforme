@@ -167,7 +167,7 @@ suspension et réactivation d'un vendeur, désactivation d'un compte (lot 23).
 | Vendeur A contre vendeur B | `tests/unit/identity-policies.test.ts` › resources of a seller ; `tests/integration/identity/file-access.test.ts` |
 | Client A contre client B | `tests/unit/identity-policies.test.ts` › resources of a customer ; `tests/integration/identity/file-access.test.ts` |
 | Accès direct par identifiant | `tests/integration/identity/file-access.test.ts` › a file nothing points to, or an identifier that is not one |
-| Téléchargement privé | `tests/integration/identity/file-access.test.ts` (document, justificatif de paiement, photo en attente, photo masquée) |
+| Téléchargement privé | `tests/integration/identity/file-access.test.ts` (document, justificatif de paiement, photo en attente, photo masquée) ; `tests/integration/customers/documents.test.ts` (lot 20 : un document du client refusé à un autre client et au vendeur ; un relevé refusé au client, à un autre vendeur et au visiteur, même avec l’adresse du fichier) |
 | Sessions après suspension | `tests/integration/identity/authentication.test.ts` › sessions › stop working at once when the account is disabled ; carry the state of the seller account as it is now |
 | Compte en attente limité à son dossier | `tests/unit/identity-policies.test.ts` › seller account states ; do not exist yet for a seller whose account is… |
 | Administrateur sans second facteur | `tests/unit/identity-policies.test.ts` › administration ; `tests/integration/identity/second-factor.test.ts` |

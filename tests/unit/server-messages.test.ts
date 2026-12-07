@@ -21,6 +21,8 @@ const NOT_SHOWN = new Set([
   "Votre compte vendeur ne sera actif qu’après la validation de votre dossier complet par notre équipe.",
   // The exact sentence of the specification for a submitted file (VEN-13): shown from the dictionaries.
   "Votre inscription est terminée. Votre compte est en attente de validation par notre équipe. Vous recevrez un e-mail dès son activation.",
+  // The notice printed on every document (lot 20): the documents carry their own English version.
+  "Ce document n’est pas une facture. Il récapitule une opération enregistrée sur la plateforme, telle qu’elle était à sa date d’émission.",
 ]);
 
 function filesUnder(dir: string): string[] {

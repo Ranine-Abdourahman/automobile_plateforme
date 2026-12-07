@@ -1562,6 +1562,12 @@ model Document {
   refundId        String?      @map("refund_id") @db.Uuid
   payoutId        String?      @map("payout_id") @db.Uuid
   issuedAt        DateTime     @default(now()) @map("issued_at") @db.Timestamptz(6)
+  /// Language of the recipient when the document was issued (lot 20).
+  locale          String       @default("fr")
+  /// A regeneration is a new version; the earlier one stays.
+  version         Int          @default(1)
+  /// What the document was rendered from, already worded in its language.
+  content         Json         @default("{}")
 
   file          StoredFile       @relation(fields: [fileId], references: [id], onDelete: Restrict)
   customer      CustomerProfile? @relation(fields: [customerId], references: [userId], onDelete: Restrict)

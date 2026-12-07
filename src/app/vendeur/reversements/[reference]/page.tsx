@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSeller } from "@/app/_auth/session";
+import { DocumentList } from "@/app/_commerce/document-list";
 import { PayoutHistory, PayoutLines, PayoutStatusBadge, PayoutSummary } from "@/app/_commerce/payout-view";
 import { fill, getI18n } from "@/app/_i18n/locale";
 import { AccountShell, Panel } from "@/app/_ui/account-shell";
 import { formatPrice } from "@/app/_ui/format";
 import { NotFoundError } from "@/core/errors/app-error";
+import { listPayoutDocuments } from "@/modules/documents";
 import { getPayout } from "@/modules/finance";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.payouts.title };
 }
 
-/** One payout of the seller (lot 17): amount, destination, transfer and proof, lines and history. */
+/** One payout of the seller (lot 17): amount, destination, transfer and proof, lines and history; its statement (lot 20). */
 export default async function SellerPayoutPage({ params }: { params: Promise<{ reference: string }> }) {
   const principal = await requireSeller();
   const { reference } = await params;
@@ -27,6 +29,7 @@ export default async function SellerPayoutPage({ params }: { params: Promise<{ r
     throw error;
   }
   const words = t.payouts;
+  const statements = payout.status === "EXECUTED" ? await listPayoutDocuments(principal, payout.reference) : [];
   const money = (amountMinor: bigint) => formatPrice({ amountMinor, currencyCode: payout.currencyCode, minorUnitDigits: payout.currency.minorUnitDigits }, locale);
 
   return (
@@ -46,6 +49,13 @@ export default async function SellerPayoutPage({ params }: { params: Promise<{ r
       <Panel id="resume" title={words.summaryTitle}>
         <PayoutSummary payout={payout} money={money} locale={locale} t={t} />
       </Panel>
+
+      {payout.status === "EXECUTED" && (
+        <Panel id="releve" title={t.documents.statementTitle}>
+          <DocumentList documents={statements} locale={locale} t={t} />
+          {statements.length === 0 && <p className="text-xs text-ink-soft">{t.documents.pending}</p>}
+        </Panel>
+      )}
 
       <Panel id="ecritures" title={words.linesTitle}>
         <PayoutLines lines={payout.lines} minorUnitDigits={payout.currency.minorUnitDigits} locale={locale} t={t} orderHref={(order) => `/vendeur/ventes/${order}`} />

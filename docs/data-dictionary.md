@@ -1103,7 +1103,13 @@ Un document généré et son unique destinataire. Ligne permanente.
 | `customer_id` | `uuid?` | Client destinataire → `customer_profiles`. |
 | `seller_company_id` | `uuid?` | Vendeur destinataire → `seller_companies`. |
 | `order_id`, `quote_version_id`, `payment_id`, `refund_id`, `payout_id` | `uuid?` | Objet du document, s'il en a un. Un relevé périodique n'en a pas. |
-| `issued_at` | `timestamptz` | Instant d'émission. |
+| `issued_at` | `timestamptz` | Instant d'émission de cette version. |
+| `locale` | `text` | Langue du destinataire à l'émission, `fr` ou `en` (lot 20). Figée. |
+| `version` | `integer` | Version, à partir de 1. Une nouvelle version (réémission par l'équipe) est une nouvelle ligne, avec sa propre référence ; la précédente reste (lot 20). |
+| `content` | `jsonb` | Ce que le document affiche, déjà rédigé dans sa langue : titre, lignes d'identification, parties, blocs (lignes, tableaux, textes), mention finale. Le fichier est rendu à partir de ce seul contenu ; une réémission le reprend mot pour mot (lot 20). |
+
+Le fichier PDF est rangé dans le stockage privé sous `documents/<destinataire>/<référence>.pdf` ; il
+se lit par `/api/files/<id>`, qui vérifie le lecteur à chaque demande.
 
 Règles : `documents_recipient_check` (exactement un destinataire) ;
 `documents_recipient_is_party` (le destinataire est une partie de ce dont parle le document : le
@@ -1112,7 +1118,11 @@ client ou le vendeur de la commande, de la commande payée ou du devis ; le vend
 remboursement ou d'un reversement ; seul un relevé vendeur peut couvrir une période) ;
 `documents_statement_recipient_check` (un relevé vendeur va à un vendeur) ;
 `documents_reference_key` ; `documents_reference_format_check` ;
-`documents_file_id_key` ; `documents_permanent`.
+`documents_file_id_key` ; `documents_permanent` ; lot 20 : `documents_locale_check` (`fr` ou
+`en`) ; `documents_version_check` (à partir de 1) ; `documents_content_check` (un objet) ;
+`documents_one_per_source` (un seul document par type, destinataire, opération et version :
+l'opération est la version de devis, le paiement, le remboursement, le reversement ou, à défaut, la
+commande).
 
 ### `notifications` — notifications internes
 

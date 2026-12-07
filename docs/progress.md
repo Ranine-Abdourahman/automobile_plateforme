@@ -1,6 +1,16 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 6 décembre 2026 (lot 19 écrit et testé, pas encore vu au navigateur ; BD-06 tranchée le même jour).
+Dernière mise à jour : 7 décembre 2026 (lot 20 écrit et testé, PDF contrôlés à l’œil, écrans pas encore vus au navigateur ; BD-10 tranchée en partie le même jour).
+
+## État au 7 décembre 2026 — lot 20
+
+Chaque opération produit son document, une seule fois, au moment où elle a lieu : le devis envoyé,
+la confirmation de commande, le reçu d’encaissement, le reçu de remboursement (partiel compris),
+le bon de livraison pour le client ; le relevé de chaque reversement exécuté pour le vendeur. Le
+document est rédigé dans la langue du destinataire, à partir des instantanés de l’opération, et ce
+contenu est gardé : une réimpression donne le même fichier, une réémission par l’équipe reprend
+le même texte sous une nouvelle version. Les fichiers PDF sont privés et se téléchargent depuis
+« Documents » ; aucun n’est une facture (BD-10). Détail dans le journal (« Prompt 20 »).
 
 ## État au 6 décembre 2026 — lot 19
 
@@ -225,7 +235,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 17 | Reversements aux vendeurs | 16 | BD-02 | BD-02 tranchée en partie le 5 décembre 2026 (déclencheur, validation, sommes dues) ; écrit, testé et vu au navigateur le même jour ; délai et retenue ouverts ; livraison saisie à la main en attendant le lot 18 |
 | 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | BD-04 tranchée en partie le 5 décembre 2026 (pas d’importation, preuve, paiement complet, frais inchangés) ; écrit et testé le même jour ; écrans pas encore vus au navigateur ; assurance et responsabilités ouvertes |
 | 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | BD-06 tranchée le 6 décembre 2026 (annulation par l’équipe avant remise, commission au prorata, somme déjà reversée déduite des suivants, montant rendu net) ; écrit et testé le même jour ; écrans pas encore vus au navigateur |
-| 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | Bloqué par décisions |
+| 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | BD-10 tranchée en partie le 7 décembre 2026 (pas de facture pour l’instant, document à chaque événement, un relevé par reversement, langue du destinataire) ; écrit et testé le même jour ; PDF contrôlés à l’œil ; écrans pas encore vus au navigateur ; factures, mentions légales et marque définitive (BD-12) ouvertes |
 | 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | Non démarré |
 | 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Non démarré |
 | 23 | Paramètres, audit et exploitation | 04 et modules métier | Aucune | Non démarré |
@@ -270,6 +280,75 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 7 décembre 2026 — Prompt 20, documents et téléchargements
+
+**Décisions du porteur, prises le 7 décembre 2026** (BD-10 en partie, détail dans
+`business-decisions.md`) : pas de facture ni d’avoir pour l’instant, les autres documents portent
+la mention « Ce document n’est pas une facture » ; un document est créé une fois, au moment de
+l’opération, puis réimprimé à l’identique ; un relevé par reversement exécuté ; la langue est celle
+du compte destinataire, figée à l’émission.
+
+**Changements**
+
+- Migration `20261207090000_document_rules` : colonnes `locale`, `version` et `content` de
+  `documents` ; règles `documents_locale_check`, `documents_version_check`,
+  `documents_content_check` et `documents_one_per_source` (un document par type, destinataire,
+  opération et version). Règles nommées dans les tests de schéma.
+- Dépendance `pdfkit` 0.21.0 (licence MIT), exclue du bundle de Next
+  (`serverExternalPackages`) ; polices standard du PDF, sans fichier de police ajouté.
+- Nouveau module `src/modules/documents` :
+  - contenu de chaque document, rédigé en français ou en anglais à partir des instantanés (commande,
+    frais, conditions acceptées, parties) et des opérations (devis envoyé, paiement confirmé,
+    remboursement exécuté, livraison remise, reversement exécuté) ;
+  - rendu A4 : marque configurée (`APP_NAME`) et couleurs de référence, sans logo ; titre,
+    lignes d’identification, référence et version du document ; parties côte à côte ; tableaux qui
+    passent à la ligne et à la page en répétant leurs titres de colonnes, sans couper une ligne ni
+    laisser un total seul ; textes longs sur plusieurs pages ; « Page x sur y » ; mention finale ;
+    même contenu, même fichier, octet pour octet ;
+  - émission idempotente (un second passage de l’événement retrouve le document ; deux passages
+    simultanés n’en laissent qu’un, le fichier du perdant est supprimé) ; fichier rangé dans le
+    stockage privé, ligne du fichier et du document écrites dans une transaction ;
+  - réémission par un administrateur : nouvelle version rendue à partir du contenu gardé, jamais
+    des données du jour, tracée au journal d’audit ;
+  - relevé de reversement : lignes couvertes (ventes, commissions, remboursements, corrections),
+    total, montant viré, titulaire et établissement ; seule la fin du numéro de compte est écrite.
+- Événements : `customers.quote.sent`, `sales.order.created`, `sales.payment.confirmed`,
+  `aftersales.refund.executed`, `sales.delivery.delivered` et `finance.payout.executed` émettent
+  d’abord leur document, puis leur e-mail (`withDocuments` dans `event-handlers.ts`).
+- Écrans : `/compte/documents` et `/vendeur/documents` (entrées de menu ouvertes) ; panneau
+  « Documents » sur la commande du client et sur celle de l’équipe (avec la réémission) ; relevé
+  sur la page d’un reversement exécuté du vendeur.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 1025 tests réussis, 65 fichiers ; build réussi |
+| Nouveaux tests | 12 d’intégration (devis, confirmation et reçu émis une fois chacun, dans le stockage privé, rejeu sans doublon ; montants et conditions figés et mention ; document en anglais ; noms et conditions longs sur plusieurs pages et réimpression octet pour octet ; frais à confirmer ; remboursement partiel et cumul ; refus pour un remboursement non exécuté ; bon de livraison ; relevé au seul vendeur, numéro de compte masqué ; relevé refusé au client, à un autre vendeur et au visiteur ; document du client refusé à un autre client et au vendeur ; réémission à l’identique), 4 de schéma et 4 unitaires (caractères, plusieurs pages, rendu identique) |
+| Contrôle visuel des PDF | Fait sur un exemple de 5 pages (60 lignes, noms et textes longs, caractères français, anglais et hors police) et sur les documents réels des tests (devis de 2 pages, relevé de reversement, reçu en anglais). Deux défauts vus et corrigés : un signe moins rendu « ? » et un texte suivant le saut de page dans la couleur du bandeau ; puis un total seul en haut de page, désormais gardé avec la dernière ligne |
+
+**Pas encore vu au navigateur** : même raison qu’aux lots 18 et 19 (identifiants de test non lus
+en mode automatique).
+
+**Limites**
+
+- Pas de facture ni d’avoir (BD-10) ; aucun document n’indique de vendeur légal ni de mention
+  légale. La durée de conservation n’est pas fixée.
+- Marque provisoire (`APP_NAME`, BD-12) : elle est écrite dans chaque document émis et y reste.
+- Polices standard du PDF : français et anglais complets ; une lettre hors de leur jeu prend la
+  lettre la plus proche (« ł » devient « l ») ou, à défaut, « ? » (écritures non latines).
+- Le devis reprend la marque, le modèle et la ville de l’annonce au moment où l’événement est
+  traité, qui suit de près l’envoi ; la commande, elle, lit ses instantanés.
+- Les opérations antérieures au lot 20 n’ont pas de document : seuls les événements nouveaux en
+  produisent.
+- Un document est émis avant l’e-mail de son événement : si le stockage est indisponible, l’e-mail
+  attend aussi, et l’événement est repris par le worker jusqu’à son nombre maximal d’essais.
+- La langue d’un vendeur est celle du plus ancien membre actif de la société.
+- Pas de relevé périodique ni de lien de téléchargement limité dans le temps : le fichier se lit
+  par `/api/files/<id>`, qui vérifie le lecteur à chaque demande.
+
+**Prochaine étape** : lot 21, notifications fiables et tâches de fond.
 
 ### 6 décembre 2026 — Prompt 19, annulations, litiges et remboursements
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { type FormState, toFormError } from "@/app/_auth/form-state";
 import { getPrincipal } from "@/app/_auth/session";
 import { getI18n } from "@/app/_i18n/locale";
+import { reissueDocument } from "@/modules/documents";
 import { cancelOrder, confirmPayment, rejectPayment, releaseVehicleAfterCheck } from "@/modules/sales";
 
 /**
@@ -81,4 +82,18 @@ export async function rejectPaymentAction(paymentReference: string, orderReferen
   }
   refreshPayment(orderReference);
   return { status: "done", message: t.admin.review.done };
+}
+
+/** A new version of a document of the order, from its stored content alone (lot 20). */
+export async function reissueDocumentAction(orderReference: string, documentReference: string): Promise<FormState> {
+  const { locale, t } = await getI18n();
+  try {
+    await reissueDocument(await getPrincipal(), documentReference);
+  } catch (error) {
+    return toFormError(error, locale);
+  }
+  revalidatePath(`/admin/commandes/${orderReference}`);
+  revalidatePath("/compte", "layout");
+  revalidatePath("/vendeur", "layout");
+  return { status: "done", message: t.documents.reissued };
 }
