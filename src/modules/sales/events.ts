@@ -1,6 +1,7 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
 import type { MailTransport } from "@/core/mail/mail-transport";
+import { administratorIds, announce } from "@/modules/notifications";
 
 /** Events of the orders (lot 14). Each one leaves after the commit of its change. */
 export const ORDER_EVENTS = {
@@ -73,39 +74,41 @@ export function salesEventHandlers(dependencies: { mail: MailTransport; baseUrl?
         id: true,
         reference: true,
         reservation: { select: { expiresAt: true } },
-        customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } },
+        customer: { select: { user: { select: { id: true, email: true, fullName: true, locale: true } } } },
       },
     });
+  type Order = Awaited<ReturnType<typeof load>>;
   const link = (reference: string) => new URL(`/compte/commandes/${reference}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
-  const notify = async (type: string, order: { id: string; reference: string }) => {
-    const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-    await getDb().notification.createMany({
-      data: admins.map((admin) => ({ recipientId: admin.id, type, params: { orderId: order.id, reference: order.reference }, dedupeKey: `${type}:${order.id}` })),
-      skipDuplicates: true,
+  const toTeam = async (event: OutboxEventEnvelope, type: string, order: Order) =>
+    announce(dependencies.mail, event, { type, params: { orderId: order.id, reference: order.reference }, users: await administratorIds(), notificationKey: order.id });
+  const toCustomer = (event: OutboxEventEnvelope, type: string, order: Order, message: { subject: string; text: string }) => {
+    const person = order.customer.user;
+    return announce(dependencies.mail, event, {
+      type,
+      params: { orderId: order.id, reference: order.reference },
+      users: [person.id],
+      mails: [{ audience: "customer", to: { userId: person.id, email: person.email, locale: person.locale }, message }],
     });
   };
 
   return {
     async [ORDER_EVENTS.created](event) {
       const order = await load(event);
-      await notify(NOTIFICATION_ORDER_CREATED, order);
+      await toTeam(event, NOTIFICATION_ORDER_CREATED, order);
       const person = order.customer.user;
-      await dependencies.mail.send({
-        to: person.email,
-        ...orderMessage("created", person, { reference: order.reference, link: link(order.reference), holdUntil: order.reservation?.expiresAt }),
-      });
+      await toCustomer(event, ORDER_EVENTS.created, order, orderMessage("created", person, { reference: order.reference, link: link(order.reference), holdUntil: order.reservation?.expiresAt }));
     },
     async [ORDER_EVENTS.cancelled](event) {
       const order = await load(event);
       const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { reason: true } });
       const person = order.customer.user;
-      await dependencies.mail.send({ to: person.email, ...orderMessage("cancelled", person, { reference: order.reference, link: link(order.reference), reason: transition.reason }) });
+      await toCustomer(event, ORDER_EVENTS.cancelled, order, orderMessage("cancelled", person, { reference: order.reference, link: link(order.reference), reason: transition.reason }));
     },
     async [ORDER_EVENTS.expired](event) {
       const order = await load(event);
-      await notify(NOTIFICATION_ORDER_EXPIRED, order);
+      await toTeam(event, NOTIFICATION_ORDER_EXPIRED, order);
       const person = order.customer.user;
-      await dependencies.mail.send({ to: person.email, ...orderMessage("expired", person, { reference: order.reference, link: link(order.reference) }) });
+      await toCustomer(event, ORDER_EVENTS.expired, order, orderMessage("expired", person, { reference: order.reference, link: link(order.reference) }));
     },
   };
 }

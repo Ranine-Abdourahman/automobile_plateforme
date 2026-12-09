@@ -4,6 +4,7 @@ import { readConstraintViolation } from "@/core/db/constraint-violation";
 import { type DbTransaction, withTransaction } from "@/core/db/transaction";
 import { ServiceUnavailableError, UnauthorizedError, ValidationError } from "@/core/errors/app-error";
 import { logger } from "@/core/logging/logger";
+import { deliverMail } from "@/core/mail/deliveries";
 import type { MailTransport } from "@/core/mail/mail-transport";
 import { hashPassword, verifyAgainstNothing, verifyPassword } from "@/core/security/password-hash";
 import { releaseAttempt, takeAttempt } from "@/core/security/rate-limit";
@@ -151,11 +152,12 @@ async function sendRecoveryLink(email: string, dependencies: RecoveryDependencie
   if (!user || user.status !== "ACTIVE") return;
 
   const token = generateToken();
+  let linkId: string;
   try {
-    await withTransaction(async (tx) => {
+    linkId = await withTransaction(async (tx) => {
       // One usable link per account: the previous one is retired.
       await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: now } });
-      await tx.passwordResetToken.create({
+      const created = await tx.passwordResetToken.create({
         data: {
           userId: user.id,
           tokenHash: hashToken(token),
@@ -163,6 +165,7 @@ async function sendRecoveryLink(email: string, dependencies: RecoveryDependencie
           expiresAt: new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE),
         },
       });
+      return created.id;
     });
   } catch (error) {
     // Two requests for the same account at the same moment: the other one has
@@ -172,8 +175,15 @@ async function sendRecoveryLink(email: string, dependencies: RecoveryDependencie
   }
 
   // The token exists only here and in the message: it is not stored and not queued.
+  // The delivery log keeps the address and the outcome, never the link (lot 21).
   const link = new URL(`/reinitialisation/${token}`, dependencies.baseUrl).toString();
-  await dependencies.mail.send({ to: email, ...recoveryMessage(link, isAccountLocale(user.locale) ? user.locale : "fr") });
+  await deliverMail(dependencies.mail, {
+    key: `identity.password_reset:${linkId}`,
+    category: "SECURITY",
+    template: "identity.password_reset",
+    recipientId: user.id,
+    message: { to: email, ...recoveryMessage(link, isAccountLocale(user.locale) ? user.locale : "fr") },
+  });
 }
 
 /** The recovery e-mail, in the language of the account; French when none was chosen. */

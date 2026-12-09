@@ -1,9 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOutAction } from "@/app/_auth/actions";
+import { getPrincipal } from "@/app/_auth/session";
 import { type Dictionary, getI18n } from "@/app/_i18n/locale";
+import { countUnreadNotifications } from "@/modules/notifications";
 import { Icon, type IconName } from "./icons";
 import { LanguageSwitch } from "./language-switch";
+import { NotificationBell } from "./notification-bell";
+import { NOTIFICATIONS_PATH } from "./notification-text";
 import { BrandLink } from "./site-header";
 
 export type Space = "customer" | "seller" | "admin";
@@ -63,6 +67,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "claims", label: n.claims, icon: "flag", href: "/admin/reclamations" },
       { key: "refunds", label: n.refunds, icon: "wallet", href: "/admin/remboursements" },
       { key: "payouts", label: n.payouts, icon: "list", href: "/admin/reversements" },
+      { key: "sending", label: n.sending, icon: "send", href: "/admin/envois" },
       { key: "settings", label: n.settings, icon: "settings" },
     ],
   };
@@ -81,6 +86,8 @@ type Props = {
 export async function AccountShell({ space, active, title, lead, children }: Props) {
   const { t } = await getI18n();
   const nav = navOf(space, t);
+  // The counter is read with the page, so it shows at once; the bell keeps it current.
+  const unread = await countUnreadNotifications(await getPrincipal()).catch(() => null);
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface-muted">
@@ -92,6 +99,9 @@ export async function AccountShell({ space, active, title, lead, children }: Pro
           </div>
           <div className="flex items-center gap-2 text-sm sm:gap-3">
             <LanguageSwitch onDark />
+            {unread !== null && (
+              <NotificationBell initialCount={unread} href={NOTIFICATIONS_PATH[space]} labels={{ bell: t.notifications.bell, unread: t.notifications.bellUnread }} />
+            )}
             <Link
               href="/securite"
               aria-current={active === "security" ? "page" : undefined}

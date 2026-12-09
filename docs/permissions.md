@@ -50,6 +50,8 @@ dans son propre cookie (celui de l'inscription arrive au lot 08). Un jeton d'ins
 | Créer ou modifier une ressource d'un vendeur | Non | Non | La sienne, compte actif seulement | Oui |
 | Lire ou modifier le dossier d'inscription d'un vendeur | Non | Non | Le sien, selon l'état du compte | Oui |
 | Administrer (valider, confirmer un encaissement, exécuter un reversement…) | Non | Non | Non | Oui |
+| Lire et marquer ses notifications (lot 21) | Non | Les siennes | Les siennes, quel que soit l'état du compte | Les siennes |
+| Voir le journal des e-mails et relancer un événement en échec (lot 21) | Non | Non | Non | Oui |
 
 Un administrateur n'a ces droits **qu'après la double authentification** dans la session en cours.
 Avant, il n'a accès aux données de personne.
@@ -153,6 +155,7 @@ alerte par e-mail à chaque connexion administrateur (dépend de CT-03).
 | Activation de la double authentification | `identity.second_factor.enabled` |
 | Session d'administrateur validée par l'application | `identity.second_factor.verified` |
 | Session d'administrateur validée par un code de secours | `identity.second_factor.recovery_code_used` |
+| Relance d'un événement en échec (lot 21) | `notifications.event.retried` |
 
 Aucune trace ne contient de mot de passe, de jeton ni de code. Les traces sont permanentes.
 
@@ -178,6 +181,7 @@ suspension et réactivation d'un vendeur, désactivation d'un compte (lot 23).
 | Adresse réseau forgée | `tests/unit/client-ip.test.ts` |
 | Sonde de santé appelée en boucle | `tests/integration/health.test.ts` › createHealthProbe |
 | Création d'un administrateur sans terminal | `tests/integration/identity/create-admin-script.test.ts` |
+| Notifications privées (lot 21) | `tests/integration/notifications/notifications.test.ts` › the notification centre (lecture par A sans effet pour B ; notification d'un autre introuvable ; visiteur, administrateur sans second facteur et session d'inscription refusés) ; security messages and the delivery log (journal réservé à l'équipe) |
 
 ## 10. Limites
 

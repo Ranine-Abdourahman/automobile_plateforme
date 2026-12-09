@@ -1,6 +1,7 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
 import type { MailTransport } from "@/core/mail/mail-transport";
+import { administratorIds, announce } from "@/modules/notifications";
 import { CLAIM_EVENTS, NOTIFICATION_CLAIM_ANSWERED, NOTIFICATION_CLAIM_OPENED } from "./claims";
 import { NOTIFICATION_REFUND_AFTER_PAYOUT, REFUND_EVENTS } from "./refunds";
 
@@ -57,6 +58,14 @@ function field(event: OutboxEventEnvelope, name: string): string {
   return value;
 }
 
+/** Notifications of the parties of a claim (lot 21); those of the team are in `claims.ts` and `refunds.ts`. */
+export const PARTY_NOTIFICATIONS = {
+  teamMessage: "aftersales.claim.team_message",
+  resolved: "aftersales.claim.resolved",
+  closed: "aftersales.claim.closed",
+  refundExecuted: "aftersales.refund.executed",
+} as const;
+
 export function afterSalesEventHandlers(dependencies: { mail: MailTransport; baseUrl?: string }): Record<string, OutboxHandler> {
   const url = (path: string) => new URL(path, dependencies.baseUrl ?? "http://localhost:3000").toString();
   const loadClaim = (claimId: string) =>
@@ -70,34 +79,42 @@ export function afterSalesEventHandlers(dependencies: { mail: MailTransport; bas
         order: {
           select: {
             reference: true,
-            customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } },
-            sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { email: true, fullName: true, locale: true } } } },
+            customer: { select: { user: { select: { id: true, email: true, fullName: true, locale: true } } } },
+            sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { id: true, email: true, fullName: true, locale: true } } } },
           },
         },
       },
     });
   type Claim = Awaited<ReturnType<typeof loadClaim>>;
-  const toCustomer = async (claim: Claim, kind: Kind, text?: string | null) => {
+  const params = (claim: Claim) => ({ claimReference: claim.reference, orderReference: claim.order.reference });
+  const toCustomer = (event: OutboxEventEnvelope, type: string, claim: Claim, kind: Kind, text?: string | null) => {
     const person = claim.order.customer.user;
     const details = { reference: claim.reference, orderReference: claim.order.reference, link: url(`/compte/reclamations/${claim.reference}`), text };
-    await dependencies.mail.send({ to: person.email, ...afterSalesMessage(kind, person, details) });
+    return announce(dependencies.mail, event, {
+      type,
+      params: params(claim),
+      users: [person.id],
+      mails: [{ audience: "customer", to: { userId: person.id, email: person.email, locale: person.locale }, message: afterSalesMessage(kind, person, details) }],
+    });
   };
-  const toSeller = async (claim: Claim, kind: Kind, text?: string | null) => {
-    for (const member of claim.order.sellerCompany.members) {
-      const details = { reference: claim.reference, orderReference: claim.order.reference, link: url(`/vendeur/reclamations/${claim.reference}`), text };
-      await dependencies.mail.send({ to: member.email, ...afterSalesMessage(kind, member, details) });
-    }
+  const toSeller = (event: OutboxEventEnvelope, type: string, claim: Claim, kind: Kind, text?: string | null) => {
+    const members = claim.order.sellerCompany.members;
+    const details = { reference: claim.reference, orderReference: claim.order.reference, link: url(`/vendeur/reclamations/${claim.reference}`), text };
+    return announce(dependencies.mail, event, {
+      type,
+      params: params(claim),
+      users: members.map((member) => member.id),
+      mails: members.map((member) => ({ audience: "seller", to: { userId: member.id, email: member.email, locale: member.locale }, message: afterSalesMessage(kind, member, details) })),
+    });
   };
-  const notifyAdmins = async (type: string, params: Record<string, string>, dedupeKey: string) => {
-    const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-    await getDb().notification.createMany({ data: admins.map((admin) => ({ recipientId: admin.id, type, params, dedupeKey })), skipDuplicates: true });
-  };
+  const toTeam = async (event: OutboxEventEnvelope, type: string, params: Record<string, string>, key: string) =>
+    announce(dependencies.mail, event, { type, params, users: await administratorIds(), notificationKey: key });
 
   return {
     async [CLAIM_EVENTS.opened](event) {
       const claim = await loadClaim(field(event, "claimId"));
-      await notifyAdmins(NOTIFICATION_CLAIM_OPENED, { claimReference: claim.reference, orderReference: claim.order.reference }, `${NOTIFICATION_CLAIM_OPENED}:${claim.id}`);
-      await toCustomer(claim, "claimOpened");
+      await toTeam(event, NOTIFICATION_CLAIM_OPENED, params(claim), claim.id);
+      await toCustomer(event, CLAIM_EVENTS.opened, claim, "claimOpened");
     },
     async [CLAIM_EVENTS.message](event) {
       const message = await getDb().claimMessage.findUniqueOrThrow({
@@ -106,39 +123,45 @@ export function afterSalesEventHandlers(dependencies: { mail: MailTransport; bas
       });
       const claim = await loadClaim(message.claimId);
       if (message.author.role !== "ADMIN") {
-        await notifyAdmins(NOTIFICATION_CLAIM_ANSWERED, { claimReference: claim.reference, channel: message.channel }, `${NOTIFICATION_CLAIM_ANSWERED}:${message.id}`);
+        await toTeam(event, NOTIFICATION_CLAIM_ANSWERED, { claimReference: claim.reference, channel: message.channel }, message.id);
         return;
       }
       // A note of the team to a party: that party is told, with the text.
-      if (message.channel === "CUSTOMER") await toCustomer(claim, "teamMessage", message.body);
-      if (message.channel === "SELLER") await toSeller(claim, "teamMessage", message.body);
+      if (message.channel === "CUSTOMER") await toCustomer(event, PARTY_NOTIFICATIONS.teamMessage, claim, "teamMessage", message.body);
+      if (message.channel === "SELLER") await toSeller(event, PARTY_NOTIFICATIONS.teamMessage, claim, "teamMessage", message.body);
     },
     async [CLAIM_EVENTS.updated](event) {
       const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { toStatus: true } });
       const claim = await loadClaim(field(event, "claimId"));
       if (transition.toStatus === "RESOLVED") {
-        await toCustomer(claim, "claimResolved", claim.resolution);
-        await toSeller(claim, "sellerResolved");
+        await toCustomer(event, PARTY_NOTIFICATIONS.resolved, claim, "claimResolved", claim.resolution);
+        await toSeller(event, PARTY_NOTIFICATIONS.resolved, claim, "sellerResolved");
       }
-      if (transition.toStatus === "CLOSED") await toCustomer(claim, "claimClosed", claim.closureReason);
+      if (transition.toStatus === "CLOSED") await toCustomer(event, PARTY_NOTIFICATIONS.closed, claim, "claimClosed", claim.closureReason);
     },
     async [REFUND_EVENTS.executed](event) {
       const refund = await getDb().refund.findUniqueOrThrow({
         where: { id: field(event, "refundId") },
-        select: { id: true, reference: true, payment: { select: { order: { select: { reference: true, customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } } } } } } },
+        select: { id: true, reference: true, payment: { select: { order: { select: { reference: true, customer: { select: { user: { select: { id: true, email: true, fullName: true, locale: true } } } } } } } } },
       });
       const order = refund.payment.order;
       const person = order.customer.user;
       const details = { reference: refund.reference, orderReference: order.reference, link: url(`/compte/commandes/${order.reference}`) };
-      await dependencies.mail.send({ to: person.email, ...afterSalesMessage("refundExecuted", person, details) });
       // The sale was already paid to the seller: the team has a sum to recover from the next payouts (BD-06).
       if ((event.payload as Record<string, unknown>).sellerPaidOut === true && field(event, "sellerShareMinor") !== "0") {
-        await notifyAdmins(
+        await toTeam(
+          event,
           NOTIFICATION_REFUND_AFTER_PAYOUT,
           { refundReference: refund.reference, orderReference: order.reference, sellerShareMinor: field(event, "sellerShareMinor") },
-          `${NOTIFICATION_REFUND_AFTER_PAYOUT}:${refund.id}`,
+          refund.id,
         );
       }
+      await announce(dependencies.mail, event, {
+        type: PARTY_NOTIFICATIONS.refundExecuted,
+        params: { refundReference: refund.reference, orderReference: order.reference },
+        users: [person.id],
+        mails: [{ audience: "customer", to: { userId: person.id, email: person.email, locale: person.locale }, message: afterSalesMessage("refundExecuted", person, details) }],
+      });
     },
   };
 }

@@ -292,6 +292,8 @@ const EXACT: Record<string, string> = {
     "The amount sent must equal the approved amount. Otherwise, record a failure, withdraw this refund and request a new one.",
   "Cette référence de transfert est déjà enregistrée pour un autre remboursement.": "This transfer reference is already recorded for another refund.",
   "Ce remboursement n’est pas exécuté.": "This refund is not executed.",
+  // src/modules/notifications (lot 21)
+  "Cet événement n’est plus en échec. Rechargez la page.": "This event is no longer failed. Please reload the page.",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */

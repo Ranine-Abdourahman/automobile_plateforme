@@ -1,6 +1,7 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
 import type { MailTransport } from "@/core/mail/mail-transport";
+import { announce } from "@/modules/notifications";
 import { PAYOUT_EVENTS } from "./payouts";
 
 /** The e-mails of a payout to the seller's members, in the language of each account. No amount: the payout page has it. */
@@ -32,20 +33,28 @@ export function payoutMessage(kind: "executed" | "failed", person: { fullName: s
 }
 
 export function payoutEventHandlers(dependencies: { mail: MailTransport; baseUrl?: string }): Record<string, OutboxHandler> {
-  const send = async (event: OutboxEventEnvelope, kind: "executed" | "failed") => {
+  const send = async (event: OutboxEventEnvelope, type: string, kind: "executed" | "failed") => {
     const payoutId = (event.payload as Record<string, unknown>).payoutId;
     if (typeof payoutId !== "string") throw new Error(`Event ${event.id} carries no payoutId.`);
     const payout = await getDb().payout.findUniqueOrThrow({
       where: { id: payoutId },
-      select: { reference: true, sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { email: true, fullName: true, locale: true } } } } },
+      select: { reference: true, sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { id: true, email: true, fullName: true, locale: true } } } } },
     });
     const link = new URL(`/vendeur/reversements/${payout.reference}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
-    for (const member of payout.sellerCompany.members) {
-      await dependencies.mail.send({ to: member.email, ...payoutMessage(kind, member, { reference: payout.reference, link }) });
-    }
+    const members = payout.sellerCompany.members;
+    await announce(dependencies.mail, event, {
+      type,
+      params: { reference: payout.reference },
+      users: members.map((member) => member.id),
+      mails: members.map((member) => ({
+        audience: "seller",
+        to: { userId: member.id, email: member.email, locale: member.locale },
+        message: payoutMessage(kind, member, { reference: payout.reference, link }),
+      })),
+    });
   };
   return {
-    [PAYOUT_EVENTS.executed]: (event) => send(event, "executed"),
-    [PAYOUT_EVENTS.failed]: (event) => send(event, "failed"),
+    [PAYOUT_EVENTS.executed]: (event) => send(event, PAYOUT_EVENTS.executed, "executed"),
+    [PAYOUT_EVENTS.failed]: (event) => send(event, PAYOUT_EVENTS.failed, "failed"),
   };
 }

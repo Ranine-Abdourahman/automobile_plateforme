@@ -13,11 +13,17 @@ export function describeConfiguredServices(
   env: Pick<Env, "MAIL_TRANSPORT" | "STORAGE_DRIVER" | "STORAGE_LOCAL_DIR">,
 ): ServiceStatus[] {
   return [
-    {
-      service: "mail",
-      state: "not_configured",
-      detail: "No e-mail provider chosen yet (CT-03): every send fails with an explicit error.",
-    },
+    env.MAIL_TRANSPORT === "smtp"
+      ? {
+          service: "mail",
+          state: "ok",
+          detail: "SMTP service configured; it is reached only when a message leaves (see the delivery log).",
+        }
+      : {
+          service: "mail",
+          state: "not_configured",
+          detail: "No e-mail service configured (MAIL_TRANSPORT=disabled): every send fails with an explicit error.",
+        },
     env.STORAGE_DRIVER === "local"
       ? {
           service: "storage",

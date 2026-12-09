@@ -1,6 +1,17 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 7 décembre 2026 (lot 20 écrit et testé, PDF contrôlés à l’œil, écrans pas encore vus au navigateur ; BD-10 tranchée en partie le même jour).
+Dernière mise à jour : 9 décembre 2026 (lot 21 écrit et testé, envoi SMTP vérifié contre un serveur local, écrans pas encore vus au navigateur ; CT-03 tranchée en partie et CT-06 complétée le même jour).
+
+## État au 9 décembre 2026 — lot 21
+
+Chaque événement métier passe par un seul chemin : notifications internes d’abord, puis e-mails,
+chacun inscrit dans un journal des envois. Un événement rejoué, repris après l’arrêt d’un worker
+ou relancé par l’équipe n’envoie rien deux fois. Une panne du service d’e-mails ne touche jamais
+l’opération : l’événement est retenté avec ses limites, puis signalé dans Administration > Envois,
+d’où l’équipe le relance. Les codes, invitations et liens ne passent jamais par le centre de
+notifications et n’apparaissent dans aucun journal. Une cloche avec le compteur de non-lues figure
+dans les trois espaces ; ouvrir la liste ne marque rien. Les e-mails partent par SMTP dès que
+l’environnement le règle (CT-03). Détail dans le journal (« Prompt 21 »).
 
 ## État au 7 décembre 2026 — lot 20
 
@@ -236,7 +247,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 18 | Enlèvement, transport et livraison | 14, 15 | BD-04 | BD-04 tranchée en partie le 5 décembre 2026 (pas d’importation, preuve, paiement complet, frais inchangés) ; écrit et testé le même jour ; écrans pas encore vus au navigateur ; assurance et responsabilités ouvertes |
 | 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | BD-06 tranchée le 6 décembre 2026 (annulation par l’équipe avant remise, commission au prorata, somme déjà reversée déduite des suivants, montant rendu net) ; écrit et testé le même jour ; écrans pas encore vus au navigateur |
 | 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | BD-10 tranchée en partie le 7 décembre 2026 (pas de facture pour l’instant, document à chaque événement, un relevé par reversement, langue du destinataire) ; écrit et testé le même jour ; PDF contrôlés à l’œil ; écrans pas encore vus au navigateur ; factures, mentions légales et marque définitive (BD-12) ouvertes |
-| 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | Non démarré |
+| 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | CT-03 tranchée en partie et CT-06 complétée le 9 décembre 2026 (SMTP générique, aucune relance) ; écrit et testé le même jour ; envoi SMTP vérifié contre un serveur local ; écrans pas encore vus au navigateur ; fournisseur d’e-mails à choisir |
 | 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Non démarré |
 | 23 | Paramètres, audit et exploitation | 04 et modules métier | Aucune | Non démarré |
 | 24 | Recette fonctionnelle et sécurité | 01 à 23 | Aucune | Non démarré |
@@ -280,6 +291,76 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 9 décembre 2026 — Prompt 21, notifications fiables et tâches de fond
+
+**Décisions du porteur, prises le 9 décembre 2026** (CT-03 en partie et CT-06, détail dans
+`business-decisions.md`) : e-mails par SMTP générique, réglé dans l’environnement, le fournisseur
+restant à choisir ; aucune relance automatique pour l’instant, seules les échéances déjà réglées
+sont traitées.
+
+**Changements**
+
+- Migration `20261209090000_email_deliveries` : table `email_deliveries` (journal des e-mails, sans
+  objet ni texte), énumérations `mail_category` et `email_delivery_status` ; règles de contenu,
+  d’état (`SENT` définitif), d’écriture unique et de conservation. Règles nommées dans les tests de
+  schéma.
+- Configuration : `MAIL_TRANSPORT=smtp` avec `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`starttls` par
+  défaut ; `none` refusé en production), `SMTP_USER` et `SMTP_PASSWORD` ensemble ou absents,
+  `MAIL_FROM` ; erreurs explicites sans valeur. Dépendance `nodemailer` 10.6.5 (licence MIT-0) ;
+  `smtp-server` 3.21.9 pour les tests seulement. `.env.example` complété.
+- Transport SMTP (`src/core/mail/mail-transport.ts`) : délais de connexion et d’inactivité, aucun
+  journal du contenu ; une erreur ne garde que le code, la commande et la réponse du serveur.
+- `deliverMail` (`src/core/mail/deliveries.ts`) : ligne écrite avant l’essai, réglée après ; un
+  e-mail `SENT` ne repart jamais.
+- Boîte d’envoi : à la livraison, les champs `sealed…` de l’événement (jeton d’invitation, code
+  chiffrés) sont effacés.
+- Nouveau module `src/modules/notifications` : `announce` (notifications internes, puis chaque
+  e-mail ; toutes les adresses essayées, erreur relancée à la fin) ; centre de notifications par
+  lecteur (compteur, liste filtrable, lecture d’une ou de toutes, jamais celles d’un autre) ;
+  vue des envois de l’équipe (compteurs, verrous anciens, événements en échec, journal filtrable)
+  et relance d’un événement en échec, tracée au journal d’audit.
+- Tous les gestionnaires d’événements (candidatures, invitations, codes, demandes et devis,
+  commandes, paiements, livraisons, réclamations et remboursements, reversements, modération)
+  passent par `announce`, avec la catégorie sécurité ou opération. Nouveaux événements :
+  `catalog.listing.submitted` (annonce à examiner, pour l’équipe) et
+  `admissions.invitation.expired` (invitation expirée sans avoir servi, pour l’équipe). Le paiement
+  confirmé prévient aussi le vendeur. Le lien de réinitialisation du mot de passe est inscrit au
+  journal, en catégorie sécurité, sans le lien.
+- Worker : tâches planifiées chaque minute (fin du blocage des commandes non payées, invitations
+  expirées) ; plusieurs workers peuvent tourner ensemble.
+- Écrans : cloche avec compteur dans les trois espaces (chargée avec la page, mise à jour toutes
+  les 30 secondes quand l’onglet est visible, au retour sur l’onglet, au retour du réseau, et
+  partagée entre onglets) ; pages `/compte/notifications`, `/vendeur/notifications`,
+  `/admin/notifications` ; page `/admin/envois` (entrée « Envois » du menu de l’équipe) ; route
+  `GET /api/notifications/unread` sans cache.
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 1055 tests réussis, 69 fichiers ; build réussi (pages `/admin/envois`, `/admin/notifications`, `/compte/notifications`, `/vendeur/notifications`, route `/api/notifications/unread`) |
+| Nouveaux tests | 11 d’intégration sur les notifications (panne du fournisseur : opération conservée, notifications internes déposées, e-mail en échec, événement en échec après le nombre d’essais, relance tracée, envoi unique au retour ; événement rejoué sans doublon ; reprise d’un worker arrêté après l’envoi, sans second e-mail ; échec d’une adresse sans bloquer les autres ; compteur et lecture par lecteur ; notifications des autres introuvables ; visiteur, administrateur sans second facteur et session d’inscription refusés ; code à usage unique absent des notifications, du journal et de l’événement livré ; journal réservé à l’équipe ; journal non modifiable et non supprimable ; invitation expirée signalée une fois), 3 sur le transport SMTP contre un serveur SMTP local (envoi, refus 550 décrit sans le message, serveur arrêté), 7 de schéma et 6 unitaires (réglages SMTP, clés et erreurs du journal) |
+
+**Pas encore vu au navigateur** : même raison qu’aux lots 18 à 20 (identifiants de test non lus
+en mode automatique).
+
+**Limites**
+
+- Fournisseur d’e-mails non choisi : sans réglage SMTP, aucun e-mail ne part ; chaque événement
+  concerné finit en échec, visible et relançable dans Administration > Envois.
+- Livraison au moins une fois : si le processus s’arrête entre l’acceptation d’un e-mail par le
+  service SMTP et l’écriture de `SENT`, la reprise le renvoie.
+- Un lien de réinitialisation dont l’e-mail échoue n’est pas renvoyé automatiquement (le jeton
+  n’est pas gardé en clair) : la personne refait la demande.
+- La relance d’un événement par l’équipe remet son compteur d’essais à zéro.
+- Compteur par interrogation toutes les 30 secondes, pas par envoi du serveur.
+- Pas de préférences de notification ni de désinscription ; SMS et WhatsApp désactivés.
+- Journal des e-mails et notifications gardés sans limite : durée de conservation au lot 23.
+- Aucune relance automatique (décision du 9 décembre 2026).
+- La langue d’un vendeur est celle du plus ancien membre actif de la société.
+
+**Prochaine étape** : lot 22, tableaux de bord et exports.
 
 ### 7 décembre 2026 — Prompt 20, documents et téléchargements
 

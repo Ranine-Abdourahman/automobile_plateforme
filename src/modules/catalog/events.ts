@@ -1,9 +1,12 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandlers } from "@/core/events/outbox";
 import type { MailMessage, MailTransport } from "@/core/mail/mail-transport";
+import { administratorIds, announce } from "@/modules/notifications";
 
 /** Business events of the catalogue (lot 11). Delivery is at least once: handlers can run again. */
 export const LISTING_EVENTS = {
+  /** A seller submitted a listing or a change (lot 21): the administrators have it to examine. */
+  submitted: "catalog.listing.submitted",
   approved: "catalog.listing.approved",
   changesRequested: "catalog.listing.changes_requested",
   rejected: "catalog.listing.rejected",
@@ -33,28 +36,64 @@ export function listingDecisionMessage(kind: Kind, listing: { title: string; ref
 }
 
 export function catalogEventHandlers(dependencies: { mail: MailTransport }): OutboxHandlers {
-  const send = (kind: Kind) => async (event: OutboxEventEnvelope) => {
+  const revisionIdOf = (event: OutboxEventEnvelope): string => {
     const revisionId = (event.payload as { revisionId?: unknown } | null)?.revisionId;
     if (typeof revisionId !== "string") throw new Error(`Event ${event.id} carries no revision.`);
-    const revision = await getDb().listingRevision.findUniqueOrThrow({
+    return revisionId;
+  };
+  const load = (revisionId: string) =>
+    getDb().listingRevision.findUniqueOrThrow({
       where: { id: revisionId },
       select: {
+        id: true,
         brand: true,
         modelName: true,
         moderationDecision: { select: { reason: true } },
-        vehicle: { select: { reference: true, sellerCompany: { select: { contactEmail: true, members: { select: { locale: true }, take: 1 }, application: { select: { locale: true } } } } } },
+        vehicle: {
+          select: {
+            reference: true,
+            sellerCompany: {
+              select: {
+                contactEmail: true,
+                members: { where: { status: "ACTIVE" }, select: { id: true, locale: true }, orderBy: { createdAt: "asc" } },
+                application: { select: { locale: true } },
+              },
+            },
+          },
+        },
       },
     });
+  const titleOf = (revision: Awaited<ReturnType<typeof load>>) => [revision.brand, revision.modelName].filter(Boolean).join(" ") || revision.vehicle.reference;
+
+  const decided = (type: string, kind: Kind) => async (event: OutboxEventEnvelope) => {
+    const revision = await load(revisionIdOf(event));
     const company = revision.vehicle.sellerCompany;
-    const title = [revision.brand, revision.modelName].filter(Boolean).join(" ") || revision.vehicle.reference;
-    await dependencies.mail.send({
-      to: company.contactEmail,
-      ...listingDecisionMessage(kind, { title, reference: revision.vehicle.reference, locale: company.members[0]?.locale ?? company.application.locale }, revision.moderationDecision?.reason ?? ""),
+    const title = titleOf(revision);
+    const locale = company.members[0]?.locale ?? company.application.locale;
+    await announce(dependencies.mail, event, {
+      type,
+      params: { reference: revision.vehicle.reference, title },
+      users: company.members.map((member) => member.id),
+      mails: [
+        {
+          audience: "seller",
+          to: { email: company.contactEmail, locale },
+          message: listingDecisionMessage(kind, { title, reference: revision.vehicle.reference, locale }, revision.moderationDecision?.reason ?? ""),
+        },
+      ],
     });
   };
   return {
-    [LISTING_EVENTS.approved]: send("approved"),
-    [LISTING_EVENTS.changesRequested]: send("changesRequested"),
-    [LISTING_EVENTS.rejected]: send("rejected"),
+    async [LISTING_EVENTS.submitted](event) {
+      const revision = await load(revisionIdOf(event));
+      await announce(dependencies.mail, event, {
+        type: LISTING_EVENTS.submitted,
+        params: { revisionId: revision.id, reference: revision.vehicle.reference, title: titleOf(revision) },
+        users: await administratorIds(),
+      });
+    },
+    [LISTING_EVENTS.approved]: decided(LISTING_EVENTS.approved, "approved"),
+    [LISTING_EVENTS.changesRequested]: decided(LISTING_EVENTS.changesRequested, "changesRequested"),
+    [LISTING_EVENTS.rejected]: decided(LISTING_EVENTS.rejected, "rejected"),
   };
 }

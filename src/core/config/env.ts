@@ -19,11 +19,22 @@ const envSchema = z.object({
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"], "n'est pas un niveau de journalisation connu")
       .optional(),
   ),
-  // No e-mail provider is chosen yet (CT-03): "disabled" is the only honest value.
-  MAIL_TRANSPORT: z.preprocess(
+  // E-mails go through any SMTP service (CT-03, 9 December 2026), or nowhere:
+  // "disabled" refuses every message and the delivery log says so.
+  MAIL_TRANSPORT: z.preprocess(emptyAsUndefined, z.enum(["disabled", "smtp"], "doit valoir disabled ou smtp").default("disabled")),
+  SMTP_HOST: z.preprocess(emptyAsUndefined, z.string().optional()),
+  SMTP_PORT: z.preprocess(
     emptyAsUndefined,
-    z.enum(["disabled"], "ne peut valoir que disabled tant que le fournisseur n'est pas choisi").default("disabled"),
+    z.coerce.number("doit être un numéro de port").int("doit être un numéro de port").min(1, "doit être un numéro de port").max(65535, "doit être un numéro de port").optional(),
   ),
+  // "implicit": TLS from the first byte (usually port 465). "starttls": the
+  // connection must switch to TLS before anything is sent (usually 587).
+  // "none": no encryption, for a local test server only; refused in production.
+  SMTP_TLS: z.preprocess(emptyAsUndefined, z.enum(["implicit", "starttls", "none"], "doit valoir implicit, starttls ou none").default("starttls")),
+  SMTP_USER: z.preprocess(emptyAsUndefined, z.string().optional()),
+  SMTP_PASSWORD: z.preprocess(emptyAsUndefined, z.string().optional()),
+  // Sender of every e-mail: an address, or "Name <address>".
+  MAIL_FROM: z.preprocess(emptyAsUndefined, z.string().optional()),
   STORAGE_DRIVER: z.preprocess(
     emptyAsUndefined,
     z.enum(["disabled", "local"], "doit valoir disabled ou local").default("disabled"),
@@ -69,6 +80,17 @@ const envSchema = z.object({
       .optional(),
   ),
 }).superRefine((env, context) => {
+  if (env.MAIL_TRANSPORT === "smtp") {
+    for (const name of ["SMTP_HOST", "SMTP_PORT", "MAIL_FROM"] as const) {
+      if (env[name] === undefined) context.addIssue({ code: "custom", path: [name], message: "est obligatoire avec MAIL_TRANSPORT=smtp" });
+    }
+    if ((env.SMTP_USER === undefined) !== (env.SMTP_PASSWORD === undefined)) {
+      context.addIssue({ code: "custom", path: ["SMTP_PASSWORD"], message: "va avec SMTP_USER : les deux, ou aucun" });
+    }
+    if (env.NODE_ENV === "production" && env.SMTP_TLS === "none") {
+      context.addIssue({ code: "custom", path: ["SMTP_TLS"], message: "ne peut pas valoir none en production" });
+    }
+  }
   if (env.NODE_ENV !== "production") return;
   for (const name of ["AUTH_ENCRYPTION_KEY", "APP_URL", "TRUSTED_PROXY_HOPS"] as const) {
     if (env[name] === undefined) {

@@ -443,6 +443,7 @@ model User {
   deliveryEventsRecorded DeliveryEvent[]
   claimsClosed           Claim[]
   notifications          Notification[]
+  emailDeliveries        EmailDelivery[]
   statusTransitions      StatusTransition[]
   auditLogs              AuditLog[]
   settingsUpdated        PlatformSetting[]
@@ -1768,6 +1769,59 @@ model OutboxEvent {
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   processedAt   DateTime?    @map("processed_at") @db.Timestamptz(6)
 
+  emailDeliveries EmailDelivery[]
+
   @@index([status, availableAt])
   @@map("outbox_events")
+}
+
+/// Why an e-mail is sent. A security message carries a code or a link to an
+/// account (one-time code, invitation, password reset): it never appears in the
+/// notification centre and its text is never kept.
+enum MailCategory {
+  SECURITY
+  OPERATIONAL
+
+  @@map("mail_category")
+}
+
+/// FAILED: the last attempt failed. The event that sends it is retried with its
+/// limits, and an administrator can start it again (lot 21).
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("email_delivery_status")
+}
+
+/// One e-mail the platform sends: to whom, why, and what became of it (lot 21).
+/// Never its subject or its text, so no code or link ends up in the database.
+model EmailDelivery {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  /// The same e-mail of the same event goes once to an address, whatever the retries.
+  dedupeKey         String              @unique @map("dedupe_key")
+  /// The event that sends it; absent for a password reset, sent at once.
+  eventId           String?             @map("event_id") @db.Uuid
+  category          MailCategory
+  /// What the e-mail is about, e.g. "sales.order.created.customer".
+  template          String
+  recipientId       String?             @map("recipient_id") @db.Uuid
+  recipientEmail    String              @map("recipient_email")
+  status            EmailDeliveryStatus @default(PENDING)
+  attempts          Int                 @default(0)
+  providerMessageId String?             @map("provider_message_id")
+  /// What the provider answered on the last failure; never the message.
+  lastError         String?             @map("last_error")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastAttemptAt     DateTime?           @map("last_attempt_at") @db.Timestamptz(6)
+  sentAt            DateTime?           @map("sent_at") @db.Timestamptz(6)
+
+  event     OutboxEvent? @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  recipient User?        @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([eventId])
+  @@map("email_deliveries")
 }

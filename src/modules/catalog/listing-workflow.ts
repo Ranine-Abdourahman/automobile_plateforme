@@ -247,6 +247,13 @@ export async function submitListing(principal: Principal, reference: string, now
         data: { entityType: "LISTING_REVISION", entityId: draft.id, fromStatus: "DRAFT", toStatus: "SUBMITTED", actorId: principal.userId },
       });
       await recordAudit(tx, { actorId: principal.userId, action: "catalog.listing.submitted", entityType: "vehicle", entityId: vehicle.id, metadata: { revision: draft.revisionNumber } });
+      await enqueueEvent(tx, {
+        type: LISTING_EVENTS.submitted,
+        aggregateType: "vehicle",
+        aggregateId: vehicle.id,
+        payload: { revisionId: draft.id },
+        dedupeKey: `${LISTING_EVENTS.submitted}:${draft.id}`,
+      });
     });
   } catch (error) {
     if (readConstraintViolation(error)?.constraint === PUBLISHED_VIN_RULE) {

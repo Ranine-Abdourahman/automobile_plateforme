@@ -1,6 +1,7 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
 import type { MailTransport } from "@/core/mail/mail-transport";
+import { administratorIds, announce } from "@/modules/notifications";
 
 /** Events of the payments (lot 15). Each one leaves after the commit of its change. */
 export const PAYMENT_EVENTS = {
@@ -11,6 +12,8 @@ export const PAYMENT_EVENTS = {
 
 /** Notification of the administrators: a payment waits for its reconciliation. */
 export const NOTIFICATION_PAYMENT_DECLARED = "sales.payment.declared";
+/** Notification of the seller: a sale is paid (lot 21). */
+export const NOTIFICATION_SALE_PAID = "sales.sale.paid";
 
 /** The e-mails of a payment, in the language of the account. No amount: the order page has them. */
 export function paymentMessage(
@@ -54,36 +57,64 @@ export function paymentEventHandlers(dependencies: { mail: MailTransport; baseUr
   const load = (event: OutboxEventEnvelope) =>
     getDb().payment.findUniqueOrThrow({
       where: { id: field(event, "paymentId") },
-      select: { id: true, reference: true, order: { select: { reference: true, customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } } } } },
+      select: {
+        id: true,
+        reference: true,
+        order: {
+          select: {
+            id: true,
+            reference: true,
+            customer: { select: { user: { select: { id: true, email: true, fullName: true, locale: true } } } },
+            sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { id: true } } } },
+          },
+        },
+      },
     });
   const link = (reference: string) => new URL(`/compte/commandes/${reference}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
+  const params = (payment: Awaited<ReturnType<typeof load>>) => ({ paymentId: payment.id, reference: payment.reference, orderReference: payment.order.reference });
 
   return {
     async [PAYMENT_EVENTS.declared](event) {
       const payment = await load(event);
-      const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-      await getDb().notification.createMany({
-        data: admins.map((admin) => ({
-          recipientId: admin.id,
-          type: NOTIFICATION_PAYMENT_DECLARED,
-          params: { paymentId: payment.id, reference: payment.reference, orderReference: payment.order.reference },
-          dedupeKey: `${NOTIFICATION_PAYMENT_DECLARED}:${payment.id}`,
-        })),
-        skipDuplicates: true,
-      });
+      await announce(dependencies.mail, event, { type: NOTIFICATION_PAYMENT_DECLARED, params: params(payment), users: await administratorIds(), notificationKey: payment.id });
     },
     async [PAYMENT_EVENTS.confirmed](event) {
       const payment = await load(event);
       const person = payment.order.customer.user;
-      await dependencies.mail.send({ to: person.email, ...paymentMessage("confirmed", person, { orderReference: payment.order.reference, link: link(payment.order.reference) }) });
+      await announce(dependencies.mail, event, {
+        type: PAYMENT_EVENTS.confirmed,
+        params: params(payment),
+        users: [person.id],
+        mails: [
+          {
+            audience: "customer",
+            to: { userId: person.id, email: person.email, locale: person.locale },
+            message: paymentMessage("confirmed", person, { orderReference: payment.order.reference, link: link(payment.order.reference) }),
+          },
+        ],
+      });
+      // The seller learns of a paid sale in the notification centre; the sale page has the rest.
+      await announce(dependencies.mail, event, {
+        type: NOTIFICATION_SALE_PAID,
+        params: params(payment),
+        users: payment.order.sellerCompany.members.map((member) => member.id),
+      });
     },
     async [PAYMENT_EVENTS.rejected](event) {
       const payment = await load(event);
       const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { reason: true } });
       const person = payment.order.customer.user;
-      await dependencies.mail.send({
-        to: person.email,
-        ...paymentMessage("rejected", person, { orderReference: payment.order.reference, link: link(payment.order.reference), reason: transition.reason }),
+      await announce(dependencies.mail, event, {
+        type: PAYMENT_EVENTS.rejected,
+        params: params(payment),
+        users: [person.id],
+        mails: [
+          {
+            audience: "customer",
+            to: { userId: person.id, email: person.email, locale: person.locale },
+            message: paymentMessage("rejected", person, { orderReference: payment.order.reference, link: link(payment.order.reference), reason: transition.reason }),
+          },
+        ],
       });
     },
   };

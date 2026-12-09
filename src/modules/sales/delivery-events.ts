@@ -1,6 +1,7 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
 import type { MailTransport } from "@/core/mail/mail-transport";
+import { announce } from "@/modules/notifications";
 import type { DeliveryIncidentType, DeliveryStatus } from "@/generated/prisma/client";
 import { DELIVERY_EVENTS } from "./deliveries";
 
@@ -136,27 +137,42 @@ export function deliveryEventHandlers(dependencies: { mail: MailTransport; baseU
         order: {
           select: {
             reference: true,
-            customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } },
-            sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { email: true, fullName: true, locale: true } } } },
+            customer: { select: { user: { select: { id: true, email: true, fullName: true, locale: true } } } },
+            sellerCompany: { select: { members: { where: { status: "ACTIVE" }, select: { id: true, email: true, fullName: true, locale: true } } } },
           },
         },
       },
     });
-  const toCustomer = async (order: Awaited<ReturnType<typeof load>>["order"], message: (person: Person, link: string) => { subject: string; text: string }) => {
+  type Order = Awaited<ReturnType<typeof load>>["order"];
+  type Message = (person: Person, link: string) => { subject: string; text: string };
+  const toCustomer = (event: OutboxEventEnvelope, type: string, order: Order, message: Message, params: Record<string, string> = {}) => {
     const person = order.customer.user;
-    await dependencies.mail.send({ to: person.email, ...message(person, url(`/compte/commandes/${order.reference}`)) });
+    return announce(dependencies.mail, event, {
+      type,
+      params: { reference: order.reference, ...params },
+      users: [person.id],
+      mails: [{ audience: "customer", to: { userId: person.id, email: person.email, locale: person.locale }, message: message(person, url(`/compte/commandes/${order.reference}`)) }],
+    });
   };
-  const toSeller = async (order: Awaited<ReturnType<typeof load>>["order"], message: (person: Person, link: string) => { subject: string; text: string }) => {
-    for (const member of order.sellerCompany.members) {
-      await dependencies.mail.send({ to: member.email, ...message(member, url(`/vendeur/ventes/${order.reference}`)) });
-    }
+  const toSeller = (event: OutboxEventEnvelope, type: string, order: Order, message: Message) => {
+    const members = order.sellerCompany.members;
+    return announce(dependencies.mail, event, {
+      type,
+      params: { reference: order.reference },
+      users: members.map((member) => member.id),
+      mails: members.map((member) => ({
+        audience: "seller",
+        to: { userId: member.id, email: member.email, locale: member.locale },
+        message: message(member, url(`/vendeur/ventes/${order.reference}`)),
+      })),
+    });
   };
 
   return {
     async [DELIVERY_EVENTS.opened](event) {
       const { order } = await load(field(event, "deliveryId"));
-      await toCustomer(order, (person, link) => deliveryMessage("openedCustomer", person, { reference: order.reference, link }));
-      await toSeller(order, (person, link) => deliveryMessage("openedSeller", person, { reference: order.reference, link }));
+      await toCustomer(event, DELIVERY_EVENTS.opened, order, (person, link) => deliveryMessage("openedCustomer", person, { reference: order.reference, link }));
+      await toSeller(event, DELIVERY_EVENTS.opened, order, (person, link) => deliveryMessage("openedSeller", person, { reference: order.reference, link }));
     },
     async [DELIVERY_EVENTS.updated](event) {
       const step = await getDb().deliveryEvent.findUniqueOrThrow({
@@ -164,14 +180,19 @@ export function deliveryEventHandlers(dependencies: { mail: MailTransport; baseU
         select: { deliveryId: true, status: true, incidentType: true, estimatedDeliveryAt: true, note: true },
       });
       const { order } = await load(step.deliveryId);
-      await toCustomer(order, (person, link) =>
-        deliveryMessage("updated", person, { reference: order.reference, link, status: step.status, incidentType: step.incidentType, estimate: step.estimatedDeliveryAt, note: step.note }),
+      await toCustomer(
+        event,
+        DELIVERY_EVENTS.updated,
+        order,
+        (person, link) =>
+          deliveryMessage("updated", person, { reference: order.reference, link, status: step.status, incidentType: step.incidentType, estimate: step.estimatedDeliveryAt, note: step.note }),
+        { status: step.status },
       );
     },
     async [DELIVERY_EVENTS.delivered](event) {
       const { order } = await load(field(event, "deliveryId"));
-      await toCustomer(order, (person, link) => deliveryMessage("deliveredCustomer", person, { reference: order.reference, link }));
-      await toSeller(order, (person, link) => deliveryMessage("deliveredSeller", person, { reference: order.reference, link }));
+      await toCustomer(event, DELIVERY_EVENTS.delivered, order, (person, link) => deliveryMessage("deliveredCustomer", person, { reference: order.reference, link }));
+      await toSeller(event, DELIVERY_EVENTS.delivered, order, (person, link) => deliveryMessage("deliveredSeller", person, { reference: order.reference, link }));
     },
   };
 }

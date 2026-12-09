@@ -141,8 +141,22 @@ async function writeState(lock: Lock, data: Prisma.OutboxEventUpdateManyMutation
   return count === 1;
 }
 
-function markDelivered(lock: Lock): Promise<boolean> {
-  return writeState(lock, { status: "DONE", processedAt: new Date(), lockedAt: null, lastError: null });
+/**
+ * Marks the event delivered and drops what it carried sealed (`sealed…`
+ * fields: an invitation token, a one-time code). Once the message has left,
+ * nothing is left to decrypt, even with the key (lot 21).
+ */
+async function markDelivered(lock: Lock): Promise<boolean> {
+  const count = await getDb().$executeRaw`
+    UPDATE outbox_events
+    SET status = 'DONE', processed_at = now(), locked_at = NULL, last_error = NULL,
+        payload = (
+          SELECT COALESCE(jsonb_object_agg(field.key, field.value), '{}'::jsonb)
+          FROM jsonb_each(payload) AS field
+          WHERE field.key NOT LIKE 'sealed%'
+        )
+    WHERE id = ${lock.id}::uuid AND status = 'PROCESSING' AND attempts = ${lock.attempts}`;
+  return count === 1;
 }
 
 function markFailed(lock: Lock, reason: string): Promise<boolean> {

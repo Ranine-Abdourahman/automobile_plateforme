@@ -268,9 +268,18 @@ Mécanisme : une boîte d'envoi transactionnelle (table `outbox_events`).
    l'envoi échoue : l'événement est retenté puis marqué `FAILED`, et la fiche de la candidature
    l'affiche. La candidature n'est jamais touchée. Le worker doit tourner pour que quoi que ce soit
    parte ; en développement : `pnpm worker --once`.
-3. Succès : l'événement passe à `DONE`. Échec : il est remis en file avec un délai qui double à
-   chaque tentative (30 secondes, puis 1 minute, jusqu'à 1 heure). Après 8 tentatives il passe à
-   `FAILED` et attend l'examen d'un administrateur.
+3. Succès : l'événement passe à `DONE` et perd ses champs `sealed…` (lot 21). Échec : il est remis
+   en file avec un délai qui double à chaque tentative (30 secondes, puis 1 minute, jusqu'à 1 heure).
+   Après 8 tentatives il passe à `FAILED` ; un administrateur le voit dans Administration > Envois
+   et peut le relancer (trace `notifications.event.retried`).
+4. Notifications (lot 21) : chaque gestionnaire passe par `announce()` du module
+   `notifications`. Les notifications internes sont déposées d'abord (elles ne dépendent d'aucun
+   service extérieur), puis chaque e-mail part par `deliverMail()`, qui écrit une ligne dans
+   `email_deliveries` avant l'essai et la règle après : un e-mail déjà `SENT` ne repart jamais,
+   même si l'événement est rejoué ou repris. Toutes les adresses sont essayées même si l'une
+   échoue ; l'erreur est relancée à la fin pour que l'événement soit repris avec ses limites.
+   Les messages de sécurité (code, invitation, lien de réinitialisation) ne vont jamais dans le
+   centre de notifications, et aucun texte d'e-mail n'est conservé.
 
 | Garantie | Moyen |
 |----------|-------|
@@ -280,6 +289,7 @@ Mécanisme : une boîte d'envoi transactionnelle (table `outbox_events`).
 | Deux workers ne prennent jamais le même événement au même moment | `FOR UPDATE SKIP LOCKED` |
 | Un worker dépassé ne peut plus modifier l'état d'un événement repris | Chaque prise incrémente `attempts`, qui sert de jeton de verrou |
 | Pas de doublon sur une requête rejouée | Clé `dedupe_key` unique |
+| Pas de notification ni d'e-mail en double sur un événement rejoué | Clé `<type>:<événement>` par lecteur ; ligne `email_deliveries` par `<événement>:<motif>:<adresse>` |
 
 Limites à connaître :
 
@@ -295,6 +305,8 @@ Limites à connaître :
 - Si la base tombe pendant l'enregistrement d'un résultat, le traitement s'arrête ; le délai de
   verrou remet l'événement en file.
 - Ces délais et ce nombre de tentatives sont des réglages techniques, pas des règles commerciales.
+- Si le processus s'arrête entre l'acceptation d'un e-mail par le service SMTP et l'écriture de
+  `SENT`, la reprise renvoie cet e-mail : c'est le seul doublon possible.
 
 Aucun événement métier n'existe avant le lot 06 : le registre des gestionnaires est vide et le
 worker n'a rien à délivrer.
@@ -307,7 +319,7 @@ Chaque service passe par une interface. Un service non configuré lève une
 | Service | Interface | État |
 |---------|-----------|------|
 | Base de données | `getDb()` | Opérationnelle en local et en test |
-| E-mail | `MailTransport` | Non configuré. Fournisseur à choisir (CT-03) avant le lot 07 |
+| E-mail | `MailTransport` | `MAIL_TRANSPORT=smtp` : tout service SMTP (lot 21, CT-03), délais de 10 s à la connexion et 30 s d'inactivité, TLS obligatoire par défaut. `disabled` par défaut : chaque envoi échoue explicitement. Fournisseur à choisir |
 | Stockage privé | `ObjectStorage` | Pilote `local` pour le développement et les tests. Service de production à choisir (CT-04) avant la mise en service |
 | Paiement | Aucune | Dépend de BD-03 (lot 15) |
 | Double authentification | Clé `AUTH_ENCRYPTION_KEY` | Sans la clé, la configuration échoue avec une erreur explicite ; obligatoire en production |
@@ -361,6 +373,5 @@ En production, le worker doit tourner en continu ou être lancé à intervalle r
 | Création de compte client, vérification de l'adresse e-mail | 13 | CT-03 |
 | Permissions internes des administrateurs, désactivation et suspension depuis l'interface | 23 | |
 | Composants d'interface, langues, textes traduisibles | 05 | BD-11 |
-| Transport d'e-mail réel et transport de test | 06, 07 | CT-03 |
 | Service de stockage de production | 09 au plus tard | CT-04 |
 | Hébergement, planification du worker, sauvegardes | 23, 25 | BD-12 |

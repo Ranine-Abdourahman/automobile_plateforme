@@ -116,6 +116,8 @@ Chaque axe d'état a son propre type. Changer un état ne modifie jamais un autr
 | `transition_entity_type` | `USER`, `SELLER_APPLICATION`, `SELLER_INVITATION`, `SELLER_COMPANY`, `PAYOUT_DETAILS`, `VEHICLE_PUBLICATION`, `VEHICLE_COMMERCIAL`, `LISTING_REVISION`, `QUOTE_VERSION`, `RESERVATION`, `ORDER`, `PAYMENT`, `REFUND`, `PAYOUT`, `CLAIM` | Objet dont `status_transitions` garde l'historique. |
 | `session_scope` | `ACCOUNT`, `SELLER_ONBOARDING` | Nature d'une session : compte connecté par mot de passe, ou session restreinte d'une inscription vendeur, ouverte par le code à usage unique. |
 | `outbox_status` | `PENDING`, `PROCESSING`, `DONE`, `FAILED` | Événement sortant : en attente, en cours, délivré, en échec. |
+| `mail_category` | `SECURITY`, `OPERATIONAL` | Nature d'un e-mail (lot 21) : message de sécurité (code, invitation, lien de réinitialisation ; jamais dans le centre de notifications), ou message d'opération. |
+| `email_delivery_status` | `PENDING`, `SENT`, `FAILED` | E-mail : en attente, accepté par le service d'envoi, dernier essai en échec. |
 
 ## 3. Référentiels
 
@@ -1132,14 +1134,18 @@ lecteur, à partir de `type` et de `params`.
 | Colonne | Type | Sens |
 |---------|------|------|
 | `recipient_id` | `uuid` | Destinataire → `users`. |
-| `type` | `text` | Type d'événement : `order.created`. |
-| `params` | `jsonb` | Données du message. Jamais de secret. |
+| `type` | `text` | Type d'événement : `sales.order.created`. Le même type se lit différemment selon l'espace du lecteur (client, vendeur, équipe). |
+| `params` | `jsonb` | Identifiants et références du message. Jamais de secret. Le lien est recalculé à l'affichage, dans l'espace du lecteur. |
 | `dedupe_key` | `text?` | Clé métier : une seconde notification avec la même clé pour le même utilisateur est refusée. |
 | `read_at` | `timestamptz?` | Instant de lecture. Absent : non lue. |
 
 Règles : `notifications_recipient_id_dedupe_key_key` ; `notifications_type_check` ;
 `notifications_params_check` ; `notifications_write_once` ; index `notifications_unread_idx`
 (compteur de non-lus).
+
+Lot 21 : la clé vaut `<type>:<événement>` (ou `<type>:<objet>` pour l'équipe), si bien qu'un événement
+rejoué ne crée rien de plus. Lire une notification ne touche que la ligne de son destinataire ;
+afficher la liste ne marque rien ; « tout marquer comme lu » n'agit que sur demande.
 
 ### `status_transitions` — historique des états
 
@@ -1174,8 +1180,12 @@ Règles : `audit_logs_action_check` ; `audit_logs_metadata_check` ; `audit_logs_
 
 ### `outbox_events` — événements sortants
 
-Créée au lot 02, inchangée. Un événement métier écrit dans la même transaction que le changement
+Créée au lot 02. Un événement métier écrit dans la même transaction que le changement
 qu'il annonce, puis délivré après validation. Voir `architecture.md`, section 4.
+
+Lot 21 : à la livraison (`DONE`), les champs `sealed…` du `payload` (jeton d'invitation, code à usage
+unique chiffrés) sont effacés ; un administrateur peut relancer un événement `FAILED`, ce qui
+remet `attempts` à 0 et laisse une trace `notifications.event.retried` dans `audit_logs`.
 
 | Colonne | Type | Sens |
 |---------|------|------|
@@ -1192,6 +1202,33 @@ qu'il annonce, puis délivré après validation. Voir `architecture.md`, section
 
 Règles : `outbox_events_dedupe_key_key` ; `outbox_events_attempts_check` ;
 `outbox_events_lock_check` ; `outbox_events_processed_check`.
+
+### `email_deliveries` — journal des e-mails (lot 21)
+
+Un e-mail que la plateforme envoie : à qui, pourquoi, l'événement qui l'envoie et ce qu'il en est
+advenu. Jamais son objet ni son texte : un code, une invitation ou un lien n'entre pas en base par
+ce journal. Migration `20261209090000_email_deliveries`.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `dedupe_key` | `text` | `<événement>:<motif>:<adresse>` : un même e-mail d'un même événement part une fois vers une adresse, quelles que soient les reprises. |
+| `event_id` | `uuid?` | Événement qui l'envoie → `outbox_events`. Absent pour un lien de réinitialisation, envoyé aussitôt. |
+| `category` | `mail_category` | Sécurité ou opération. |
+| `template` | `text` | Motif : `sales.order.created.customer`. |
+| `recipient_id` | `uuid?` | Compte destinataire → `users`. Absent pour une adresse sans compte (candidature, contact du dossier). |
+| `recipient_email` | `text` | Adresse. |
+| `status` | `email_delivery_status` | État. |
+| `attempts` | `integer` | Essais d'envoi. |
+| `provider_message_id` | `text?` | Identifiant rendu par le service d'envoi. |
+| `last_error` | `text?` | Ce que le service a répondu au dernier échec (500 caractères au plus), jamais le message. |
+| `created_at`, `last_attempt_at`, `sent_at` | `timestamptz` | Création, dernier essai, acceptation par le service. |
+
+Règles : `email_deliveries_dedupe_key_key` ; `email_deliveries_template_check` ;
+`email_deliveries_recipient_email_check` ; `email_deliveries_attempts_check` ;
+`email_deliveries_attempted_check` (une ligne ne quitte `PENDING` que par un essai) ;
+`email_deliveries_sent_check` (date d'envoi exactement quand envoyé) ; `email_deliveries_error_check` ;
+`email_deliveries_final_status` (`SENT` est définitif) ; `email_deliveries_write_once` (destinataire,
+motif, clé et événement figés) ; `email_deliveries_no_delete` (le journal est gardé).
 
 ## 11. Authentification
 

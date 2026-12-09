@@ -4,6 +4,7 @@ import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
 import type { MailTransport } from "@/core/mail/mail-transport";
 import { ServiceUnavailableError } from "@/core/errors/app-error";
 import { decryptSecret } from "@/core/security/secret-box";
+import { administratorIds, announce } from "@/modules/notifications";
 
 /** Events of the customer space (lot 13). Each one leaves after the commit of its change. */
 export const CUSTOMER_EVENTS = {
@@ -15,7 +16,7 @@ export const CUSTOMER_EVENTS = {
   customerMessage: "customers.request.customer_message",
 } as const;
 
-/** Notifications of the administrators; the notification centre is lot 21. */
+/** Notifications of the administrators. */
 export const NOTIFICATION_REQUEST_RECEIVED = "customers.request.received";
 export const NOTIFICATION_QUOTE_CHANGE_REQUESTED = "customers.quote.change_requested";
 export const NOTIFICATION_CUSTOMER_MESSAGE = "customers.request.customer_message";
@@ -71,58 +72,74 @@ function field(event: OutboxEventEnvelope, name: string): string {
   return value;
 }
 
-async function notifyAdministrators(type: string, params: Record<string, string>, dedupe: string): Promise<void> {
-  const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-  await getDb().notification.createMany({
-    data: admins.map((admin) => ({ recipientId: admin.id, type, params, dedupeKey: `${type}:${dedupe}` })),
-    skipDuplicates: true,
-  });
-}
-
+/**
+ * Handlers of the customer events (lot 21: through `announce`). The code that
+ * confirms an address is a security message: never in the notification centre.
+ */
 export function customerEventHandlers(dependencies: { mail: MailTransport; baseUrl?: string }): Record<string, OutboxHandler> {
   const requestLink = (reference: string) => new URL(`/compte/demandes/${reference}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
   const loadRequest = async (event: OutboxEventEnvelope) =>
     getDb().customerRequest.findUniqueOrThrow({
       where: { id: field(event, "requestId") },
-      select: { id: true, reference: true, customer: { select: { user: { select: { email: true, fullName: true, locale: true } } } } },
+      select: { id: true, reference: true, customer: { select: { user: { select: { id: true, email: true, fullName: true, locale: true } } } } },
     });
-  const mailAbout = (kind: "received" | "answered" | "quote") => async (event: OutboxEventEnvelope) => {
-    const request = await loadRequest(event);
+  type Request = Awaited<ReturnType<typeof loadRequest>>;
+  /** The customer's notification and e-mail about a request. */
+  const toCustomer = (event: OutboxEventEnvelope, request: Request, type: string, kind: "received" | "answered" | "quote") => {
     const person = request.customer.user;
-    await dependencies.mail.send({ to: person.email, ...customerMessage(kind, person, { reference: request.reference, link: requestLink(request.reference) }) });
+    return announce(dependencies.mail, event, {
+      type,
+      params: { requestId: request.id, reference: request.reference },
+      users: [person.id],
+      mails: [{ audience: "customer", to: { userId: person.id, email: person.email, locale: person.locale }, message: customerMessage(kind, person, { reference: request.reference, link: requestLink(request.reference) }) }],
+    });
   };
+  const toTeam = async (event: OutboxEventEnvelope, request: Request, type: string, key: string) =>
+    announce(dependencies.mail, event, { type, params: { requestId: request.id, reference: request.reference }, users: await administratorIds(), notificationKey: key });
 
   return {
     async [CUSTOMER_EVENTS.codeRequested](event) {
       const challengeId = field(event, "challengeId");
       const challenge = await getDb().otpChallenge.findUniqueOrThrow({
         where: { id: challengeId },
-        select: { email: true, expiresAt: true, consumedAt: true, invalidatedAt: true, user: { select: { fullName: true, locale: true } } },
+        select: { email: true, expiresAt: true, consumedAt: true, invalidatedAt: true, user: { select: { id: true, fullName: true, locale: true } } },
       });
       // A code already replaced or used is not worth sending.
       if (challenge.consumedAt || challenge.invalidatedAt || !challenge.user) return;
       const key = getEnv().AUTH_ENCRYPTION_KEY;
       if (!key) throw new ServiceUnavailableError("encryption");
       const code = decryptSecret(field(event, "sealedCode"), key, challengeId);
-      await dependencies.mail.send({ to: challenge.email, ...customerMessage("code", challenge.user, { code, validUntil: challenge.expiresAt }) });
+      await announce(dependencies.mail, event, {
+        type: CUSTOMER_EVENTS.codeRequested,
+        category: "SECURITY",
+        params: {},
+        mails: [
+          {
+            audience: "customer",
+            to: { userId: challenge.user.id, email: challenge.email, locale: challenge.user.locale },
+            message: customerMessage("code", challenge.user, { code, validUntil: challenge.expiresAt }),
+          },
+        ],
+      });
     },
 
     async [CUSTOMER_EVENTS.requestReceived](event) {
       const request = await loadRequest(event);
       // The administrators first: a second delivery finds the same key and adds nothing.
-      await notifyAdministrators(NOTIFICATION_REQUEST_RECEIVED, { requestId: request.id, reference: request.reference }, request.id);
-      await mailAbout("received")(event);
+      await toTeam(event, request, NOTIFICATION_REQUEST_RECEIVED, request.id);
+      await toCustomer(event, request, CUSTOMER_EVENTS.requestReceived, "received");
     },
-    [CUSTOMER_EVENTS.requestAnswered]: mailAbout("answered"),
-    [CUSTOMER_EVENTS.quoteSent]: mailAbout("quote"),
-
+    async [CUSTOMER_EVENTS.requestAnswered](event) {
+      await toCustomer(event, await loadRequest(event), CUSTOMER_EVENTS.requestAnswered, "answered");
+    },
+    async [CUSTOMER_EVENTS.quoteSent](event) {
+      await toCustomer(event, await loadRequest(event), CUSTOMER_EVENTS.quoteSent, "quote");
+    },
     async [CUSTOMER_EVENTS.changeRequested](event) {
-      const request = await loadRequest(event);
-      await notifyAdministrators(NOTIFICATION_QUOTE_CHANGE_REQUESTED, { requestId: request.id, reference: request.reference }, event.id);
+      await toTeam(event, await loadRequest(event), NOTIFICATION_QUOTE_CHANGE_REQUESTED, event.id);
     },
     async [CUSTOMER_EVENTS.customerMessage](event) {
-      const request = await loadRequest(event);
-      await notifyAdministrators(NOTIFICATION_CUSTOMER_MESSAGE, { requestId: request.id, reference: request.reference }, event.id);
+      await toTeam(event, await loadRequest(event), NOTIFICATION_CUSTOMER_MESSAGE, event.id);
     },
   };
 }

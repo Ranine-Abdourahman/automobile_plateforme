@@ -1,7 +1,12 @@
 /**
  * Delivers committed business events to their handlers, and runs the due
- * scheduled tasks: the end of the holds of orders without payment (lot 14,
- * decision BD-05), at most once a minute.
+ * scheduled tasks at most once a minute: the end of the holds of orders
+ * without payment (lot 14, decision BD-05) and the report of the seller
+ * invitations that expired unused (lot 21). No reminder is sent: none is
+ * decided yet (9 December 2026).
+ *
+ * Several workers may run at once: an event is taken by one only, and the
+ * event of a worker that stops is taken over after its lock expires.
  *
  *   pnpm worker          keeps polling (long-running process)
  *   pnpm worker --once   delivers what is due, then exits (cron-friendly)
@@ -15,7 +20,7 @@ try {
 }
 
 const POLL_INTERVAL_MS = 5000;
-const HOLDS_INTERVAL_MS = 60_000;
+const TASKS_INTERVAL_MS = 60_000;
 
 async function main(): Promise<void> {
   // Imported after the environment is loaded, so every module sees the same configuration.
@@ -24,6 +29,7 @@ async function main(): Promise<void> {
   const { logger } = await import("../src/core/logging/logger");
   const { buildEventHandlers } = await import("../src/modules/event-handlers");
   const { expireOrderHolds } = await import("../src/modules/sales");
+  const { reportExpiredInvitations } = await import("../src/modules/admissions");
   const eventHandlers = buildEventHandlers();
 
   const once = process.argv.includes("--once");
@@ -37,21 +43,26 @@ async function main(): Promise<void> {
     logger.warn("no event handler is registered yet: nothing will be delivered");
   }
 
-  let holdsCheckedAt = 0;
-  const checkHolds = async () => {
-    if (Date.now() - holdsCheckedAt < HOLDS_INTERVAL_MS) return;
-    holdsCheckedAt = Date.now();
-    // Idempotent: a run that finds nothing does nothing; a failure is logged and retried next minute.
+  let tasksRunAt = 0;
+  const runScheduledTasks = async () => {
+    if (Date.now() - tasksRunAt < TASKS_INTERVAL_MS) return;
+    tasksRunAt = Date.now();
+    // Each task is idempotent: a run that finds nothing does nothing; a failure is logged and retried next minute.
     const holds = await expireOrderHolds().catch((error: unknown) => {
       logger.error({ err: error }, "end of order holds failed");
       return null;
     });
     if (holds && (holds.expired > 0 || holds.keptForPayment > 0)) logger.info(holds, "order holds checked");
+    const invitations = await reportExpiredInvitations().catch((error: unknown) => {
+      logger.error({ err: error }, "report of expired invitations failed");
+      return null;
+    });
+    if (invitations && invitations.reported > 0) logger.info(invitations, "expired invitations reported");
   };
 
   try {
     while (!stop.signal.aborted) {
-      await checkHolds();
+      await runScheduledTasks();
       const result = await processOutboxBatch(eventHandlers);
       const handled = result.delivered + result.retried + result.failed;
       if (handled > 0) {

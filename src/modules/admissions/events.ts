@@ -1,4 +1,5 @@
 import { getDb } from "@/core/db/client";
+import { administratorIds, announce } from "@/modules/notifications";
 import { ServiceUnavailableError } from "@/core/errors/app-error";
 import { decryptSecret } from "@/core/security/secret-box";
 import type { OutboxEventEnvelope, OutboxHandlers } from "@/core/events/outbox";
@@ -22,6 +23,8 @@ export const INVITATION_EVENTS = {
   sent: "admissions.invitation.sent",
   /** A code was asked on the page of the link: it is e-mailed to the same address. */
   codeRequested: "admissions.invitation.code_requested",
+  /** The link reached its end unused (lot 21): the administrators are told, to invite again if they wish. */
+  expired: "admissions.invitation.expired",
 } as const;
 
 export const DOSSIER_EVENTS = {
@@ -42,6 +45,8 @@ export const DEFAULT_APPLICANT_LOCALE: ApplicantLocale = "fr";
 
 /** In-app notification type for the administrators; its text is written by the interface in the reader's language. */
 export const NOTIFICATION_APPLICATION_RECEIVED = "admissions.application.received";
+/** In-app notification of the administrators: an invitation expired unused. */
+export const NOTIFICATION_INVITATION_EXPIRED = "admissions.invitation.expired";
 
 /** The exact sentence of the specification (VEN-04), and its English version. */
 export const APPLICATION_RECEIVED_MESSAGE: Record<ApplicantLocale, string> = {
@@ -178,9 +183,11 @@ async function loadApplication(id: string) {
 }
 
 /**
- * Handlers of the admission events. Without an e-mail provider (CT-03) the
- * transport refuses: the event is retried, then marked failed, and the
- * administration shows it. The application itself is never affected.
+ * Handlers of the admission events (lot 21: through `announce`). The
+ * administrators read their notifications first; each e-mail then leaves at
+ * most once per event, and a failure leaves the application as it is. The
+ * invitation and the code are security messages: never in a notification
+ * centre, and their text is never kept.
  */
 export function admissionEventHandlers(dependencies: { mail: MailTransport; encryptionKey?: string; baseUrl?: string }): OutboxHandlers {
   const key = () => {
@@ -193,39 +200,52 @@ export function admissionEventHandlers(dependencies: { mail: MailTransport; encr
     return value;
   };
 
-  /** The company, the language of its seller (or of its application) and the text of the transition. */
+  /** The company, the language of its seller (or of its application), its accounts and the text of the transition. */
   const loadFile = async (event: OutboxEventEnvelope) => {
     const company = await getDb().sellerCompany.findUniqueOrThrow({
       where: { id: field(event, "sellerCompanyId") },
-      select: { id: true, legalName: true, contactEmail: true, application: { select: { locale: true } }, members: { select: { locale: true }, take: 1 } },
+      select: {
+        id: true,
+        legalName: true,
+        contactEmail: true,
+        application: { select: { locale: true } },
+        members: { where: { status: "ACTIVE" }, select: { id: true, locale: true }, orderBy: { createdAt: "asc" } },
+      },
     });
     const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: field(event, "transitionId") }, select: { reason: true } });
     const locale = company.members[0]?.locale ?? company.application.locale;
-    return { company: { legalName: company.legalName, locale }, id: company.id, to: company.contactEmail, text: transition.reason ?? "" };
+    return {
+      company: { legalName: company.legalName, locale },
+      id: company.id,
+      to: company.contactEmail,
+      members: company.members.map((member) => member.id),
+      text: transition.reason ?? "",
+    };
   };
-  const sendFileMessage = (kind: "activated" | "changesRequested" | "rejected") => async (event: OutboxEventEnvelope) => {
+  const fileEvent = (type: string, kind: "submitted" | "activated" | "changesRequested" | "rejected") => async (event: OutboxEventEnvelope) => {
     const file = await loadFile(event);
-    await dependencies.mail.send({ to: file.to, ...dossierMessage(kind, file.company, file.text) });
+    await announce(dependencies.mail, event, {
+      type,
+      params: { sellerCompanyId: file.id, legalName: file.company.legalName },
+      users: file.members,
+      mails: [{ audience: "seller", to: { email: file.to, locale: file.company.locale }, message: dossierMessage(kind, file.company, kind === "submitted" ? undefined : file.text) }],
+    });
   };
 
   return {
     async [DOSSIER_EVENTS.submitted](event) {
       const file = await loadFile(event);
-      const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-      await getDb().notification.createMany({
-        data: admins.map((admin) => ({
-          recipientId: admin.id,
-          type: NOTIFICATION_DOSSIER_SUBMITTED,
-          params: { sellerCompanyId: file.id, legalName: file.company.legalName },
-          dedupeKey: `${NOTIFICATION_DOSSIER_SUBMITTED}:${event.id}`,
-        })),
-        skipDuplicates: true,
+      // The administrators: a file to examine. Then the seller's own notification and e-mail.
+      await announce(dependencies.mail, event, {
+        type: NOTIFICATION_DOSSIER_SUBMITTED,
+        params: { sellerCompanyId: file.id, legalName: file.company.legalName },
+        users: await administratorIds(),
       });
-      await dependencies.mail.send({ to: file.to, ...dossierMessage("submitted", file.company) });
+      await fileEvent(DOSSIER_EVENTS.submitted, "submitted")(event);
     },
-    [DOSSIER_EVENTS.activated]: sendFileMessage("activated"),
-    [DOSSIER_EVENTS.changesRequested]: sendFileMessage("changesRequested"),
-    [DOSSIER_EVENTS.rejected]: sendFileMessage("rejected"),
+    [DOSSIER_EVENTS.activated]: fileEvent(DOSSIER_EVENTS.activated, "activated"),
+    [DOSSIER_EVENTS.changesRequested]: fileEvent(DOSSIER_EVENTS.changesRequested, "changesRequested"),
+    [DOSSIER_EVENTS.rejected]: fileEvent(DOSSIER_EVENTS.rejected, "rejected"),
 
     async [INVITATION_EVENTS.sent](event) {
       const invitationId = field(event, "invitationId");
@@ -237,9 +257,17 @@ export function admissionEventHandlers(dependencies: { mail: MailTransport; encr
       if (invitation.status !== "SENT") return;
       const token = decryptSecret(field(event, "sealedToken"), key(), invitationId);
       const link = new URL(`/inscription-vendeur/${token}`, dependencies.baseUrl ?? "http://localhost:3000").toString();
-      await dependencies.mail.send({
-        to: invitation.application.email,
-        ...onboardingMessage("invitation", invitation.application, { link, validUntil: invitation.expiresAt }),
+      await announce(dependencies.mail, event, {
+        type: INVITATION_EVENTS.sent,
+        category: "SECURITY",
+        params: {},
+        mails: [
+          {
+            audience: "applicant",
+            to: { email: invitation.application.email, locale: invitation.application.locale },
+            message: onboardingMessage("invitation", invitation.application, { link, validUntil: invitation.expiresAt }),
+          },
+        ],
       });
     },
 
@@ -252,37 +280,63 @@ export function admissionEventHandlers(dependencies: { mail: MailTransport; encr
       // A code already replaced or used is not worth sending.
       if (challenge.consumedAt || challenge.invalidatedAt || !challenge.invitation) return;
       const code = decryptSecret(field(event, "sealedCode"), key(), challengeId);
-      await dependencies.mail.send({
-        to: challenge.email,
-        ...onboardingMessage("code", challenge.invitation.application, { code, validUntil: challenge.expiresAt }),
+      await announce(dependencies.mail, event, {
+        type: INVITATION_EVENTS.codeRequested,
+        category: "SECURITY",
+        params: {},
+        mails: [
+          {
+            audience: "applicant",
+            to: { email: challenge.email, locale: challenge.invitation.application.locale },
+            message: onboardingMessage("code", challenge.invitation.application, { code, validUntil: challenge.expiresAt }),
+          },
+        ],
+      });
+    },
+
+    async [INVITATION_EVENTS.expired](event) {
+      const invitation = await getDb().sellerInvitation.findUniqueOrThrow({
+        where: { id: field(event, "invitationId") },
+        select: { id: true, status: true, application: { select: { id: true, companyName: true } } },
+      });
+      // Used or revoked since: there is nothing to tell.
+      if (invitation.status !== "SENT") return;
+      await announce(dependencies.mail, event, {
+        type: NOTIFICATION_INVITATION_EXPIRED,
+        params: { applicationId: invitation.application.id, companyName: invitation.application.companyName },
+        users: await administratorIds(),
+        notificationKey: invitation.id,
       });
     },
 
     async [APPLICATION_EVENTS.received](event) {
       const application = await loadApplication(applicationIdOf(event));
-      // The administrators first: a second delivery finds the same key and adds nothing.
-      const admins = await getDb().user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-      await getDb().notification.createMany({
-        data: admins.map((admin) => ({
-          recipientId: admin.id,
-          type: NOTIFICATION_APPLICATION_RECEIVED,
-          params: { applicationId: application.id, companyName: application.companyName },
-          dedupeKey: `${NOTIFICATION_APPLICATION_RECEIVED}:${application.id}`,
-        })),
-        skipDuplicates: true,
+      await announce(dependencies.mail, event, {
+        type: NOTIFICATION_APPLICATION_RECEIVED,
+        params: { applicationId: application.id, companyName: application.companyName },
+        users: await administratorIds(),
+        notificationKey: application.id,
+        mails: [{ audience: "applicant", to: { email: application.email, locale: application.locale }, message: applicantMessage("received", application) }],
       });
-      await dependencies.mail.send({ to: application.email, ...applicantMessage("received", application) });
     },
 
     async [APPLICATION_EVENTS.infoRequested](event) {
       const application = await loadApplication(applicationIdOf(event));
       const transition = await getDb().statusTransition.findUniqueOrThrow({ where: { id: transitionIdOf(event) }, select: { reason: true } });
-      await dependencies.mail.send({ to: application.email, ...applicantMessage("infoRequested", application, transition.reason ?? "") });
+      await announce(dependencies.mail, event, {
+        type: APPLICATION_EVENTS.infoRequested,
+        params: {},
+        mails: [{ audience: "applicant", to: { email: application.email, locale: application.locale }, message: applicantMessage("infoRequested", application, transition.reason ?? "") }],
+      });
     },
 
     async [APPLICATION_EVENTS.rejected](event) {
       const application = await loadApplication(applicationIdOf(event));
-      await dependencies.mail.send({ to: application.email, ...applicantMessage("rejected", application, application.decisionReason ?? "") });
+      await announce(dependencies.mail, event, {
+        type: APPLICATION_EVENTS.rejected,
+        params: {},
+        mails: [{ audience: "applicant", to: { email: application.email, locale: application.locale }, message: applicantMessage("rejected", application, application.decisionReason ?? "") }],
+      });
     },
   };
 }

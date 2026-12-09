@@ -393,3 +393,39 @@ export async function getOnboardingRegistration(principal: Principal) {
   if (!application?.company) throw new NotFoundError();
   return { companyName: application.company.legalName, email: application.email, status: application.company.status };
 }
+
+/** At most this many expired links are reported per run; the next run takes the rest. */
+const EXPIRED_INVITATIONS_PER_RUN = 100;
+
+/**
+ * Scheduled task (lot 21): an invitation link that reached its end unused is
+ * reported once to the administrators, who may invite the company again. The
+ * duration is the one recorded at its creation (CT-07); nothing is changed on
+ * the invitation, which already refuses itself. Running it again finds the
+ * event of each link by its key and reports nothing twice.
+ */
+export async function reportExpiredInvitations(now: Date = new Date()): Promise<{ reported: number }> {
+  const expired = await getDb().$queryRaw<{ id: string; application_id: string }[]>`
+    SELECT invitation.id, invitation.application_id
+    FROM seller_invitations AS invitation
+    WHERE invitation.status = 'SENT'
+      AND invitation.expires_at <= ${now}
+      AND NOT EXISTS (
+        SELECT 1 FROM outbox_events AS event
+        WHERE event.dedupe_key = ${`${INVITATION_EVENTS.expired}:`} || invitation.id::text
+      )
+    ORDER BY invitation.expires_at
+    LIMIT ${EXPIRED_INVITATIONS_PER_RUN}`;
+  for (const invitation of expired) {
+    await withTransaction((tx) =>
+      enqueueEvent(tx, {
+        type: INVITATION_EVENTS.expired,
+        aggregateType: "seller_application",
+        aggregateId: invitation.application_id,
+        payload: { applicationId: invitation.application_id, invitationId: invitation.id },
+        dedupeKey: `${INVITATION_EVENTS.expired}:${invitation.id}`,
+      }),
+    );
+  }
+  return { reported: expired.length };
+}
