@@ -52,6 +52,7 @@ dans son propre cookie (celui de l'inscription arrive au lot 08). Un jeton d'ins
 | Administrer (valider, confirmer un encaissement, exécuter un reversement…) | Non | Non | Non | Oui |
 | Lire et marquer ses notifications (lot 21) | Non | Les siennes | Les siennes, quel que soit l'état du compte | Les siennes |
 | Voir le journal des e-mails et relancer un événement en échec (lot 21) | Non | Non | Non | Oui |
+| Consulter et exporter un rapport (lot 22) | Non | Non (son tableau de bord seulement) | Le sien, si l'état du compte permet de voir les opérations ; ni encaissements, ni frais, ni montants rendus au client | Tous les vendeurs, ou un seul |
 
 Un administrateur n'a ces droits **qu'après la double authentification** dans la session en cours.
 Avant, il n'a accès aux données de personne.
@@ -181,6 +182,7 @@ suspension et réactivation d'un vendeur, désactivation d'un compte (lot 23).
 | Adresse réseau forgée | `tests/unit/client-ip.test.ts` |
 | Sonde de santé appelée en boucle | `tests/integration/health.test.ts` › createHealthProbe |
 | Création d'un administrateur sans terminal | `tests/integration/identity/create-admin-script.test.ts` |
+| Exports et rapports (lot 22) | `tests/integration/reports/reports.test.ts` › a seller's report (sa société seulement, même si un autre vendeur est demandé ; refus au client, au visiteur, à l'administrateur sans second facteur et au vendeur sans accès aux opérations) ; the exports (export d'un vendeur sans les lignes ni le nom d'un autre) |
 | Notifications privées (lot 21) | `tests/integration/notifications/notifications.test.ts` › the notification centre (lecture par A sans effet pour B ; notification d'un autre introuvable ; visiteur, administrateur sans second facteur et session d'inscription refusés) ; security messages and the delivery log (journal réservé à l'équipe) |
 
 ## 10. Limites

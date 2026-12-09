@@ -20,7 +20,7 @@ export type DocumentContent = {
 };
 
 /** What identifies one issued file: its own reference and version. A reissue keeps the content and changes these. */
-export type DocumentStamp = { reference: string; version: number };
+export type DocumentStamp = { reference: string; version?: number };
 
 export type DocumentBlock =
   | { kind: "rows"; title: string; rows: [string, string][] }
@@ -90,6 +90,8 @@ export function printable(text: string): string {
 /** Renders a document to a PDF file, A4, on as many pages as it needs. Same content, same bytes. */
 export function renderDocument(content: DocumentContent, stamp: DocumentStamp): Promise<Buffer> {
   const { reference, version } = stamp;
+  // A report (lot 22) has no version: it is made again from the data, never reissued.
+  const stamped = version === undefined ? reference : `${reference} · ${content.labels.version} ${version}`;
   const issuedAt = new Date(content.issuedAtIso);
   const doc = new PDFDocument({
     size: "A4",
@@ -140,7 +142,7 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
   // Title and the lines that identify the operation.
   doc.font("Helvetica-Bold").fontSize(20).fillColor(NAVY).text(printable(content.title), left, doc.y, { width: width() });
   doc.moveDown(0.4);
-  const meta: [string, string][] = [...content.meta, [content.labels.reference, `${reference} · ${content.labels.version} ${version}`]];
+  const meta: [string, string][] = [...content.meta, [content.labels.reference, stamped]];
   for (const [label, value] of meta) {
     const y = doc.y;
     doc.font("Helvetica").fontSize(9.5).fillColor(GREY);
@@ -267,7 +269,7 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
     doc.switchToPage(index);
     const margins = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
-    const line = `${reference} · ${content.labels.version} ${version} · ${content.labels.page} ${index - range.start + 1} ${content.labels.of} ${range.count}`;
+    const line = `${stamped} · ${content.labels.page} ${index - range.start + 1} ${content.labels.of} ${range.count}`;
     doc.font("Helvetica").fontSize(8).fillColor(GREY).text(printable(line), left, doc.page.height - MARGIN - 12, { width: width(), align: "center", lineBreak: false });
     doc.page.margins.bottom = margins;
   }

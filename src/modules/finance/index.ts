@@ -23,6 +23,7 @@ export {
   getPayout,
   getPayoutsOverview,
   getSellerPayouts,
+  getSellerStatements,
   holdPayout,
   lineState,
   preparePayout,
@@ -31,5 +32,5 @@ export {
   startPayout,
   withdrawPayout,
 } from "./payouts";
-export type { LineState } from "./payouts";
+export type { LineState, SellerStatement } from "./payouts";
 export { payoutEventHandlers, payoutMessage } from "./payout-events";

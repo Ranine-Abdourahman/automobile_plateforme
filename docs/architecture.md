@@ -73,6 +73,7 @@ Chaque module est créé par le premier lot qui en a besoin. Il expose une seule
 | `logistics` | Enlèvement, livraison, preuves, incidents, réclamations | 18, 19 |
 | `documents` | Documents générés et téléchargements privés | 20 |
 | `notifications` | Notifications internes, e-mails, journal des envois | 21 |
+| `reports` | Tableaux de bord par rôle, définitions des indicateurs, exports Excel et PDF | 22 |
 
 `src/modules/event-handlers.ts` liste les réactions aux événements métier (voir section 4).
 
@@ -310,6 +311,16 @@ Limites à connaître :
 
 Aucun événement métier n'existe avant le lot 06 : le registre des gestionnaires est vide et le
 worker n'a rien à délivrer.
+
+### Rapports et exports (lot 22)
+
+Un rapport est calculé à la demande à partir des opérations, jamais stocké : la page, l’export
+Excel et l’export PDF sont faits du même objet `Report`, donc ils concordent. Les périodes sont
+des jours calendaires de Djibouti (UTC+3), en intervalle semi-ouvert. Le fichier Excel est écrit
+par `src/core/export/xlsx.ts` (format Office Open XML, compression de Node, sans dépendance) : aucune
+formule n’est jamais écrite, un texte commençant par « = » reste un texte. Le PDF réutilise le
+rendu des documents du lot 20. Les droits sont vérifiés par le module à partir de la session : un
+vendeur reçoit sa société quelle que soit l’adresse demandée, page comme export.
 
 ## 5. Services externes
 

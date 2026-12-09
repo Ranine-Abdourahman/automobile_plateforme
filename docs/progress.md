@@ -1,6 +1,16 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 9 décembre 2026 (lot 21 écrit et testé, envoi SMTP vérifié contre un serveur local, écrans pas encore vus au navigateur ; CT-03 tranchée en partie et CT-06 complétée le même jour).
+Dernière mise à jour : 9 décembre 2026 (lot 22 écrit et testé, exports rapprochés des écrans par les tests, écrans pas encore vus au navigateur ; aucune décision nouvelle).
+
+## État au 9 décembre 2026 — lot 22
+
+L’équipe et chaque vendeur ont un tableau de bord par période (jour, intervalle, mois, année), avec
+des filtres (vendeur pour l’équipe, catégorie, moyen de paiement, état de la commande). Ventes,
+encaissements, commissions et versements y sont distincts, chacun avec sa définition et sa date de
+référence, et séparés par devise. Chaque total s’accompagne des lignes qui le composent, d’un
+graphique doublé d’un tableau, et d’exports Excel et PDF faits du même calcul. Un vendeur ne voit que
+sa société, quelle que soit l’adresse. Le client voit en plus ce qui lui reste à payer et ses
+réclamations ouvertes. Détail dans le journal (« Prompt 22 »).
 
 ## État au 9 décembre 2026 — lot 21
 
@@ -248,7 +258,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 19 | Annulations, litiges et remboursements | 15 à 18 | BD-06 | BD-06 tranchée le 6 décembre 2026 (annulation par l’équipe avant remise, commission au prorata, somme déjà reversée déduite des suivants, montant rendu net) ; écrit et testé le même jour ; écrans pas encore vus au navigateur |
 | 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | BD-10 tranchée en partie le 7 décembre 2026 (pas de facture pour l’instant, document à chaque événement, un relevé par reversement, langue du destinataire) ; écrit et testé le même jour ; PDF contrôlés à l’œil ; écrans pas encore vus au navigateur ; factures, mentions légales et marque définitive (BD-12) ouvertes |
 | 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | CT-03 tranchée en partie et CT-06 complétée le 9 décembre 2026 (SMTP générique, aucune relance) ; écrit et testé le même jour ; envoi SMTP vérifié contre un serveur local ; écrans pas encore vus au navigateur ; fournisseur d’e-mails à choisir |
-| 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Non démarré |
+| 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Écrit et testé le 9 décembre 2026 ; totaux, listes et exports rapprochés par les tests ; écrans pas encore vus au navigateur ; devises jamais additionnées (BD-11 ouverte) |
 | 23 | Paramètres, audit et exploitation | 04 et modules métier | Aucune | Non démarré |
 | 24 | Recette fonctionnelle et sécurité | 01 à 23 | Aucune | Non démarré |
 | 25 | Préproduction et préparation du lancement | 24 | Toutes les décisions bloquantes | Non démarré |
@@ -291,6 +301,69 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 9 décembre 2026 — Prompt 22, tableaux de bord et exports
+
+**Décisions** : aucune nouvelle. Les définitions suivent les décisions déjà prises : une vente et sa
+commission comptent à la confirmation du paiement (BD-01), un paiement couvre la commande entière
+(BD-03, donc ni acompte ni solde), la commission rendue suit le prorata de BD-06, les sommes payables
+suivent BD-02. Aucune conversion de devise (BD-11 ouverte).
+
+**Changements**
+
+- Aucune migration : tout se calcule à partir des tables existantes.
+- Nouveau module `src/modules/reports` :
+  - périodes en jours calendaires de Djibouti, en intervalle semi-ouvert ; regroupement par jour
+    jusqu’à 31 jours, par mois au-delà ;
+  - un seul calcul (`getReport`) pour la page et les exports : ventes, frais, encaissements,
+    remboursements, commissions retenues, rendues et nettes, remboursements imputés aux vendeurs,
+    corrections, net acquis par les vendeurs, net versé ; situation à la date de génération (net
+    éligible, dettes des vendeurs, en cours de versement, en attente) ; candidatures, annonces,
+    unités, livraisons ; série par jour ou par mois ; lignes de chaque total ;
+  - filtres vérifiés (un vendeur, une catégorie, un moyen ou un état inconnus sont refusés) ;
+  - une définition et une date de référence par indicateur, en français et en anglais ;
+  - rapport du vendeur : sa société seulement, quel que soit le paramètre `vendeur`, et sans
+    encaissements, frais ni montants rendus au client (lot 15) ;
+  - exports Excel (synthèse avec période, portée, filtres, date de génération, droits et
+    définitions, puis une feuille par liste avec ses totaux par devise) et PDF (même contenu).
+- `src/core/export/xlsx.ts` : écriture de fichiers .xlsx sans dépendance, octet pour octet
+  identique pour un même contenu, sans formule.
+- Finance : `getSellerStatements` donne les soldes de tous les vendeurs (ou d’un seul) avec la règle
+  d’éligibilité du lot 17. Documents : le PDF accepte un document sans numéro de version.
+- Écrans : `/admin/rapports` et `/vendeur/rapports` (entrées « Rapports » des menus), exports par
+  `/admin/rapports/export` et `/vendeur/rapports/export` (`format=xlsx` ou `pdf`, mêmes paramètres
+  que la page) ; graphique en barres dessiné sur le serveur, avec son tableau ; tableau de bord client
+  complété (reste à payer par devise, réclamations ouvertes).
+
+**Vérifications exécutées et résultats réels**
+
+| Vérification | Résultat |
+|--------------|----------|
+| `pnpm check` (typecheck, lint, tests, build) | Code de sortie 0 ; 1077 tests réussis, 72 fichiers ; build réussi (pages `/admin/rapports`, `/vendeur/rapports`, routes d’export) |
+| Jeu de référence | Trois ventes de deux vendeurs, changement de taux entre elles (5 % puis 8 %, valeurs fictives), une livraison, un remboursement partiel (un cinquième), une correction, un reversement exécuté. Totaux attendus calculés à la main et retrouvés : ventes 2 850 000, frais 90 000, encaissements 2 940 000 (= ventes + frais), commissions retenues 171 000, rendues 9 500, nettes 161 500, remboursements imputés −180 500, net acquis par les vendeurs 2 493 500 (= somme des écritures vendeurs), net versé 902 500 |
+| Nouveaux tests | 12 d’intégration (totaux distincts ; rapprochement de chaque total avec ses lignes et avec les comptes vendeurs ; situation présente ; filtres vendeur, catégorie, moyen, état et refus des valeurs inconnues ; période sans opération ; rapport du vendeur limité à sa société même avec un autre vendeur demandé ; égalité avec le rapport de l’équipe filtré ; refus au client, au visiteur, à l’administrateur sans second facteur et au vendeur sans accès ; export Excel avec période, portée, filtres, date, droits, définitions et mêmes totaux ; export d’un vendeur sans les lignes d’un autre ; PDF en français et en anglais ; reste à payer et réclamations du client) et 10 unitaires (périodes en heure de Djibouti, fichier Excel relu, sans formule, noms de feuilles, octets identiques) |
+
+**Pas encore vu au navigateur** : même raison qu’aux lots 18 à 21 (identifiants de test non lus
+en mode automatique). Les fichiers Excel n’ont pas été ouverts dans Excel ou LibreOffice (absents
+de cette machine) : leur structure est vérifiée par les tests, en relisant l’archive.
+
+**Limites**
+
+- Aucune conversion de devise : chaque devise a ses propres totaux (BD-11).
+- Pas d’acompte ni de solde : un paiement couvre la commande (BD-03).
+- Les chiffres « à la date de génération » ne se recalculent pas pour une date passée : ils
+  décrivent l’état présent, quelle que soit la période.
+- Les filtres catégorie, moyen de paiement et état de la commande ne s’appliquent qu’aux ventes,
+  encaissements, remboursements, annonces et livraisons ; les corrections, versements et soldes
+  suivent seulement le filtre vendeur.
+- L’état de la commande filtré est son état présent, pas celui de la date de l’opération.
+- La page montre les 100 premières lignes de chaque liste ; les exports les contiennent toutes.
+  Un rapport est calculé à chaque demande, sans cache : sur un très grand volume, il faudra
+  des agrégats en base.
+- Les sommes en attente ou éligibles sont lues comme les reversements du lot 17 les lisent :
+  un vendeur sans ligne n’apparaît pas.
+
+**Prochaine étape** : lot 23, paramètres, audit et exploitation.
 
 ### 9 décembre 2026 — Prompt 21, notifications fiables et tâches de fond
 

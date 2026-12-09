@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireCustomer } from "@/app/_auth/session";
 import { fill, getI18n } from "@/app/_i18n/locale";
 import { AccountShell, Panel, StatCard } from "@/app/_ui/account-shell";
-import { listingTitle } from "@/app/_ui/format";
+import { formatPrice, listingTitle } from "@/app/_ui/format";
 import { Icon } from "@/app/_ui/icons";
 import { formatDateTime } from "@/core/time/display-time";
 import { getCustomerAccount } from "@/modules/customers";
@@ -38,11 +38,18 @@ export default async function CustomerHomePage() {
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      {/* RAP-03: what is in progress, what remains to pay and what is still open, from the orders themselves. */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
         <StatCard label={words.cards.quotes} icon="file" value={dashboard.quotesToAnswer.length} />
         <StatCard label={words.cards.orders} icon="package" value={dashboard.activeOrders.length} />
         <StatCard label={words.cards.requests} icon="inbox" value={dashboard.openRequests} />
         <StatCard label={words.cards.deliveries} icon="truck" value={dashboard.activeOrders.filter((order) => order.delivery && order.delivery.status !== "DELIVERED").length} />
+        <StatCard
+          label={words.cards.due}
+          icon="wallet"
+          value={dashboard.amountDue.length ? dashboard.amountDue.map((due) => formatPrice(due, locale)).join(" · ") : 0}
+        />
+        <StatCard label={words.cards.claims} icon="flag" value={dashboard.openClaims} />
       </div>
 
       {nothing ? (

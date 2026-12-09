@@ -12,6 +12,6 @@ export { DOCUMENT_EVENT_TYPES, documentEventHandlers, withDocuments } from "./ev
 export { issueDocument, reissueDocument } from "./issue";
 export type { IssuedDocument } from "./issue";
 export { printable, renderDocument } from "./pdf";
-export type { DocumentContent, DocumentStamp } from "./pdf";
+export type { DocumentBlock, DocumentContent, DocumentStamp } from "./pdf";
 export { listCustomerDocuments, listOrderDocuments, listPayoutDocuments, listSellerDocuments } from "./queries";
 export type { DocumentListItem } from "./queries";

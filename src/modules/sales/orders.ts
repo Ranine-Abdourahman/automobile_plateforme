@@ -537,7 +537,7 @@ export async function getOrderForAdmin(principal: Principal, reference: string) 
 export async function getCustomerDashboard(principal: Principal, now: Date = new Date()) {
   assertCustomer(principal);
   const db = getDb();
-  const [quotes, orders, openRequests] = await Promise.all([
+  const [quotes, orders, openRequests, openClaims, unpaid] = await Promise.all([
     db.quoteVersion.findMany({
       where: { status: "SENT", quote: { customerId: principal.userId }, OR: [{ validUntil: null }, { validUntil: { gt: now } }] },
       orderBy: { validUntil: "asc" },
@@ -550,8 +550,26 @@ export async function getCustomerDashboard(principal: Principal, now: Date = new
       select: orderSelect,
     }),
     db.customerRequest.count({ where: { customerId: principal.userId, status: { in: ["OPEN", "ANSWERED"] } } }),
+    db.claim.count({ where: { customerId: principal.userId, status: { in: ["OPEN", "IN_REVIEW", "AWAITING_REPLY"] } } }),
+    // Every order still to pay, not only the latest ones listed.
+    db.order.findMany({ where: { customerId: principal.userId, status: { not: "CANCELLED" }, payments: { none: { status: "CONFIRMED" } } }, select: orderSelect }),
   ]);
-  return { quotesToAnswer: quotes, activeOrders: orders.map(presentOrder), openRequests };
+  // What remains to pay, by currency (RAP-03): amounts in two currencies are never added.
+  const due = new Map<string, { currencyCode: string; minorUnitDigits: number; amountMinor: bigint; orders: number }>();
+  for (const order of unpaid.map(presentOrder)) {
+    if (order.dueMinor <= 0n) continue;
+    const entry = due.get(order.currencyCode) ?? { currencyCode: order.currencyCode, minorUnitDigits: order.currency.minorUnitDigits, amountMinor: 0n, orders: 0 };
+    entry.amountMinor += order.dueMinor;
+    entry.orders += 1;
+    due.set(order.currencyCode, entry);
+  }
+  return {
+    quotesToAnswer: quotes,
+    activeOrders: orders.map(presentOrder),
+    openRequests,
+    openClaims,
+    amountDue: [...due.values()].sort((left, right) => left.currencyCode.localeCompare(right.currencyCode)),
+  };
 }
 
 /**

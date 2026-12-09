@@ -132,34 +132,76 @@ type Statement = {
   paidMinor: bigint;
 };
 
-/** Where each sum of a seller stands, by currency. */
-async function statementOf(sellerCompanyId: string): Promise<Statement[]> {
+export type SellerStatement = Statement & { sellerCompanyId: string };
+
+/** Where each sum stands, by seller and currency: one seller, or every seller with lines. */
+async function statementsOf(sellerCompanyId?: string): Promise<SellerStatement[]> {
   const db = getDb();
   const [open, allocated, digits] = await Promise.all([
-    openLines(db, sellerCompanyId),
+    db.sellerLedgerEntry.findMany({
+      where: { sellerCompanyId, allocations: { none: { releasedAt: null } } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { ...OPEN_LINE_SELECT, sellerCompanyId: true },
+    }),
     db.payoutAllocation.findMany({
       where: { sellerCompanyId, releasedAt: null },
-      select: { currencyCode: true, payout: { select: { status: true } }, ledgerEntry: { select: { amountMinor: true } } },
+      select: { sellerCompanyId: true, currencyCode: true, payout: { select: { status: true } }, ledgerEntry: { select: { amountMinor: true } } },
     }),
     currencyDigits(),
   ]);
-  const byCurrency = new Map<string, Statement>();
-  const entry = (currencyCode: string) => {
-    const found = byCurrency.get(currencyCode) ?? { currencyCode, minorUnitDigits: digits.get(currencyCode) ?? 0, notEligibleMinor: 0n, eligibleMinor: 0n, inPayoutMinor: 0n, paidMinor: 0n };
-    byCurrency.set(currencyCode, found);
+  const rows = new Map<string, SellerStatement>();
+  const entry = (seller: string, currencyCode: string) => {
+    const key = `${seller}|${currencyCode}`;
+    const found = rows.get(key) ?? {
+      sellerCompanyId: seller,
+      currencyCode,
+      minorUnitDigits: digits.get(currencyCode) ?? 0,
+      notEligibleMinor: 0n,
+      eligibleMinor: 0n,
+      inPayoutMinor: 0n,
+      paidMinor: 0n,
+    };
+    rows.set(key, found);
     return found;
   };
   for (const line of open) {
-    const row = entry(line.currencyCode);
+    const row = entry(line.sellerCompanyId, line.currencyCode);
     if (lineState(line) === "eligible") row.eligibleMinor += line.amountMinor;
     else row.notEligibleMinor += line.amountMinor;
   }
   for (const allocation of allocated) {
-    const row = entry(allocation.currencyCode);
+    const row = entry(allocation.sellerCompanyId, allocation.currencyCode);
     if (allocation.payout.status === "EXECUTED") row.paidMinor += allocation.ledgerEntry.amountMinor;
     else row.inPayoutMinor += allocation.ledgerEntry.amountMinor;
   }
-  return [...byCurrency.values()].sort((left, right) => left.currencyCode.localeCompare(right.currencyCode));
+  return [...rows.values()].sort((left, right) => left.sellerCompanyId.localeCompare(right.sellerCompanyId) || left.currencyCode.localeCompare(right.currencyCode));
+}
+
+/** Where each sum of a seller stands, by currency. */
+async function statementOf(sellerCompanyId: string): Promise<Statement[]> {
+  return (await statementsOf(sellerCompanyId)).map((row): Statement => ({
+    currencyCode: row.currencyCode,
+    minorUnitDigits: row.minorUnitDigits,
+    notEligibleMinor: row.notEligibleMinor,
+    eligibleMinor: row.eligibleMinor,
+    inPayoutMinor: row.inPayoutMinor,
+    paidMinor: row.paidMinor,
+  }));
+}
+
+/**
+ * Where the sums stand now, by seller and currency (lot 22): not yet payable,
+ * payable now net of what the seller owes (negative: the seller owes the
+ * platform), in a payout not yet executed, paid. The team reads every seller,
+ * or one; a seller, only their own, whatever is asked.
+ */
+export async function getSellerStatements(principal: Principal, sellerCompanyId?: string): Promise<SellerStatement[]> {
+  if (principal.kind === "seller") {
+    assertCan("viewSellerResource", principal, principal.sellerCompanyId);
+    return statementsOf(principal.sellerCompanyId);
+  }
+  assertAdministrator(principal);
+  return statementsOf(sellerCompanyId);
 }
 
 const PAYOUT_LIST_SELECT = {

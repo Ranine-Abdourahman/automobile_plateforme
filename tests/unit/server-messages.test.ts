@@ -25,6 +25,9 @@ const NOT_SHOWN = new Set([
   "Ce document n’est pas une facture. Il récapitule une opération enregistrée sur la plateforme, telle qu’elle était à sa date d’émission.",
 ]);
 
+/** Files that hold their own English version of every sentence: the wording of the reports (lot 22). */
+const OWN_ENGLISH = new Set([path.join("src", "modules", "reports", "words.ts")]);
+
 function filesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = path.join(dir, name);
@@ -39,7 +42,7 @@ function filesUnder(dir: string): string[] {
  */
 function frenchSentences(): { file: string; sentence: string }[] {
   const found: { file: string; sentence: string }[] = [];
-  for (const file of SOURCES.flatMap(filesUnder)) {
+  for (const file of SOURCES.flatMap(filesUnder).filter((name) => !OWN_ENGLISH.has(name))) {
     const code = readFileSync(file, "utf8")
       .split("\n")
       .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))

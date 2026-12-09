@@ -294,6 +294,14 @@ const EXACT: Record<string, string> = {
   "Ce remboursement n’est pas exécuté.": "This refund is not executed.",
   // src/modules/notifications (lot 21)
   "Cet événement n’est plus en échec. Rechargez la page.": "This event is no longer failed. Please reload the page.",
+  "Choisissez une date valide.": "Choose a valid date.",
+  "Choisissez deux dates valides, la première avant la seconde.": "Choose two valid dates, the first before the second.",
+  "Choisissez un mois valide.": "Choose a valid month.",
+  "Choisissez une année valide.": "Choose a valid year.",
+  "Ce vendeur est introuvable.": "This seller cannot be found.",
+  "Cette catégorie est introuvable.": "This category cannot be found.",
+  "Ce moyen de paiement est introuvable.": "This payment method cannot be found.",
+  "Cet état de commande est inconnu.": "This order status is unknown.",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */

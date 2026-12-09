@@ -47,6 +47,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
         { key: "payouts", label: n.payouts, icon: "wallet", href: "/vendeur/reversements" },
         { key: "claims", label: n.claims, icon: "flag", href: "/vendeur/reclamations" },
         { key: "documents", label: n.documents, icon: "file", href: "/vendeur/documents" },
+        { key: "reports", label: n.reports, icon: "list", href: "/vendeur/rapports" },
       ],
     };
   }
@@ -67,6 +68,7 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "claims", label: n.claims, icon: "flag", href: "/admin/reclamations" },
       { key: "refunds", label: n.refunds, icon: "wallet", href: "/admin/remboursements" },
       { key: "payouts", label: n.payouts, icon: "list", href: "/admin/reversements" },
+      { key: "reports", label: n.reports, icon: "list", href: "/admin/rapports" },
       { key: "sending", label: n.sending, icon: "send", href: "/admin/envois" },
       { key: "settings", label: n.settings, icon: "settings" },
     ],
