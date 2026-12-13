@@ -45,6 +45,8 @@ cette liste à chaque exécution.
 
 ## 3. Choix techniques attendus
 
+Comparaison des options, prix et recommandation : `hosting-email-options.md` (13 décembre 2026).
+
 | Choix | Référence | Ce qui en dépend |
 |-------|-----------|------------------|
 | Hébergement (application, worker, base, sauvegardes, journaux, alertes) | BD-12, CT-06 | Tout le déploiement ; `deployment.md`, section 8 |
