@@ -21,7 +21,10 @@ function startOfDay(day: string): Date | null {
 export async function recordRateAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { locale, t } = await getI18n();
   try {
-    await recordCommissionRate(await getPrincipal(), { ratePercent: text(formData, "ratePercent"), effectiveFrom: startOfDay(text(formData, "effectiveFrom")) });
+    await recordCommissionRate(await getPrincipal(), {
+      ratePercent: text(formData, "ratePercent"), effectiveFrom: startOfDay(text(formData, "effectiveFrom")),
+      reason: text(formData, "reason"),
+    });
   } catch (error) {
     return toFormError(error, locale);
   }

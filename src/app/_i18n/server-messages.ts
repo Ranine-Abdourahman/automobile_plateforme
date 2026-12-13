@@ -302,6 +302,16 @@ const EXACT: Record<string, string> = {
   "Cette catégorie est introuvable.": "This category cannot be found.",
   "Ce moyen de paiement est introuvable.": "This payment method cannot be found.",
   "Cet état de commande est inconnu.": "This order status is unknown.",
+  // Lot 23: settings, sellers, audit log
+  "L’état de ce vendeur a changé entre-temps. Rechargez la page.": "The state of this seller changed in the meantime. Reload the page.",
+  "Ces coordonnées sont déjà celles de vos reversements.": "These details are already those of your payouts.",
+  "Ces coordonnées se valident avec le dossier du vendeur.": "These details are validated with the seller file.",
+  "Ces coordonnées n’attendent plus de vérification. Rechargez la page.": "These details no longer wait for verification. Reload the page.",
+  "Un critère de recherche ne peut pas dépasser 100 caractères.": "A search criterion cannot be longer than 100 characters.",
+  "Deux caractères au moins, ou laissez vide.": "Two characters at least, or leave empty.",
+  "Indiquez le nom du moyen de paiement.": "Enter the name of the payment method.",
+  "Donnez les instructions dans chaque langue, ou dans aucune.": "Give the instructions in each language, or in none.",
+  "Indiquez le numéro avec son indicatif, par exemple +253…": "Enter the number with its country code, for example +253…",
 };
 
 /** Messages that carry a number or a currency: a pattern and its English form. */

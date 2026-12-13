@@ -2,6 +2,8 @@ import { recordAudit } from "@/core/audit/audit-log";
 import { getDb } from "@/core/db/client";
 import { withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ValidationError } from "@/core/errors/app-error";
+import { requiredReason } from "@/core/validation/reason";
+import { type Principal, assertAdministrator } from "@/modules/identity";
 
 /**
  * Security settings of the invitation and of its code (decision CT-07). The
@@ -66,9 +68,11 @@ export async function requireOnboardingSettings(): Promise<OnboardingSettings> {
 /**
  * Records the four values at once, with an audit trace. `actorId` is null when
  * they are set from the server (`pnpm settings:onboarding`); the administration
- * screen of lot 23 will pass the administrator.
+ * screen (lot 23) passes the administrator and the reason. A new value applies
+ * to the invitations and codes created afterwards: those already sent keep the
+ * end date written with them.
  */
-export async function setOnboardingSettings(values: OnboardingSettings, actorId: string | null): Promise<void> {
+export async function setOnboardingSettings(values: OnboardingSettings, actorId: string | null, reason?: string): Promise<void> {
   const fieldErrors: Record<string, string[]> = {};
   for (const name of NAMES) {
     const [min, max] = ONBOARDING_SETTING_BOUNDS[name];
@@ -91,10 +95,17 @@ export async function setOnboardingSettings(values: OnboardingSettings, actorId:
       action: "admissions.onboarding_settings.set",
       entityType: "platform_settings",
       entityId: "seller_onboarding",
+      reason,
       metadata: {
         before: Object.fromEntries(before.map((row) => [row.key, row.value])),
         after: Object.fromEntries(NAMES.map((name) => [ONBOARDING_SETTING_KEYS[name], values[name]])),
       },
     });
   });
+}
+
+/** The same, from the administration (lot 23): an administrator, and a reason. */
+export async function updateOnboardingSettings(principal: Principal, values: OnboardingSettings, reason: string): Promise<void> {
+  assertAdministrator(principal);
+  await setOnboardingSettings(values, principal.userId, requiredReason(reason));
 }

@@ -10,9 +10,10 @@ import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
 import { formatDateTime } from "@/core/time/display-time";
 import type { SellerCompanyStatus } from "@/generated/prisma/client";
-import { getSellerFileReview, sellerFileDecisions } from "@/modules/admissions";
+import { FieldsForm } from "@/app/_ui/fields-form";
+import { getSellerFileReview, sellerFileDecisions, sellerStatusActions } from "@/modules/admissions";
 import { ReviewActionForm } from "../../candidatures/[id]/forms";
-import { decideAction } from "./actions";
+import { decideAction, payoutDetailsAction, sellerStatusAction } from "./actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -35,6 +36,10 @@ export default async function SellerFilePage({ params }: { params: Promise<{ id:
   const dossier = t.dossier;
   const statusLabel = (status: string) => t.seller.status[status as SellerCompanyStatus]?.label ?? status;
   const decisions = sellerFileDecisions(company.status);
+  const statusActions = sellerStatusActions(company.status);
+  const ops = t.operations;
+  // A change asked after activation waits for the team's check (lot 23); the file's own details are validated with the file.
+  const pendingChange = statusActions.length > 0 ? company.payoutDetails.find((payout) => payout.status === "PENDING_VALIDATION") : undefined;
   const common = { errorPrefix: t.common.errorPrefix, pending: t.common.pending, cancel: t.form.cancel };
   const country = company.countryCode ? ((dossier.countries as Record<string, string>)[company.countryCode] ?? company.countryCode) : "—";
   const rows: [string, string | null][] = [
@@ -78,7 +83,31 @@ export default async function SellerFilePage({ params }: { params: Promise<{ id:
         </Panel>
 
         <Panel id="decision" title={words.decisionTitle}>
-          {decisions.length === 0 ? (
+          {decisions.length === 0 && statusActions.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              <h3 className="font-bold">{ops.seller.statusTitle}</h3>
+              <p className="text-sm text-ink-soft">{statusActions[0] === "suspend" ? ops.seller.suspendLead : ops.seller.reactivateLead}</p>
+              <FieldsForm
+                action={sellerStatusAction.bind(null, company.id, statusActions[0]!)}
+                fields={[
+                  {
+                    name: "reason",
+                    label: statusActions[0] === "suspend" ? ops.seller.suspendLabel : ops.seller.reactivateLabel,
+                    hint: ops.reasonHint,
+                    kind: "textarea",
+                    maxLength: 2000,
+                  },
+                ]}
+                submitLabel={statusActions[0] === "suspend" ? ops.seller.suspend : ops.seller.reactivate}
+                confirm={
+                  statusActions[0] === "suspend"
+                    ? { title: ops.seller.suspendConfirmTitle, body: ops.seller.suspendConfirmBody, confirmLabel: ops.seller.suspend }
+                    : undefined
+                }
+                words={common}
+              />
+            </div>
+          ) : decisions.length === 0 ? (
             <p className="text-sm text-ink-soft">{words.noDecision}</p>
           ) : (
             <div className="flex flex-col gap-3">
@@ -144,6 +173,29 @@ export default async function SellerFilePage({ params }: { params: Promise<{ id:
                 </li>
               ))}
             </ul>
+          )}
+          {pendingChange && (
+            <section className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+              <h3 className="font-bold">{ops.seller.payoutChangeTitle}</h3>
+              <p className="text-sm text-ink-soft">{ops.seller.payoutChangeLead}</p>
+              <FieldsForm
+                action={payoutDetailsAction.bind(null, company.id, pendingChange.id)}
+                fields={[
+                  {
+                    name: "decision",
+                    label: ops.seller.decision,
+                    kind: "select",
+                    options: [
+                      { value: "validate", label: ops.seller.validate },
+                      { value: "reject", label: ops.seller.reject },
+                    ],
+                  },
+                  { name: "reason", label: ops.reason, hint: ops.reasonHint, kind: "textarea", maxLength: 2000 },
+                ]}
+                submitLabel={ops.seller.decide}
+                words={common}
+              />
+            </section>
           )}
         </Panel>
 

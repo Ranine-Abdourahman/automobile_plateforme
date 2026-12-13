@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { brand } from "@/core/config/brand";
+import { currentBrandName } from "@/core/settings/platform-identity";
 import { getEnv } from "@/core/config/env";
 import { createMailTransport } from "@/core/mail/mail-transport";
 import { parseInput } from "@/core/validation/parse-input";
@@ -44,8 +44,8 @@ const text = (formData: FormData, name: string): unknown => formData.get(name) ?
 /** The error, in the language of the page. */
 const toFormError = async (error: unknown): Promise<FormState> => toLocalizedFormError(error, await getLocale());
 
-function secondFactorDependencies() {
-  return { encryptionKey: getEnv().AUTH_ENCRYPTION_KEY, issuer: brand.name };
+async function secondFactorDependencies() {
+  return { encryptionKey: getEnv().AUTH_ENCRYPTION_KEY, issuer: await currentBrandName() };
 }
 
 const signInSchema = z.object({
@@ -105,7 +105,7 @@ const codeSchema = z.object({
 export async function verifySecondFactorAction(_previous: FormState, formData: FormData): Promise<FormState> {
   try {
     const { code } = parseInput(codeSchema, { code: text(formData, "code") });
-    await verifySecondFactor(await getPrincipal(), code, secondFactorDependencies());
+    await verifySecondFactor(await getPrincipal(), code, await secondFactorDependencies());
   } catch (error) {
     return toFormError(error);
   }
@@ -120,7 +120,7 @@ export type EnrollmentState =
 /** Step 1: creates the secret to enter in the authenticator app. */
 export async function beginEnrollmentAction(): Promise<EnrollmentState> {
   try {
-    const { secret, uri } = await beginSecondFactorEnrollment(await getPrincipal(), secondFactorDependencies());
+    const { secret, uri } = await beginSecondFactorEnrollment(await getPrincipal(), await secondFactorDependencies());
     return { step: "confirm", secret, uri };
   } catch (error) {
     const failure = await toFormError(error);
@@ -133,7 +133,7 @@ export async function confirmEnrollmentAction(previous: EnrollmentState, formDat
   if (previous.step !== "confirm") return previous;
   try {
     const { code } = parseInput(codeSchema, { code: text(formData, "code") });
-    const { recoveryCodes } = await confirmSecondFactorEnrollment(await getPrincipal(), code, secondFactorDependencies());
+    const { recoveryCodes } = await confirmSecondFactorEnrollment(await getPrincipal(), code, await secondFactorDependencies());
     return { step: "done", recoveryCodes };
   } catch (error) {
     const failure = await toFormError(error);

@@ -74,6 +74,7 @@ Chaque module est créé par le premier lot qui en a besoin. Il expose une seule
 | `documents` | Documents générés et téléchargements privés | 20 |
 | `notifications` | Notifications internes, e-mails, journal des envois | 21 |
 | `reports` | Tableaux de bord par rôle, définitions des indicateurs, exports Excel et PDF | 22 |
+| `operations` | Identité et coordonnées de la plateforme, état de la configuration, journal d'audit et son export, page des paramètres | 23 |
 
 `src/modules/event-handlers.ts` liste les réactions aux événements métier (voir section 4).
 
@@ -321,6 +322,21 @@ par `src/core/export/xlsx.ts` (format Office Open XML, compression de Node, sans
 formule n’est jamais écrite, un texte commençant par « = » reste un texte. Le PDF réutilise le
 rendu des documents du lot 20. Les droits sont vérifiés par le module à partir de la session : un
 vendeur reçoit sa société quelle que soit l’adresse demandée, page comme export.
+
+### Paramètres, audit et exploitation (lot 23)
+
+Les paramètres publics (marque, coordonnées, durées, moyens de paiement) sont des lignes de
+`platform_settings` ou des référentiels, modifiés par un administrateur avec un motif ; les secrets
+restent dans l'environnement du serveur et ne sont jamais renvoyés à une page (l'état de la
+configuration ne donne que « en place », « manquant » ou « provisoire »). Le nom de la plateforme
+est lu par `src/core/settings/platform-identity.ts` (repli sur `APP_NAME`), une fois par requête.
+Un changement de paramètre s'applique aux opérations suivantes : les dates de fin, taux et
+montants déjà écrits avec une opération ne sont jamais recalculés.
+
+Sauvegarde et restauration : `src/core/backup/logical-backup.ts`, appelé par `pnpm ops:backup` et
+`pnpm ops:restore` (procédure dans `docs/operations.md`). Sauvegarde logique par le pilote
+PostgreSQL, sans pg_dump : un instantané cohérent, un fichier par table, une empreinte par fichier et
+par table, vérifiées avant toute écriture et avant la validation de la restauration.
 
 ## 5. Services externes
 

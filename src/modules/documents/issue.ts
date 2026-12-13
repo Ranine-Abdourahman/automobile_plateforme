@@ -1,6 +1,6 @@
 import { recordAudit } from "@/core/audit/audit-log";
 import { getEnv } from "@/core/config/env";
-import { brand } from "@/core/config/brand";
+import { currentBrandName } from "@/core/settings/platform-identity";
 import { type Prisma, getDb } from "@/core/db/client";
 import { type DbTransaction, withTransaction } from "@/core/db/transaction";
 import { NotFoundError } from "@/core/errors/app-error";
@@ -96,7 +96,7 @@ export async function issueDocument(load: () => Promise<DocumentDraft>, now: Dat
   const existing = await getDb().document.findFirst({ where, select: ISSUED_SELECT });
   if (existing) return existing;
   try {
-    return await store({ ...draft, version: 1, content: draft.build(now, brand.name), issuedAt: now });
+    return await store({ ...draft, version: 1, content: draft.build(now, await currentBrandName()), issuedAt: now });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const winner = await getDb().document.findFirst({ where, select: ISSUED_SELECT });

@@ -4,6 +4,7 @@ import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { divideRounded, getSellerStatements } from "@/modules/finance";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 import { type Period, bucketOf, within } from "./period";
+import { currentBrandName } from "@/core/settings/platform-identity";
 
 /**
  * The figures of the dashboards (lot 22, RAP-01 to RAP-06).
@@ -105,6 +106,8 @@ export type Report = {
   scope: { sellerCompanyId: string | null; sellerName: string | null };
   filterLabels: { categoryLabels: Labels | null; methodLabels: Labels | null };
   generatedAt: Date;
+  /** The platform's name when the report was made (lot 23): printed on the exports. */
+  brandName: string;
   currencies: Record<string, number>;
   admissions: { received: number; accepted: number; rejected: number; pendingNow: number } | null;
   listings: { submitted: number; approved: number; inReviewNow: number; publishedNow: number; reservedNow: number; soldNow: number };
@@ -496,6 +499,7 @@ export async function getReport(principal: Principal, period: Period, filters: R
     scope: { sellerCompanyId: seller ?? null, sellerName: company ? companyName(company) : null },
     filterLabels: { categoryLabels: category?.labels ?? null, methodLabels: method?.labels ?? null },
     generatedAt: now,
+    brandName: await currentBrandName(),
     currencies: digits,
     admissions: admissions ? { received: admissions[0], accepted: admissions[1], rejected: admissions[2], pendingNow: admissions[3] } : null,
     listings: { submitted: listings[0], approved: listings[1], inReviewNow: listings[2], publishedNow: listings[3], reservedNow: listings[4], soldNow: listings[5] },

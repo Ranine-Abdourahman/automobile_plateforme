@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getI18n } from "@/app/_i18n/locale";
-import { brand } from "@/core/config/brand";
+import { brandName } from "./brand";
 import { BrandLink } from "./site-header";
 
 export async function SiteFooter() {
   const { t } = await getI18n();
+  const name = await brandName();
   const columns = [
     {
       title: t.footer.explore,
@@ -55,7 +56,7 @@ export async function SiteFooter() {
       <div className="border-t border-surface/15">
         <div className="page-width flex flex-col gap-1 py-5 text-xs text-surface/70 sm:flex-row sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {brand.name}. {t.footer.rights}
+            © {new Date().getFullYear()} {name}. {t.footer.rights}
           </p>
           <p>{t.footer.timezone}</p>
         </div>

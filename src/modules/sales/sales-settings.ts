@@ -2,6 +2,8 @@ import { recordAudit } from "@/core/audit/audit-log";
 import { getDb } from "@/core/db/client";
 import { withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ValidationError } from "@/core/errors/app-error";
+import { requiredReason } from "@/core/validation/reason";
+import { type Principal, assertAdministrator } from "@/modules/identity";
 
 /**
  * How long an order holds its vehicle while it waits for its payment
@@ -29,8 +31,12 @@ export async function requireOrderHoldHours(): Promise<number> {
   return hours;
 }
 
-/** Records the value with an audit trace; `actorId` is null from the server command (`pnpm settings:sales`). */
-export async function setOrderHoldHours(hours: number, actorId: string | null): Promise<void> {
+/**
+ * Records the value with an audit trace; `actorId` is null from the server
+ * command (`pnpm settings:sales`). A new value applies to the orders placed
+ * afterwards: an order keeps the end of hold written when it was placed.
+ */
+export async function setOrderHoldHours(hours: number, actorId: string | null, reason?: string): Promise<void> {
   const [min, max] = ORDER_HOLD_BOUNDS;
   if (!Number.isInteger(hours) || hours < min || hours > max) {
     throw new ValidationError(undefined, { hours: [`Nombre entier entre ${min} et ${max} attendu.`] });
@@ -47,7 +53,14 @@ export async function setOrderHoldHours(hours: number, actorId: string | null): 
       action: "sales.order_hold.set",
       entityType: "platform_settings",
       entityId: ORDER_HOLD_SETTING_KEY,
+      reason,
       metadata: { before: before?.value ?? null, after: hours },
     });
   });
+}
+
+/** The same, from the administration (lot 23): an administrator, and a reason. */
+export async function updateOrderHoldHours(principal: Principal, hours: number, reason: string): Promise<void> {
+  assertAdministrator(principal);
+  await setOrderHoldHours(hours, principal.userId, requiredReason(reason));
 }

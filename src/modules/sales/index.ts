@@ -27,6 +27,8 @@ export {
   listPayments,
   orderTotalMinor,
   rejectPayment,
+  listPaymentMethods,
+  savePaymentMethod,
   setPaymentMethod,
 } from "./payments";
 export {
@@ -35,6 +37,7 @@ export {
   SALES_SETTINGS_MISSING_MESSAGE,
   readOrderHoldHours,
   setOrderHoldHours,
+  updateOrderHoldHours,
 } from "./sales-settings";
 export { NOTIFICATION_ORDER_CREATED, NOTIFICATION_ORDER_EXPIRED, ORDER_EVENTS, orderMessage, salesEventHandlers } from "./events";
 export { NOTIFICATION_PAYMENT_DECLARED, PAYMENT_EVENTS, paymentEventHandlers, paymentMessage } from "./payment-events";

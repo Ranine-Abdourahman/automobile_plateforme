@@ -48,12 +48,15 @@ export {
   SETTINGS_MISSING_MESSAGE,
   readOnboardingSettings,
   setOnboardingSettings,
+  updateOnboardingSettings,
 } from "./onboarding-settings";
 export type { OnboardingSettings } from "./onboarding-settings";
 export {
   APPLICATION_EVENTS,
   APPLICATION_RECEIVED_MESSAGE,
   DOSSIER_EVENTS,
+  PAYOUT_DETAILS_EVENTS,
+  SELLER_STATUS_EVENTS,
   INVITATION_EVENTS,
   NOTIFICATION_APPLICATION_RECEIVED,
   NOTIFICATION_INVITATION_EXPIRED,
@@ -63,3 +66,12 @@ export {
   onboardingMessage,
 } from "./events";
 export type { ApplicantLocale } from "./events";
+export {
+  decidePayoutDetailsChange,
+  getOwnPayoutDetails,
+  reactivateSeller,
+  requestPayoutDetailsChange,
+  sellerStatusActions,
+  suspendSeller,
+} from "./seller-status";
+export type { PayoutDetailsInput } from "./seller-status";

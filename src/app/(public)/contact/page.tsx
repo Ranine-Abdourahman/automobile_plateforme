@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getI18n } from "@/app/_i18n/locale";
 import { Icon } from "@/app/_ui/icons";
+import { readPlatformIdentity } from "@/core/settings/platform-identity";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -10,6 +11,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactPage() {
   const { t } = await getI18n();
+  // The details are settings of the team (lot 23); until they are decided (BD-12), the page says so.
+  const identity = await readPlatformIdentity();
+  const channels = [
+    identity.contactEmail && { label: t.operations.contact.email, value: identity.contactEmail, href: `mailto:${identity.contactEmail}` },
+    identity.contactPhone && { label: t.operations.contact.phone, value: identity.contactPhone, href: `tel:${identity.contactPhone}` },
+    identity.contactAddress && { label: t.operations.contact.address, value: identity.contactAddress, href: null },
+  ].filter((channel): channel is { label: string; value: string; href: string | null } => Boolean(channel));
 
   return (
     <>
@@ -52,9 +60,28 @@ export default async function ContactPage() {
             <h2 id="coordonnees" className="text-lg font-bold">
               {t.contact.channelsTitle}
             </h2>
-            <p className="text-ink-soft">
-              <strong className="text-brand-navy">{t.common.comingSoon}.</strong> {t.contact.channelsBody}
-            </p>
+            {channels.length === 0 ? (
+              <p className="text-ink-soft">
+                <strong className="text-brand-navy">{t.common.comingSoon}.</strong> {t.contact.channelsBody}
+              </p>
+            ) : (
+              <dl className="grid gap-1 sm:grid-cols-[auto_1fr] sm:gap-x-6">
+                {channels.map((channel) => (
+                  <div key={channel.label} className="contents">
+                    <dt className="font-semibold">{channel.label}</dt>
+                    <dd className="whitespace-pre-line break-words text-ink-soft">
+                      {channel.href ? (
+                        <a href={channel.href} className="text-link">
+                          {channel.value}
+                        </a>
+                      ) : (
+                        channel.value
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </div>
         </section>
       </div>

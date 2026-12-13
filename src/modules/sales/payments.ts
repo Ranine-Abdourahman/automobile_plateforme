@@ -10,10 +10,11 @@ import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/refere
 import { type RateLimitRule, takeAttempt } from "@/core/security/rate-limit";
 import { createObjectStorage } from "@/core/storage";
 import { type ProofFormat, checkProofFile } from "@/core/storage/proof-file";
-import type { PaymentStatus } from "@/generated/prisma/client";
+import { type PaymentStatus, Prisma } from "@/generated/prisma/client";
 import { assertVerifiedCustomer, quoteTotals } from "@/modules/customers";
 import { freezeSaleCommission } from "@/modules/finance";
-import { type Principal, assertAdministrator } from "@/modules/identity";
+import { ACCOUNT_LOCALES, type Principal, assertAdministrator } from "@/modules/identity";
+import { requiredReason } from "@/core/validation/reason";
 import { PAYMENT_EVENTS } from "./payment-events";
 
 /**
@@ -67,15 +68,80 @@ export async function listActivePaymentMethods() {
  * method and its instructions are data the operator gives: none is written in
  * the code.
  */
-export async function setPaymentMethod(input: { code: string; labels: Record<string, string>; instructions: Record<string, string> | null; isActive: boolean }): Promise<void> {
-  if (!/^[a-z][a-z0-9_]*$/.test(input.code)) throw new ValidationError(undefined, { code: ["Code en minuscules, chiffres et _ attendu."] });
+export async function setPaymentMethod(
+  input: { code: string; labels: Record<string, string>; instructions: Record<string, string> | null; isActive: boolean },
+  actor: { actorId: string; reason: string } | null = null,
+): Promise<void> {
+  if (!/^[a-z][a-z0-9_]*$/.test(input.code) || input.code.length > 40) throw new ValidationError(undefined, { code: ["Code en minuscules, chiffres et _ attendu."] });
   await withTransaction(async (tx) => {
+    const before = await tx.paymentMethod.findUnique({ where: { code: input.code }, select: { labels: true, instructions: true, isActive: true } });
     await tx.paymentMethod.upsert({
       where: { code: input.code },
-      create: { code: input.code, labels: input.labels, instructions: input.instructions ?? undefined, isActive: input.isActive },
-      update: { labels: input.labels, instructions: input.instructions ?? undefined, isActive: input.isActive },
+      create: { code: input.code, labels: input.labels, instructions: input.instructions ?? Prisma.DbNull, isActive: input.isActive },
+      update: { labels: input.labels, instructions: input.instructions ?? Prisma.DbNull, isActive: input.isActive },
     });
-    await recordAudit(tx, { actorId: null, action: "sales.payment_method.set", entityType: "payment_method", entityId: input.code, metadata: { isActive: input.isActive } });
+    // The instructions are public (they are shown to every customer): they may be kept with the trace.
+    await recordAudit(tx, {
+      actorId: actor?.actorId ?? null,
+      action: "sales.payment_method.set",
+      entityType: "payment_method",
+      entityId: input.code,
+      reason: actor?.reason,
+      metadata: { before: before ?? null, after: { labels: input.labels, instructions: input.instructions, isActive: input.isActive } },
+    });
+  });
+}
+
+const LABEL_MAX = 80;
+/** Field names of the form: labelFr, instructionsEn… */
+const upper = (locale: string) => locale.charAt(0).toUpperCase() + locale.slice(1);
+const INSTRUCTIONS_MAX = 1000;
+
+/**
+ * Records a payment method from the administration (lot 23): an
+ * administrator, a reason, a name in each language and, when the customer
+ * must do something precise, the instructions in each language. The method
+ * applies to the payments declared afterwards; a payment already declared
+ * keeps its method. A method used by payments is deactivated, never deleted.
+ */
+export async function savePaymentMethod(
+  principal: Principal,
+  input: { code: string; labels: Record<string, string>; instructions: Record<string, string>; isActive: boolean },
+  reason: string,
+): Promise<void> {
+  assertAdministrator(principal);
+  const fieldErrors: Record<string, string[]> = {};
+  const labels: Record<string, string> = {};
+  const instructions: Record<string, string> = {};
+  for (const locale of ACCOUNT_LOCALES) {
+    const label = (input.labels[locale] ?? "").trim();
+    if (!label) fieldErrors[`label${upper(locale)}`] = ["Indiquez le nom du moyen de paiement."];
+    else if (label.length > LABEL_MAX) fieldErrors[`label${upper(locale)}`] = [`${LABEL_MAX} caractères au plus.`];
+    labels[locale] = label;
+    const text = (input.instructions[locale] ?? "").trim();
+    if (text.length > INSTRUCTIONS_MAX) fieldErrors[`instructions${upper(locale)}`] = [`${INSTRUCTIONS_MAX} caractères au plus.`];
+    if (text) instructions[locale] = text;
+  }
+  const filled = Object.keys(instructions).length;
+  if (filled > 0 && filled < ACCOUNT_LOCALES.length) {
+    for (const locale of ACCOUNT_LOCALES) if (!instructions[locale]) fieldErrors[`instructions${upper(locale)}`] = ["Donnez les instructions dans chaque langue, ou dans aucune."];
+  }
+  let why = "";
+  try {
+    why = requiredReason(reason);
+  } catch (error) {
+    if (error instanceof ValidationError) Object.assign(fieldErrors, error.fieldErrors);
+  }
+  if (Object.keys(fieldErrors).length > 0) throw new ValidationError(undefined, fieldErrors);
+  await setPaymentMethod({ code: input.code.trim(), labels, instructions: filled > 0 ? instructions : null, isActive: input.isActive }, { actorId: principal.userId, reason: why });
+}
+
+/** Every payment method, active or not, for the administration. */
+export async function listPaymentMethods(principal: Principal) {
+  assertAdministrator(principal);
+  return getDb().paymentMethod.findMany({
+    orderBy: { code: "asc" },
+    select: { code: true, labels: true, instructions: true, isActive: true, updatedAt: true, _count: { select: { payments: true } } },
   });
 }
 

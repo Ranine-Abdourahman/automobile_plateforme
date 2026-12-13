@@ -40,6 +40,22 @@ export const DOSSIER_EVENTS = {
 
 export const NOTIFICATION_DOSSIER_SUBMITTED = "admissions.dossier.submitted";
 
+/** Lot 23: the team suspends or reactivates a seller; the seller is told, with the reason. */
+export const SELLER_STATUS_EVENTS = {
+  suspended: "admissions.seller.suspended",
+  reactivated: "admissions.seller.reactivated",
+} as const;
+
+/** Lot 23 (INS-06): an active seller asks to change their payout details, and the team checks them. */
+export const PAYOUT_DETAILS_EVENTS = {
+  /** The administrators are told there is a change to check. */
+  changeRequested: "admissions.payout_details.change_requested",
+  validated: "admissions.payout_details.validated",
+  rejected: "admissions.payout_details.rejected",
+} as const;
+
+type SellerMessageKind = "submitted" | "activated" | "changesRequested" | "rejected" | "suspended" | "reactivated" | "payoutValidated" | "payoutRejected";
+
 export type ApplicantLocale = "fr" | "en";
 export const DEFAULT_APPLICANT_LOCALE: ApplicantLocale = "fr";
 
@@ -131,7 +147,7 @@ export function onboardingMessage(
 
 /** E-mails of the file (lot 09). The text of a correction request or of a rejection is the administrator's. */
 export function dossierMessage(
-  kind: "submitted" | "activated" | "changesRequested" | "rejected",
+  kind: SellerMessageKind,
   company: { legalName: string; locale: string | null },
   text?: string,
 ): Omit<MailMessage, "to"> {
@@ -143,6 +159,16 @@ export function dossierMessage(
       activated: { subject: "Your seller account is active", text: `${hello}Our team validated your file: your seller account is active. Sign in to publish your vehicles; each listing is examined before publication.` },
       changesRequested: { subject: "Your file: corrections needed", text: `${hello}Our team asks for the following corrections:\n\n${text ?? ""}\n\nSign in to correct your file, then submit it again.` },
       rejected: { subject: "Your seller file was not accepted", text: `${hello}After review, our team cannot accept your file.\n\nReason: ${text ?? ""}` },
+      suspended: {
+        subject: "Your seller account is suspended",
+        text: `${hello}Our team suspended your seller account. You can still read your file, your sales, your payouts and your documents, but you can no longer publish or sell. The orders already placed are handled by our team.\n\nReason: ${text ?? ""}`,
+      },
+      reactivated: { subject: "Your seller account is active again", text: `${hello}Our team reactivated your seller account: you can publish and sell again.\n\n${text ?? ""}` },
+      payoutValidated: { subject: "Your new payout details are validated", text: `${hello}Our team checked your new payout details: the next payouts will be sent to them.` },
+      payoutRejected: {
+        subject: "Your new payout details were not validated",
+        text: `${hello}Our team could not validate your new payout details. Your payouts keep going to the details validated before.\n\nReason: ${text ?? ""}`,
+      },
     }[kind];
   }
   const bonjour = `Bonjour,\n\nCe message concerne le dossier vendeur de ${company.legalName}.\n\n`;
@@ -160,6 +186,16 @@ export function dossierMessage(
       text: `${bonjour}Notre équipe demande les corrections suivantes :\n\n${text ?? ""}\n\nConnectez-vous pour corriger votre dossier, puis soumettez-le à nouveau.`,
     },
     rejected: { subject: "Votre dossier vendeur n’a pas été retenu", text: `${bonjour}Après examen, notre équipe ne peut pas retenir votre dossier.\n\nMotif : ${text ?? ""}` },
+    suspended: {
+      subject: "Votre compte vendeur est suspendu",
+      text: `${bonjour}Notre équipe a suspendu votre compte vendeur. Vous pouvez toujours consulter votre dossier, vos ventes, vos reversements et vos documents, mais vous ne pouvez plus publier ni vendre. Les commandes déjà passées sont traitées par notre équipe.\n\nMotif : ${text ?? ""}`,
+    },
+    reactivated: { subject: "Votre compte vendeur est de nouveau actif", text: `${bonjour}Notre équipe a réactivé votre compte vendeur : vous pouvez de nouveau publier et vendre.\n\n${text ?? ""}` },
+    payoutValidated: { subject: "Vos nouvelles coordonnées de reversement sont validées", text: `${bonjour}Notre équipe a vérifié vos nouvelles coordonnées de reversement : les prochains reversements y seront envoyés.` },
+    payoutRejected: {
+      subject: "Vos nouvelles coordonnées de reversement n’ont pas été validées",
+      text: `${bonjour}Notre équipe n’a pas pu valider vos nouvelles coordonnées de reversement. Vos reversements restent envoyés aux coordonnées validées auparavant.\n\nMotif : ${text ?? ""}`,
+    },
   }[kind];
 }
 
@@ -222,13 +258,39 @@ export function admissionEventHandlers(dependencies: { mail: MailTransport; encr
       text: transition.reason ?? "",
     };
   };
-  const fileEvent = (type: string, kind: "submitted" | "activated" | "changesRequested" | "rejected") => async (event: OutboxEventEnvelope) => {
+  const fileEvent = (type: string, kind: SellerMessageKind) => async (event: OutboxEventEnvelope) => {
     const file = await loadFile(event);
     await announce(dependencies.mail, event, {
       type,
       params: { sellerCompanyId: file.id, legalName: file.company.legalName },
       users: file.members,
       mails: [{ audience: "seller", to: { email: file.to, locale: file.company.locale }, message: dossierMessage(kind, file.company, kind === "submitted" ? undefined : file.text) }],
+    });
+  };
+
+  /** The seller is told the decision on their new payout details, with the team's reason when refused. */
+  const payoutEvent = (type: string, kind: "payoutValidated" | "payoutRejected") => async (event: OutboxEventEnvelope) => {
+    const company = await getDb().sellerCompany.findUniqueOrThrow({
+      where: { id: field(event, "sellerCompanyId") },
+      select: {
+        id: true,
+        legalName: true,
+        contactEmail: true,
+        application: { select: { locale: true } },
+        members: { where: { status: "ACTIVE" }, select: { id: true, locale: true }, orderBy: { createdAt: "asc" } },
+      },
+    });
+    const decision = await getDb().statusTransition.findFirst({
+      where: { entityType: "PAYOUT_DETAILS", entityId: field(event, "payoutDetailsId"), fromStatus: "PENDING_VALIDATION" },
+      orderBy: { createdAt: "desc" },
+      select: { reason: true },
+    });
+    const locale = company.members[0]?.locale ?? company.application.locale;
+    await announce(dependencies.mail, event, {
+      type,
+      params: { sellerCompanyId: company.id },
+      users: company.members.map((member) => member.id),
+      mails: [{ audience: "seller", to: { email: company.contactEmail, locale }, message: dossierMessage(kind, { legalName: company.legalName, locale }, decision?.reason ?? "") }],
     });
   };
 
@@ -246,6 +308,19 @@ export function admissionEventHandlers(dependencies: { mail: MailTransport; encr
     [DOSSIER_EVENTS.activated]: fileEvent(DOSSIER_EVENTS.activated, "activated"),
     [DOSSIER_EVENTS.changesRequested]: fileEvent(DOSSIER_EVENTS.changesRequested, "changesRequested"),
     [DOSSIER_EVENTS.rejected]: fileEvent(DOSSIER_EVENTS.rejected, "rejected"),
+    [SELLER_STATUS_EVENTS.suspended]: fileEvent(SELLER_STATUS_EVENTS.suspended, "suspended"),
+    [SELLER_STATUS_EVENTS.reactivated]: fileEvent(SELLER_STATUS_EVENTS.reactivated, "reactivated"),
+
+    async [PAYOUT_DETAILS_EVENTS.changeRequested](event) {
+      const company = await getDb().sellerCompany.findUniqueOrThrow({ where: { id: field(event, "sellerCompanyId") }, select: { id: true, legalName: true } });
+      await announce(dependencies.mail, event, {
+        type: PAYOUT_DETAILS_EVENTS.changeRequested,
+        params: { sellerCompanyId: company.id, legalName: company.legalName },
+        users: await administratorIds(),
+      });
+    },
+    [PAYOUT_DETAILS_EVENTS.validated]: payoutEvent(PAYOUT_DETAILS_EVENTS.validated, "payoutValidated"),
+    [PAYOUT_DETAILS_EVENTS.rejected]: payoutEvent(PAYOUT_DETAILS_EVENTS.rejected, "payoutRejected"),
 
     async [INVITATION_EVENTS.sent](event) {
       const invitationId = field(event, "invitationId");

@@ -132,7 +132,7 @@ describe("rates over time", () => {
     const team = await admin();
     const first = await paidSale(team);
 
-    await recordCommissionRate(team, { ratePercent: "7,5", effectiveFrom: null });
+    await recordCommissionRate(team, { ratePercent: "7,5", effectiveFrom: null, reason: "Taux fictif (test)" });
     const second = await paidSale(team);
 
     expect((await getSellerSale(first.seller, first.orderReference)).commission).toMatchObject({ rate: 50_000n, commissionAmountMinor: 47_500n });
@@ -146,7 +146,7 @@ describe("rates over time", () => {
     await recordTestRate("5.0000");
     const team = await admin();
     const start = new Date(Date.now() + 2 * HOUR);
-    await recordCommissionRate(team, { ratePercent: "10", effectiveFrom: start });
+    await recordCommissionRate(team, { ratePercent: "10", effectiveFrom: start, reason: "Taux fictif (test)" });
 
     const before = await paidSale(team);
     const after = await paidSale(team, EXAMPLE, new Date(start.getTime() + HOUR));
@@ -175,18 +175,20 @@ describe("rates over time", () => {
     const fields = async (input: Parameters<typeof recordCommissionRate>[1]) =>
       Object.keys(((await recordCommissionRate(team, input).catch((e: unknown) => e)) as ValidationError).fieldErrors);
 
-    expect(await fields({ ratePercent: "100.5", effectiveFrom: null })).toEqual(["ratePercent"]);
-    expect(await fields({ ratePercent: "5.12345", effectiveFrom: null })).toEqual(["ratePercent"]);
-    expect(await fields({ ratePercent: "5", effectiveFrom: new Date(Date.now() - HOUR) })).toEqual(["effectiveFrom"]);
+    expect(await fields({ ratePercent: "100.5", effectiveFrom: null, reason: "Taux fictif (test)" })).toEqual(["ratePercent"]);
+    expect(await fields({ ratePercent: "5.12345", effectiveFrom: null, reason: "Taux fictif (test)" })).toEqual(["ratePercent"]);
+    expect(await fields({ ratePercent: "5", effectiveFrom: new Date(Date.now() - HOUR), reason: "Taux fictif (test)" })).toEqual(["effectiveFrom"]);
     const later = new Date(Date.now() + HOUR);
-    await recordCommissionRate(team, { ratePercent: "5", effectiveFrom: later });
-    expect(await fields({ ratePercent: "6", effectiveFrom: later })).toEqual(["effectiveFrom"]);
+    await recordCommissionRate(team, { ratePercent: "5", effectiveFrom: later, reason: "Taux fictif (test)" });
+    expect(await fields({ ratePercent: "6", effectiveFrom: later, reason: "Taux fictif (test)" })).toEqual(["effectiveFrom"]);
+    // Lot 23: a new rate is a sensitive change, recorded with its reason.
+    expect(await fields({ ratePercent: "6", effectiveFrom: null, reason: "  " })).toEqual(["reason"]);
   });
 
   it("lets only the team record a rate", async () => {
     const sale = await declaredSale();
-    await expect(recordCommissionRate(sale.seller, { ratePercent: "1", effectiveFrom: null })).rejects.toBeInstanceOf(NotFoundError);
-    await expect(recordCommissionRate(sale.customer, { ratePercent: "1", effectiveFrom: null })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(recordCommissionRate(sale.seller, { ratePercent: "1", effectiveFrom: null, reason: "Taux fictif (test)" })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(recordCommissionRate(sale.customer, { ratePercent: "1", effectiveFrom: null, reason: "Taux fictif (test)" })).rejects.toBeInstanceOf(NotFoundError);
   });
 });
 

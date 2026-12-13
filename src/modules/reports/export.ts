@@ -1,4 +1,3 @@
-import { brand } from "@/core/config/brand";
 import { type XlsxCell, type XlsxSheet, writeXlsx } from "@/core/export/xlsx";
 import { formatMoney, money, toDecimalString } from "@/core/money/money";
 import { formatDate, formatDateTime, toDisplayDateTimeInput } from "@/core/time/display-time";
@@ -163,7 +162,7 @@ export function exportReportXlsx(report: Report, localeName: string): Buffer {
   const when = (instant: Date) => formatDateTime(instant, locale);
 
   const summary: XlsxCell[][] = [
-    [bold(`${brand.name} — ${words.titles[report.audience]}`)],
+    [bold(`${report.brandName} — ${words.titles[report.audience]}`)],
     [words.period, describePeriod(report, locale)],
     [words.scope, describeScope(report, locale)],
     [words.filters, describeFilters(report, locale)],
@@ -477,7 +476,7 @@ export function exportReportPdf(report: Report, localeName: string): Promise<Buf
   });
 
   const content: DocumentContent = {
-    brand: brand.name,
+    brand: report.brandName,
     title: words.titles[report.audience],
     issuedAtIso: report.generatedAt.toISOString(),
     meta: [

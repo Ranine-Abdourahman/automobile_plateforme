@@ -62,6 +62,7 @@ export default async function AdminCommissionsPage() {
             fields={[
               { name: "ratePercent", label: words.rate, hint: words.rateHint, inputMode: "decimal", maxLength: 12 },
               { name: "effectiveFrom", label: words.from, hint: words.fromHint, kind: "date" },
+              { name: "reason", label: t.operations.reason, hint: t.operations.reasonHint, kind: "textarea", maxLength: 2000 },
             ]}
             submitLabel={words.save}
             confirm={{ title: words.confirmTitle, body: words.confirmBody, confirmLabel: words.confirmLabel }}

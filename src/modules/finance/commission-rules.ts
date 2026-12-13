@@ -6,6 +6,7 @@ import { ValidationError } from "@/core/errors/app-error";
 import type { CommissionRounding } from "@/generated/prisma/client";
 import { type Principal, assertAdministrator } from "@/modules/identity";
 import { parseRatePercent, rateFromDecimal, rateToDecimalText } from "./commission-math";
+import { REASON_MAX_LENGTH } from "@/core/validation/reason";
 
 /**
  * The commission rules (lot 16, decision BD-01 of 3 December 2026): the base
@@ -73,7 +74,7 @@ export async function getCommissionRules(principal: Principal, now: Date = new D
  */
 export async function recordCommissionRate(
   principal: Principal,
-  input: { ratePercent: string; effectiveFrom: Date | null },
+  input: { ratePercent: string; effectiveFrom: Date | null; reason: string },
   now: Date = new Date(),
 ): Promise<void> {
   assertAdministrator(principal);
@@ -83,6 +84,10 @@ export async function recordCommissionRate(
   if (rate === null) fieldErrors.ratePercent = ["Indiquez un taux entre 0 et 100, avec quatre décimales au plus."];
   if (input.effectiveFrom && Number.isNaN(input.effectiveFrom.getTime())) fieldErrors.effectiveFrom = ["Date invalide."];
   else if (input.effectiveFrom && input.effectiveFrom < now) fieldErrors.effectiveFrom = ["Choisissez une date à venir, ou laissez vide pour appliquer le taux dès maintenant."];
+  // A sensitive change keeps its reason (lot 23).
+  const reason = input.reason.trim();
+  if (!reason) fieldErrors.reason = ["Indiquez le motif."];
+  else if (reason.length > REASON_MAX_LENGTH) fieldErrors.reason = [`Le texte ne peut pas dépasser ${REASON_MAX_LENGTH} caractères.`];
   if (Object.keys(fieldErrors).length > 0) throw new ValidationError(undefined, fieldErrors);
 
   const effectiveFrom = input.effectiveFrom ?? now;
@@ -97,6 +102,7 @@ export async function recordCommissionRate(
         action: "finance.commission_rule.recorded",
         entityType: "commission_rule",
         entityId: rule.id,
+        reason,
         metadata: { ratePercent: rateToDecimalText(rate!), effectiveFrom: effectiveFrom.toISOString(), ...COMMISSION_POLICY },
       });
     });

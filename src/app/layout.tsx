@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getI18n } from "@/app/_i18n/locale";
-import { brand } from "@/core/config/brand";
+import { brandName } from "./_ui/brand";
 import { isIndexingOpen, siteUrl } from "./_seo/indexing";
 import "./globals.css";
 
 /** Indexing is closed unless the operator opens it (SEARCH_INDEXING, lot 12). */
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
   const open = isIndexingOpen();
+  const name = await brandName();
   return {
     metadataBase: siteUrl(),
-    title: { default: brand.name, template: `%s · ${brand.name}` },
+    title: { default: name, template: `%s · ${name}` },
     robots: open ? { index: true, follow: true } : { index: false, follow: false },
   };
 }

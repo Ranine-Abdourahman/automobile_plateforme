@@ -70,7 +70,9 @@ function navOf(space: Space, t: Dictionary): { name: string; items: NavItem[] } 
       { key: "payouts", label: n.payouts, icon: "list", href: "/admin/reversements" },
       { key: "reports", label: n.reports, icon: "list", href: "/admin/rapports" },
       { key: "sending", label: n.sending, icon: "send", href: "/admin/envois" },
-      { key: "settings", label: n.settings, icon: "settings" },
+      { key: "settings", label: n.settings, icon: "settings", href: "/admin/parametres" },
+      { key: "audit", label: n.audit, icon: "shield", href: "/admin/journal" },
+      { key: "operations", label: n.operations, icon: "alert", href: "/admin/exploitation" },
     ],
   };
 }

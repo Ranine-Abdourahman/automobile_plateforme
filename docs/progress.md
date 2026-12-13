@@ -1,6 +1,27 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 9 décembre 2026 (lot 22 écrit et testé, exports rapprochés des écrans par les tests, écrans pas encore vus au navigateur ; aucune décision nouvelle).
+Dernière mise à jour : 13 décembre 2026 (lot 24 : recette passée, une anomalie d'accès corrigée et rejouée ; aucun service réel testé ; aucune décision nouvelle).
+
+## État au 13 décembre 2026 — lot 24
+
+La recette REC01 à REC12 est conforme (rapport : `docs/acceptance-report.md`). Un parcours complet,
+de la demande vendeur au reversement, passe par les vraies fonctions ; les doubles actions
+(confirmation de paiement, reversement, remboursement, même VIN) sont lancées réellement en même
+temps et n'aboutissent qu'une fois. L'application construite a été contrôlée par HTTP sur une base
+de recette de 2 000 annonces : 30 contrôles d'accès conformes, temps mesurés. Une anomalie a été
+trouvée et corrigée : les espaces privés répondaient 200 avant de refuser ; ils répondent maintenant
+par une vraie redirection ou un 404. Ni e-mail, ni stockage objet, ni paiement réels n'ont été
+testés : aucun n'est choisi. Détail dans le journal (« Prompt 24 »).
+
+## État au 9 décembre 2026 — lot 23
+
+L’équipe règle la plateforme depuis une page « Paramètres » : marque et coordonnées (vides tant que
+BD-12 n’est pas tranchée), invitation et code des vendeurs, blocage d’une commande, moyens de
+paiement ; chaque changement demande un motif et reste dans le journal d’audit, que l’équipe filtre
+et exporte. Une page « Exploitation » dit ce qui est configuré, ce qui manque et ce qui a échoué.
+L’équipe suspend et réactive un vendeur, et vérifie les changements de coordonnées de reversement
+demandés par un vendeur actif. La base et les fichiers privés se sauvegardent et se restaurent par
+deux commandes ; la restauration est exercée par les tests. Détail dans le journal (« Prompt 23 »).
 
 ## État au 9 décembre 2026 — lot 22
 
@@ -259,8 +280,8 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 20 | Documents et téléchargements | 13 à 19 | BD-10, BD-12 | BD-10 tranchée en partie le 7 décembre 2026 (pas de facture pour l’instant, document à chaque événement, un relevé par reversement, langue du destinataire) ; écrit et testé le même jour ; PDF contrôlés à l’œil ; écrans pas encore vus au navigateur ; factures, mentions légales et marque définitive (BD-12) ouvertes |
 | 21 | Notifications fiables et tâches de fond | 06 à 20 | CT-03, CT-06 | CT-03 tranchée en partie et CT-06 complétée le 9 décembre 2026 (SMTP générique, aucune relance) ; écrit et testé le même jour ; envoi SMTP vérifié contre un serveur local ; écrans pas encore vus au navigateur ; fournisseur d’e-mails à choisir |
 | 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Écrit et testé le 9 décembre 2026 ; totaux, listes et exports rapprochés par les tests ; écrans pas encore vus au navigateur ; devises jamais additionnées (BD-11 ouverte) |
-| 23 | Paramètres, audit et exploitation | 04 et modules métier | Aucune | Non démarré |
-| 24 | Recette fonctionnelle et sécurité | 01 à 23 | Aucune | Non démarré |
+| 23 | Paramètres, audit et exploitation | 04 et modules métier | Aucune | Écrit et testé le 9 décembre 2026 ; restauration exercée hors production ; écrans pas encore vus au navigateur ; marque, coordonnées et conservation en attente (BD-12, BD-10) |
+| 24 | Recette fonctionnelle et sécurité | 01 à 23 | Aucune | Passé le 13 décembre 2026 : REC01 à REC12 conformes, 30 contrôles HTTP conformes, une anomalie de statut corrigée et rejouée ; services réels non testés (absents) ; rapport `docs/acceptance-report.md` |
 | 25 | Préproduction et préparation du lancement | 24 | Toutes les décisions bloquantes | Non démarré |
 | 26 | Extensions et intégrations optionnelles | Version initiale validée | Extension choisie | Hors première version |
 | 27 | Reprise du projet et correction ciblée | À toute reprise | Aucune | Utilisable à tout moment |
@@ -301,6 +322,113 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 13 décembre 2026 — Prompt 24, recette fonctionnelle et sécurité
+
+**Fait**
+- `tests/integration/acceptance/journey.test.ts` : parcours complet par les vraies fonctions et de
+  vraies connexions : demande vendeur, accord, lien et code (autre adresse refusée, code rejoué
+  refusé), dossier, compte en attente (création d'annonce refusée), activation, annonce approuvée,
+  inscription client avec code, devis, acceptation, preuve (commande toujours non payée),
+  confirmation, commission (47 500 sur 950 000 à 5 % fictifs), livraison avec preuve, reversement
+  exécuté vers les coordonnées validées, traces d'audit.
+- `tests/integration/acceptance/concurrency.test.ts` (8 tests, 3 tours chacun) : deux confirmations
+  simultanées d'un paiement, confirmation contre refus, approbation, lancement et exécution d'un
+  reversement envoyés 4 fois à la fois, deux remboursements qui dépassent ensemble le payé,
+  exécution d'un remboursement répétée, même VIN soumis par deux vendeurs, isolation entre clients,
+  vendeur en attente, annonce masquée absente d'une recherche par mot.
+- Base de recette séparée (`marketplace_acceptance`, refus de toute autre base) :
+  `pnpm acceptance:prepare` (40 vendeurs, 2 000 annonces, 150 commandes en 69 s),
+  `pnpm acceptance:serve` (build de production, port 3100), `pnpm acceptance:http` (30 contrôles
+  d'accès avec de vrais comptes et un administrateur vérifié par un vrai code, en-têtes, temps et
+  rafales).
+- Navigateur, 375 px : pages publiques, espace client et espace vendeur sans débordement, champs
+  étiquetés, images avec texte alternatif, lien d'évitement et focus visible au clavier, menu mobile
+  au clavier, bascule FR/EN complète.
+
+**Anomalie corrigée**
+- Un écran de chargement unique à la racine faisait répondre 200 aux espaces privés avant le
+  contrôle d'accès (redirection et 404 appliqués ensuite par le navigateur ; aucune donnée servie).
+  Correction : un layout par espace (`compte`, `vendeur`, `admin`) fait le contrôle avant toute
+  diffusion et l'écran de chargement est placé sous ces layouts. Rejoué : 307 ou 404 réels.
+
+**Résultats**
+- `pnpm check` : typecheck et lint sans erreur, 1 101 tests (77 fichiers) passés, build réussi (58 pages).
+- `pnpm acceptance:http` : 30 contrôles conformes sur 30 ; pages entre 5 et 80 ms en médiane ;
+  100 visites simultanées servies en 2,6 s sans erreur (un processus, poste de développement).
+
+**Limites**
+- Pages de détail d'un autre compte et annonce masquée : page introuvable servie en 200 (diffusion
+  déjà commencée), vérifiée sans aucune donnée protégée.
+- Non testé faute de service : e-mail réel, stockage objet, paiement, TLS et domaine, sauvegarde
+  sur l'hébergement. Administration non parcourue au navigateur ; reconnexion réseau non testée.
+- Volume de recette et performances sans valeur cible (BD-12).
+
+**Prochaine étape** : lot 25, préproduction et préparation du lancement, qui attend les décisions bloquantes
+(hébergement, e-mail, stockage, marque, BD-12).
+
+### 9 décembre 2026 — Prompt 23, paramètres, audit et exploitation
+
+**Décisions** : aucune nouvelle. Les valeurs restent celles des décisions déjà prises ; la marque,
+les coordonnées (BD-12) et la durée de conservation (BD-10) restent ouvertes : rien n’est inventé,
+les paramètres existent et sont vides.
+
+**Changements**
+
+- Aucune migration : les paramètres sont des lignes de `platform_settings`, les changements de
+  coordonnées et les suspensions utilisent les tables et états existants.
+- Nouveau module `src/modules/operations` : identité et coordonnées de la plateforme (motif
+  obligatoire, valeurs avant et après dans l’audit), état de la configuration (treize éléments,
+  états seulement, aucune valeur du serveur), journal d’audit filtré par période, action, objet,
+  identifiant et auteur, export Excel avec période, filtres, date de génération et droits ; clés
+  secrètes éventuelles masquées à la lecture.
+- Motif obligatoire et auteur pour : durées d’invitation et de code, durée de blocage, moyens de
+  paiement (désormais modifiables depuis l’administration, instructions dans les deux langues ou
+  aucune), nouveau taux de commission. Un changement vaut pour les opérations suivantes.
+- Admissions : suspension et réactivation d’un vendeur (historique, audit, e-mail et notification
+  au vendeur avec le motif) ; demande de changement de coordonnées de reversement par un vendeur
+  actif, notification à l’équipe, validation ou refus motivé, e-mail au vendeur. Les reversements
+  utilisent la version validée jusqu’à la décision.
+- Marque : le nom vient du paramètre (repli sur `APP_NAME`) dans les pages, les documents émis
+  ensuite, les rapports et l’émetteur de la double authentification ; la page Contact affiche les
+  coordonnées dès qu’elles sont saisies.
+- Sauvegarde et restauration logiques (`src/core/backup`, `pnpm ops:backup`, `pnpm ops:restore`,
+  `--verify`), sans pg_dump : instantané cohérent, empreintes par fichier et par table, base cible
+  neuve et à la même version, vérification avant validation.
+- Écrans : `/admin/parametres`, `/admin/journal` (et `/admin/journal/export`), `/admin/exploitation`,
+  suspension et vérification des coordonnées sur la fiche vendeur, coordonnées de reversement sur
+  `/vendeur/reversements`.
+- `docs/operations.md` : actions possibles et interdites, surveillance, sauvegarde, restauration,
+  retour arrière, conservation, incidents.
+
+**Vérifications exécutées et résultats réels**
+
+- `pnpm check` : typecheck et lint sans erreur ; tests 1080 sur 74 fichiers passés, mais la commande a échoué sur un délai de démarrage d’un processus de test (machine chargée, aucun test en échec).
+- Relance `pnpm test && pnpm build` : **1092 tests sur 75 fichiers, tous passés** ; build Next réussi (58 pages).
+- Nouveaux tests : `tests/integration/operations/settings.test.ts` (8), `sellers.test.ts` (5), `backup.test.ts` (2, restauration réelle dans une base neuve `marketplace_restore_test`).
+- Guide d’utilisation et de démonstration : `docs/guide-utilisation.md`.
+
+**Pas encore vu au navigateur** : même raison qu’aux lots 18 à 22 (identifiants de test non lus en
+mode automatique).
+
+**Limites**
+
+- Marque, coordonnées et durée de conservation non décidées (BD-12, BD-10) : titre provisoire,
+  page Contact « à venir », aucune purge.
+- Les textes des e-mails sont écrits dans le code : la page des paramètres liste les modèles
+  utilisés, sans les modifier.
+- Aucun écran ni commande ne crée une devise : seules les données de démonstration en créent. La devise de règlement attend BD-11 ; il faudra une commande serveur ou un écran avant la mise en production.
+- La sauvegarde garde chaque table en mémoire pendant l’écriture et la restauration demande un
+  rôle superutilisateur (ou le droit de `session_replication_role`) : à revoir avec l’hébergement
+  et la volumétrie (BD-12). Rien n’est planifié automatiquement ; les fichiers d’un stockage objet
+  ne sont pas copiés.
+- La comparaison des migrations à la restauration se fait sur les noms, pas sur les sommes de
+  contrôle (une fin de ligne différente change la somme d’un même fichier).
+- Aucun écran ne désactive un compte administrateur.
+- Le changement de coordonnées n’est pas encore dans la vue de travail de l’accueil
+  administrateur : l’équipe est prévenue par une notification.
+
+**Prochaine étape** : lot 24, recette fonctionnelle et sécurité.
 
 ### 9 décembre 2026 — Prompt 22, tableaux de bord et exports
 

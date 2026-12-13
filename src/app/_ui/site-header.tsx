@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { getPrincipal, homeOfPrincipal } from "@/app/_auth/session";
 import { getI18n } from "@/app/_i18n/locale";
-import { brand } from "@/core/config/brand";
+import { brandName } from "./brand";
 import { BrandMark, Icon } from "./icons";
 import { LanguageSwitch } from "./language-switch";
 
 /** The brand: our own mark and the configurable name. */
-export function BrandLink({ onDark = false }: { onDark?: boolean }) {
+export async function BrandLink({ onDark = false }: { onDark?: boolean }) {
+  const name = await brandName();
   return (
     <Link href="/" className={`flex items-center gap-2.5 font-display text-base font-bold leading-tight ${onDark ? "text-surface" : "text-brand-navy"}`}>
       <BrandMark />
-      <span className="max-w-40 sm:max-w-none">{brand.name}</span>
+      <span className="max-w-40 sm:max-w-none">{name}</span>
     </Link>
   );
 }

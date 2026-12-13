@@ -35,5 +35,9 @@ next-env.d.ts
 # local private file storage (STORAGE_DRIVER=local)
 /.storage
 
+# backups of pnpm ops:backup: personal data, never committed
+/backups
+
 # generated Prisma client
 /src/generated
+/.acceptance-storage

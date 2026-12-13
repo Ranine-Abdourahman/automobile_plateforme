@@ -166,6 +166,14 @@ fois décidées. Aucune valeur par défaut n'existe.
 
 Règle : `platform_settings_key_format_check`.
 
+Clés utilisées (lot 23) : `seller_onboarding.*` (invitation et code, CT-07), `sales.order_hold_hours`
+(BD-05), et l'identité publique de la plateforme, absente tant que BD-12 n'est pas tranchée :
+`platform.brand_name`, `platform.contact_email`, `platform.contact_phone`,
+`platform.contact_address`. Une valeur vidée est supprimée. Aucun secret n'est jamais rangé ici :
+clés, mots de passe et accès aux services restent dans l'environnement du serveur. Chaque
+modification depuis l'administration laisse une trace d'audit avec l'auteur, la date, le motif et
+les valeurs avant et après.
+
 ## 4. Identité
 
 ### `users` — comptes
@@ -363,6 +371,12 @@ Règles : `seller_payout_details_validated_company_key` (une seule version valid
 création : ce qu'un administrateur a validé est exactement ce qu'un reversement utilisera) ;
 `seller_payout_details_no_delete` ; `seller_payout_details_id_seller_company_id_key` (sert à la
 clé étrangère de `payouts`).
+
+Après l'activation (lot 23), un vendeur actif demande un changement : une nouvelle ligne à valider
+(une demande plus ancienne encore en attente passe à « remplacée »). L'équipe la valide (l'ancienne
+version validée passe à « remplacée ») ou la refuse, avec un motif ; chaque étape est dans
+`status_transitions` (`PAYOUT_DETAILS`) et `audit_logs`, sans les coordonnées elles-mêmes. Jusqu'à la
+validation, les reversements utilisent la version validée.
 
 ## 5. Fichiers
 
