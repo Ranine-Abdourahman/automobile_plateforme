@@ -1,6 +1,6 @@
 # Exploitation de la plateforme
 
-Dernière mise à jour : 9 décembre 2026 (lot 23).
+Dernière mise à jour : 13 décembre 2026 (lot 25 : remise à zéro de la double authentification ; déploiement dans `deployment.md`).
 
 Ce document décrit ce que l'équipe peut faire pour faire tourner la plateforme, ce qu'elle ne doit
 jamais faire, et comment réagir à un incident. Il ne fixe aucune valeur métier : les durées, taux,
@@ -142,4 +142,4 @@ limiter, corriger, puis noter ce qui s'est passé avec la date et les décisions
 | Vendeur suspect | Réclamations, signalements | Suspendre avec un motif ; traiter les commandes en cours ; ne rien supprimer. |
 | Demande de changement de coordonnées douteuse | Notification « coordonnées à vérifier » | Contacter le vendeur par un canal connu (pas l'e-mail de la demande) ; refuser avec un motif si le doute demeure. |
 | Fuite possible d'un secret | — | Changer le secret sur le serveur (clé, mot de passe SMTP, base), redémarrer ; la clé de chiffrement change aussi les secrets de double authentification, à réenrôler. |
-| Accès administrateur perdu | Plus de second facteur | Codes de secours ; à défaut, `pnpm admin:create` sur le serveur pour un nouveau compte. Aucun écran ni commande ne désactive encore l'ancien compte (limite du lot 23). |
+| Accès administrateur perdu | Plus de second facteur | Codes de secours ; à défaut, après vérification de l'identité par un autre canal que l'e-mail, `pnpm admin:reset-2fa <adresse> "<motif>"` sur le serveur (lot 25) : second facteur et codes supprimés, sessions fermées, mot de passe conservé, trace d'audit. La personne reconfigure son application à la connexion suivante. |

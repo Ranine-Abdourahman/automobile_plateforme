@@ -39,6 +39,14 @@ export type ConfigurationKey = (typeof CONFIGURATION_KEYS)[number];
  */
 export async function getConfigurationStatus(principal: Principal, now: Date = new Date()): Promise<ConfigurationCheck[]> {
   assertAdministrator(principal);
+  return readConfigurationStatus(now);
+}
+
+/**
+ * The same states, for a command run on the server by an operator (lot 25,
+ * `pnpm launch:check`), where there is no signed-in administrator.
+ */
+export async function readConfigurationStatus(now: Date = new Date()): Promise<ConfigurationCheck[]> {
   const db = getDb();
   const env = getEnv();
   const [identity, onboarding, orderHold, currencies, methods, rule, categories, secured] = await Promise.all([

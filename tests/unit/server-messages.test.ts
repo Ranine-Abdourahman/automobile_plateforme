@@ -23,7 +23,13 @@ const NOT_SHOWN = new Set([
   "Votre inscription est terminée. Votre compte est en attente de validation par notre équipe. Vous recevrez un e-mail dès son activation.",
   // The notice printed on every document (lot 20): the documents carry their own English version.
   "Ce document n’est pas une facture. Il récapitule une opération enregistrée sur la plateforme, telle qu’elle était à sa date d’émission.",
+  // Answers of `pnpm admin:reset-2fa` (lot 25), a server command: no page calls it.
+  "Le motif est obligatoire (5 caractères au moins).",
+  "Aucun administrateur avec cette adresse e-mail.",
 ]);
+
+/** Files read by an operator on the server only, never on a page: the check before opening (lot 25). */
+const OPERATOR_ONLY = new Set([path.join("src", "modules", "operations", "launch-readiness.ts")]);
 
 /** Files that hold their own English version of every sentence: the wording of the reports (lot 22) and of the audit export (lot 23). */
 const OWN_ENGLISH = new Set([path.join("src", "modules", "reports", "words.ts"), path.join("src", "modules", "operations", "audit-words.ts")]);
@@ -42,7 +48,7 @@ function filesUnder(dir: string): string[] {
  */
 function frenchSentences(): { file: string; sentence: string }[] {
   const found: { file: string; sentence: string }[] = [];
-  for (const file of SOURCES.flatMap(filesUnder).filter((name) => !OWN_ENGLISH.has(name))) {
+  for (const file of SOURCES.flatMap(filesUnder).filter((name) => !OWN_ENGLISH.has(name) && !OPERATOR_ONLY.has(name))) {
     const code = readFileSync(file, "utf8")
       .split("\n")
       .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))

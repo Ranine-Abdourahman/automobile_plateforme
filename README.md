@@ -117,8 +117,10 @@ pnpm dev           # http://localhost:3000
 | `pnpm worker --once` | Même traitement, une seule passe |
 | `pnpm services:check` | État réel de la base, de l'e-mail et du stockage |
 | `pnpm admin:create` | Crée un administrateur depuis le serveur. Le mot de passe est saisi, masqué, jamais passé en argument |
+| `pnpm admin:reset-2fa <adresse> "<motif>"` | Remet à zéro la double authentification d'un administrateur qui a perdu téléphone et codes de secours (mot de passe conservé, sessions fermées, trace d'audit) |
 | `pnpm ops:backup [dossier]` | Sauvegarde la base et les fichiers privés (voir `docs/operations.md`) |
 | `pnpm ops:restore <dossier> [--verify]` | Vérifie une sauvegarde, ou la restaure dans une base neuve (voir `docs/operations.md`) |
+| `pnpm launch:check preproduction\|production` | Contrôle un serveur avant ouverture : environnement, migrations, réglages, comptes fictifs, worker ; sort en erreur s'il reste un point bloquant (voir `docs/deployment.md`, `docs/launch-readiness.md`) |
 | `pnpm acceptance:prepare` | Crée et remplit la base de recette `marketplace_acceptance` (données fictives ; refuse toute autre base) |
 | `pnpm acceptance:serve` | Démarre l'application construite sur la base de recette, port 3100 |
 | `pnpm acceptance:http` | Contrôles d'accès, en-têtes et temps de réponse sur l'application de recette (voir `docs/acceptance-report.md`) |

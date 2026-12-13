@@ -155,9 +155,11 @@ l'application » ajoute le compte sans recopier la clé.
 
 - Taper un des **codes de secours** à la place du code de l'application. Chaque code de secours ne
   sert qu'une fois.
-- Sans téléphone ni code de secours, l'administrateur ne peut plus entrer. Aucun écran ni aucune
-  commande ne remet encore la double authentification à zéro : c'est à prévoir avant la mise en
-  service (lot 25). Conseil : avoir au moins deux administrateurs.
+- Sans téléphone ni code de secours, l'administrateur ne peut plus entrer. Un exploitant vérifie
+  son identité par un autre canal que l'e-mail, puis lance sur le serveur
+  `pnpm admin:reset-2fa <adresse> "<motif>"` : le mot de passe reste, les sessions se ferment, et
+  l'administrateur reconfigure son application à la connexion suivante. L'opération reste dans le
+  journal d'audit. Conseil : avoir au moins deux administrateurs.
 
 **Pour la démonstration** : installer l'application et relier le compte **avant** la présentation,
 garder le téléphone à portée de main, et montrer qu'avec le mot de passe seul l'administration
@@ -326,5 +328,5 @@ disparaît, la commande en cours continue) ; demande de changement de coordonné
 | Factures et avoirs | Non émis tant que l'émetteur et les mentions ne sont pas décidés (BD-10). |
 | Frais de livraison par zone | Saisis à la main dans chaque devis (BD-04). |
 | Conservation des données | Durée non décidée (BD-10) : rien n'est effacé. |
-| Recette complète (lot 24) | Pas encore faite : les tests automatiques passent (plus de 1 000), mais la recette de bout en bout, sécurité et performance, reste à exécuter. |
-| Préproduction et lancement (lot 25) | À faire : hébergement, SMTP réel, stockage, sauvegardes planifiées, décisions bloquantes. |
+| Recette (lot 24) | Faite en local : REC01 à REC12 conformes (`acceptance-report.md`). Aucun service réel testé. |
+| Préproduction et lancement (lot 25) | Préparés : déploiement et retour arrière (`deployment.md`), contrôle `pnpm launch:check`, bilan (`launch-readiness.md`). Pas de serveur tant que l'hébergement, l'e-mail, le stockage et la marque ne sont pas choisis. |

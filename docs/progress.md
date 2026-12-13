@@ -1,6 +1,16 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 13 décembre 2026 (lot 24 : recette passée, une anomalie d'accès corrigée et rejouée ; aucun service réel testé ; aucune décision nouvelle).
+Dernière mise à jour : 13 décembre 2026 (lot 25, préparation : contrôle avant ouverture, déploiement et retour arrière documentés, bilan à examiner ; aucun serveur, les décisions bloquantes restent ouvertes).
+
+## État au 13 décembre 2026 — lot 25 (préparation)
+
+Le lot 25 suppose les décisions bloquantes résolues : elles ne le sont pas (hébergement, domaine et
+marque BD-12, e-mail CT-03, stockage CT-04, devise BD-11, mentions BD-10, responsables, autorisations
+sur les fonds des vendeurs). La partie qui n'en dépend pas est faite. Une commande contrôle un
+serveur avant ouverture (`pnpm launch:check`). Une autre remet à zéro la double authentification d'un
+administrateur (`pnpm admin:reset-2fa`). Le déploiement, la mise à jour, le retour arrière et la
+reprise sont décrits dans `docs/deployment.md`. Le bilan à examiner est `docs/launch-readiness.md`.
+Aucune préproduction n'existe. Détail dans le journal (« Prompt 25 »).
 
 ## État au 13 décembre 2026 — lot 24
 
@@ -282,7 +292,7 @@ prérequis sont réellement livrés. Les décisions listées sont celles de `bus
 | 22 | Tableaux de bord et exports | 16 à 21 | BD-11 pour toute conversion | Écrit et testé le 9 décembre 2026 ; totaux, listes et exports rapprochés par les tests ; écrans pas encore vus au navigateur ; devises jamais additionnées (BD-11 ouverte) |
 | 23 | Paramètres, audit et exploitation | 04 et modules métier | Aucune | Écrit et testé le 9 décembre 2026 ; restauration exercée hors production ; écrans pas encore vus au navigateur ; marque, coordonnées et conservation en attente (BD-12, BD-10) |
 | 24 | Recette fonctionnelle et sécurité | 01 à 23 | Aucune | Passé le 13 décembre 2026 : REC01 à REC12 conformes, 30 contrôles HTTP conformes, une anomalie de statut corrigée et rejouée ; services réels non testés (absents) ; rapport `docs/acceptance-report.md` |
-| 25 | Préproduction et préparation du lancement | 24 | Toutes les décisions bloquantes | Non démarré |
+| 25 | Préproduction et préparation du lancement | 24 | Toutes les décisions bloquantes | Préparé le 13 décembre 2026 : `pnpm launch:check`, `pnpm admin:reset-2fa`, `docs/deployment.md`, `docs/launch-readiness.md` ; préproduction non installée, en attente de BD-12, CT-03, CT-04, BD-11, BD-10 et des responsables |
 | 26 | Extensions et intégrations optionnelles | Version initiale validée | Extension choisie | Hors première version |
 | 27 | Reprise du projet et correction ciblée | À toute reprise | Aucune | Utilisable à tout moment |
 
@@ -322,6 +332,80 @@ connexion et trois pages d'accueil vides, une par rôle. Aucune fonction de vent
   s'installe dans le projet parent. Le dépôt séparé écarte ce risque.
 
 ## Journal
+
+### 13 décembre 2026 — Prompt 25, préproduction et préparation du lancement (partie préparatoire)
+
+**Prérequis** : lot 24 passé. Les décisions bloquantes ne sont pas résolues ; seule la partie qui
+n'en dépend pas est faite. Aucun hébergement, aucun service réel, aucune mise en production.
+
+**Décisions** : aucune nouvelle. Le 13 décembre 2026, le porteur du projet a fait remettre à zéro
+la double authentification de son compte administrateur dans la base locale, après un changement
+d'adresse e-mail. Cela a montré qu'il manquait une commande pour cette remise à zéro.
+
+**Changements**
+
+- Aucune migration.
+- `src/modules/operations/launch-readiness.ts` et `pnpm launch:check preproduction|production` :
+  - environnement lu avec les règles de production, `NODE_ENV`, base qui n'est ni de test ni de
+    recette, `APP_URL` en https et publique, e-mail, stockage, clé de chiffrement, indexation ;
+  - variables de test (`LOCAL_TEST_*`, `ACCEPTANCE_*`, `SEED_DEMO_PASSWORD`) : bloquant en
+    production, avertissement en préproduction ;
+  - migrations comparées au code (en attente, interrompues, inconnues du code) ;
+  - réglages : nom de marque et coordonnées bloquants seulement en production ;
+  - comptes à adresse fictive : bloquants en production ;
+  - événements en attente depuis plus de 15 minutes, signe d'un worker arrêté ;
+  - à la fin, la liste des confirmations humaines exigées par le cahier.
+  - Aucune valeur n'est affichée. Code de sortie 1 s'il reste un point bloquant.
+- `readConfigurationStatus` : les états de la page Exploitation, lisibles sans session
+  administrateur, pour les commandes du serveur.
+- `resetAdministratorSecondFactor` et `pnpm admin:reset-2fa <adresse> "<motif>"` : supprime le second
+  facteur et les codes de secours, ferme les sessions, vide le compteur d'essais et garde le mot de
+  passe. Le motif est obligatoire. La trace `identity.second_factor.reset` ne porte aucun secret.
+- `docs/deployment.md` : environnements séparés, exigences du serveur, variables, première
+  installation, mise à jour, retour arrière (avec ou sans migration), reprise après incident, et
+  ce qui reste à compléter avec l'hébergement.
+- `docs/launch-readiness.md` : verdict, confirmations à obtenir avant activation, avec qui tranche ;
+  choix techniques attendus ; déroulé de la préproduction avec parcours de recette fictif ;
+  conditions d'ouverture de la production.
+- `docs/operations.md`, `docs/guide-utilisation.md`, `README.md` : remise à zéro de la double
+  authentification, nouvelles commandes, état de la recette et du lancement.
+
+**Vérifications exécutées et résultats réels**
+
+- `pnpm launch:check preproduction` puis `production` sur la base de développement, exit 1 dans les
+  deux cas, comme attendu.
+  - En préproduction : un point bloquant, `TRUSTED_PROXY_HOPS` absent ; avertissements pour les
+    variables de test, la marque, les coordonnées et le worker arrêté.
+  - En production : variables de test, `NODE_ENV`, `APP_URL` en http, e-mail désactivé, marque,
+    coordonnées et 5 comptes fictifs, tous bloquants.
+  - Aucune valeur affichée.
+- Nouveaux tests : `tests/unit/launch-readiness.test.ts` (14), `tests/integration/operations/launch-readiness.test.ts` (5), `tests/integration/operations/admin-second-factor-reset.test.ts` (2), tous passés.
+- `pnpm check` : exit 0, en trois passages.
+  - Typecheck et lint sans erreur. Le premier passage a buté sur un fichier de script sans
+    `export {}`, corrigé ; une erreur restante venait du cache incrémental de TypeScript, périmé,
+    effacé puis reconstruit.
+  - **1122 tests sur 80 fichiers, tous passés.** Au deuxième passage, le test des messages en
+    anglais a relevé les phrases des deux nouvelles commandes. Elles ne s'affichent sur aucune
+    page : elles sont déclarées comme réservées à l'exploitant.
+  - Build réussi (58 pages).
+  - L'avertissement de dépréciation de `pg` déjà noté au lot 24 apparaît 13 fois ; son origine
+    n'est toujours pas identifiée.
+- `pnpm admin:reset-2fa` sans argument : usage, exit 2. Avec une adresse inconnue : refus, exit 1,
+  rien de modifié.
+
+**Incident pendant le lot** : vers 11 h 05, Windows a refusé de lancer de nouveaux processus.
+PostgreSQL local s'est arrêté (erreur 0xC000026B) et les commandes ont échoué (code 107). Tout est
+reparti sans intervention. La base a été relancée, aucune donnée n'a été touchée.
+
+**Limites**
+
+- Aucune préproduction installée, aucun service réel testé : hébergement, e-mail, stockage non choisis.
+- Aucune commande ni écran ne crée une devise (BD-11) ; aucun adaptateur de stockage objet (CT-04).
+- Les points humains (décisions, responsables, autorisations sur les fonds) ne se vérifient pas par
+  une commande : `launch:check` les rappelle sans jamais les déclarer acquis.
+
+**Prochaine étape** : obtenir les réponses de `docs/launch-readiness.md`, sections 2 et 3. Ensuite,
+installer la préproduction selon `docs/deployment.md` et y dérouler le parcours de recette fictif.
 
 ### 13 décembre 2026 — Prompt 24, recette fonctionnelle et sécurité
 
