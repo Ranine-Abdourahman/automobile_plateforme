@@ -113,7 +113,14 @@ export function assessEnvironment(target: LaunchTarget, source: Record<string, s
   checks.push(
     env.STORAGE_DRIVER === "disabled"
       ? check("storage", "blocking", "Aucun stockage (STORAGE_DRIVER=disabled) : justificatifs, preuves et documents sont refusés.", "CT-04")
-      : check(
+      : env.STORAGE_DRIVER === "vercel-blob"
+        ? check(
+            "storage",
+            "warning",
+            "Fichiers privés dans Vercel Blob : choix de la démonstration, pas encore retenu pour la production ; ses fichiers n'entrent pas dans pnpm ops:backup.",
+            "CT-04",
+          )
+        : check(
           "storage",
           "warning",
           "Fichiers privés dans un dossier du serveur : le dossier doit survivre aux redéploiements et entrer dans chaque sauvegarde. Le service de stockage objet reste à choisir.",

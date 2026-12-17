@@ -159,7 +159,11 @@ restent dans le journal d'audit.
 
 - Service d'hébergement, manière d'y lancer les deux processus, journaux et alertes.
 - Service SMTP et son mode « test » pour la préproduction (aucune livraison aux vraies adresses).
-- Stockage des fichiers privés : dossier persistant ou service objet (un adaptateur serait à écrire).
+- Stockage des fichiers privés : dossier persistant ou service objet. Un adaptateur Vercel Blob
+  (accès privé, `STORAGE_DRIVER=vercel-blob`) existe pour la démonstration en ligne
+  ([deploiement-vercel.md](deploiement-vercel.md)) ; il n'engage pas le choix de production.
+- Hébergement sans processus permanent : la route `/api/cron/background` (protégée par `CRON_SECRET`)
+  fait une passe du worker, et `BACKGROUND_ON_REQUEST=on` en lance une après chaque page privée.
 - Sauvegardes automatiques de la base par l'hébergeur, en plus de `pnpm ops:backup` : fréquence,
   durée de garde (BD-10), emplacement chiffré.
 - Alertes : sonde `/api/health`, événements en attente qui vieillissent, e-mails en échec.

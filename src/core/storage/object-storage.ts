@@ -6,7 +6,7 @@ import { ServiceUnavailableError, ValidationError } from "@/core/errors/app-erro
  * `delete`, so it cannot happen silently.
  */
 export type ObjectStorage = {
-  readonly driver: "disabled" | "local";
+  readonly driver: "disabled" | "local" | "vercel-blob";
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer | null>;
   delete(key: string): Promise<void>;

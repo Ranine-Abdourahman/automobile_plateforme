@@ -35,9 +35,10 @@ const envSchema = z.object({
   SMTP_PASSWORD: z.preprocess(emptyAsUndefined, z.string().optional()),
   // Sender of every e-mail: an address, or "Name <address>".
   MAIL_FROM: z.preprocess(emptyAsUndefined, z.string().optional()),
+  // "vercel-blob": a private Vercel Blob store (lot 25, demo on Vercel); its token is read by the SDK itself.
   STORAGE_DRIVER: z.preprocess(
     emptyAsUndefined,
-    z.enum(["disabled", "local"], "doit valoir disabled ou local").default("disabled"),
+    z.enum(["disabled", "local", "vercel-blob"], "doit valoir disabled, local ou vercel-blob").default("disabled"),
   ),
   STORAGE_LOCAL_DIR: z.preprocess(emptyAsUndefined, z.string("doit être un chemin de dossier").default(".storage")),
   // Public address of the site, used to build the links sent by e-mail. It is
@@ -51,6 +52,12 @@ const envSchema = z.object({
       })
       .optional(),
   ),
+  // Secret of the scheduled call that replaces the worker on a host without one
+  // (lot 25, `/api/cron/background`). Without it the route refuses every call.
+  CRON_SECRET: z.preprocess(emptyAsUndefined, z.string().min(16, "doit compter 16 caractères au moins").optional()),
+  // "on": each private page also starts a short background pass after its
+  // response, for a host whose schedule runs too rarely (Vercel Hobby: once a day).
+  BACKGROUND_ON_REQUEST: z.preprocess(emptyAsUndefined, z.enum(["off", "on"], "doit valoir off ou on").default("off")),
   // Whether search engines may index the public pages (lot 12). Closed until
   // the catalogue holds real listings and the operator opens it on purpose.
   SEARCH_INDEXING: z.preprocess(emptyAsUndefined, z.enum(["closed", "open"], "doit valoir closed ou open").default("closed")),

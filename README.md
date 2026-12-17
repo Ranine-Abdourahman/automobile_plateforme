@@ -14,6 +14,7 @@ Le projet se construit lot par lot. L'état réel est dans [docs/progress.md](do
 | [docs/data-dictionary.md](docs/data-dictionary.md) | Chaque table, chaque colonne, chaque règle |
 | [docs/permissions.md](docs/permissions.md) | Qui peut faire quoi, authentification, accès renforcé de l'administration |
 | [docs/progress.md](docs/progress.md) | Avancement des 27 lots, vérifications, limites |
+| [docs/deploiement-vercel.md](docs/deploiement-vercel.md) | Démonstration en ligne sur Vercel, Neon et Vercel Blob (données fictives, sans e-mail) |
 
 ## Où en est le projet
 
@@ -111,7 +112,7 @@ pnpm dev           # http://localhost:3000
 | `pnpm db:start` | Serveur PostgreSQL local, port 5434 |
 | `pnpm db:deploy` | Applique les migrations en attente |
 | `pnpm db:status` | État des migrations |
-| `pnpm db:seed` | Charge les données fictives dans la base locale. Refuse la production et tout serveur distant |
+| `pnpm db:seed` | Charge les données fictives dans la base locale, ou dans une base distante nommée `*_demo`. Refuse la production et toute autre base |
 | `pnpm db:migrate` | Crée une migration (terminal interactif uniquement) |
 | `pnpm worker` | Délivre les événements métier après validation en base |
 | `pnpm worker --once` | Même traitement, une seule passe |

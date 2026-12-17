@@ -4,6 +4,7 @@ import { signOutAction } from "@/app/_auth/actions";
 import { getPrincipal } from "@/app/_auth/session";
 import { type Dictionary, getI18n } from "@/app/_i18n/locale";
 import { countUnreadNotifications } from "@/modules/notifications";
+import { startBackgroundPassAfterResponse } from "./background-on-request";
 import { Icon, type IconName } from "./icons";
 import { LanguageSwitch } from "./language-switch";
 import { NotificationBell } from "./notification-bell";
@@ -88,6 +89,7 @@ type Props = {
 
 /** Frame of the three private spaces: a navy top bar, the menu of the space, the page. */
 export async function AccountShell({ space, active, title, lead, children }: Props) {
+  startBackgroundPassAfterResponse();
   const { t } = await getI18n();
   const nav = navOf(space, t);
   // The counter is read with the page, so it shows at once; the bell keeps it current.

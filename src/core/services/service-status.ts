@@ -30,7 +30,13 @@ export function describeConfiguredServices(
           state: "ok",
           detail: `Local private folder "${env.STORAGE_LOCAL_DIR}" (development and tests only).`,
         }
-      : {
+      : env.STORAGE_DRIVER === "vercel-blob"
+        ? {
+            service: "storage",
+            state: "ok",
+            detail: "Private Vercel Blob store; it is reached only when a file is written or read.",
+          }
+        : {
           service: "storage",
           state: "not_configured",
           detail: "No storage configured (CT-04): every upload fails with an explicit error.",

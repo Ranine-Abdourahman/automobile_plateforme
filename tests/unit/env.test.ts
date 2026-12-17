@@ -21,6 +21,8 @@ describe("parseEnv", () => {
       STORAGE_DRIVER: "disabled",
       STORAGE_LOCAL_DIR: ".storage",
       APP_URL: undefined,
+      CRON_SECRET: undefined,
+      BACKGROUND_ON_REQUEST: "off",
       SEARCH_INDEXING: "closed",
       AUTH_ENCRYPTION_KEY: undefined,
       TRUSTED_PROXY_HOPS: 0,
@@ -123,5 +125,21 @@ describe("parseEnv", () => {
 
     expect(message).toMatch(/DATABASE_URL/);
     expect(message).not.toContain("s3cretPassw0rd");
+  });
+});
+
+describe("parseEnv, host without a permanent worker (lot 25)", () => {
+  it("accepts the private Vercel Blob storage", () => {
+    expect(parseEnv({ DATABASE_URL, STORAGE_DRIVER: "vercel-blob" }).STORAGE_DRIVER).toBe("vercel-blob");
+  });
+
+  it("refuses a scheduled-call secret too short to resist guessing", () => {
+    expect(() => parseEnv({ DATABASE_URL, CRON_SECRET: "short" })).toThrowError(/CRON_SECRET/);
+    expect(parseEnv({ DATABASE_URL, CRON_SECRET: "fictitious-cron-secret-1234" }).CRON_SECRET).toBe("fictitious-cron-secret-1234");
+  });
+
+  it("starts background passes after pages only when asked", () => {
+    expect(parseEnv({ DATABASE_URL, BACKGROUND_ON_REQUEST: "on" }).BACKGROUND_ON_REQUEST).toBe("on");
+    expect(() => parseEnv({ DATABASE_URL, BACKGROUND_ON_REQUEST: "yes" })).toThrowError(/BACKGROUND_ON_REQUEST/);
   });
 });

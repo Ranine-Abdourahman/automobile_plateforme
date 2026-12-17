@@ -41,6 +41,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@vercel/blob": "2.9.0",
     "next": "16.4.6",
     "nodemailer": "10.6.5",
     "pdfkit": "0.21.0",
