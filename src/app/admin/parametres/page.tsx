@@ -49,8 +49,10 @@ export default async function SettingsPage() {
       ...(method ? [] : [{ name: "code", label: words.code, hint: words.codeHint, maxLength: 40 } satisfies FormField]),
       { name: "labelFr", label: words.labelFr, defaultValue: textOf(labels.fr), maxLength: 80 },
       { name: "labelEn", label: words.labelEn, defaultValue: textOf(labels.en), maxLength: 80 },
+      { name: "labelZh", label: words.labelZh, hint: words.optionalZhHint, defaultValue: textOf(labels.zh), maxLength: 80 },
       { name: "instructionsFr", label: words.instructionsFr, hint: words.instructionsHint, kind: "textarea", defaultValue: textOf(instructions.fr), maxLength: 1000 },
       { name: "instructionsEn", label: words.instructionsEn, hint: words.instructionsHint, kind: "textarea", defaultValue: textOf(instructions.en), maxLength: 1000 },
+      { name: "instructionsZh", label: words.instructionsZh, hint: words.optionalZhHint, kind: "textarea", defaultValue: textOf(instructions.zh), maxLength: 1000 },
       {
         name: "isActive",
         label: words.active,

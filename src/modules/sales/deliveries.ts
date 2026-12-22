@@ -5,7 +5,7 @@ import { getDb } from "@/core/db/client";
 import { type DbTransaction, withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ConflictError, NotFoundError, ValidationError } from "@/core/errors/app-error";
 import { enqueueEvent } from "@/core/events/outbox";
-import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
+import { isOrderReference } from "@/core/references/order-number";
 import { createObjectStorage } from "@/core/storage";
 import { type ProofFormat, checkProofFile, cleanOriginalName } from "@/core/storage/proof-file";
 import type { DeliveryIncidentType, DeliveryStatus, OrderStatus, Prisma } from "@/generated/prisma/client";
@@ -72,7 +72,7 @@ const STALE = "Cette livraison a changé entre-temps. Rechargez la page.";
 type Upload = { originalName: string; data: Buffer } | null;
 
 function validReference(reference: string): void {
-  if (!PUBLIC_REFERENCE_PATTERN.test(reference)) throw new NotFoundError();
+  if (!isOrderReference(reference)) throw new NotFoundError();
 }
 
 function optionalText(value: string | undefined, max: number, field: string, errors: Record<string, string[]>): string | null {

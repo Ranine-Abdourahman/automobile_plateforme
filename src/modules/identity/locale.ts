@@ -1,16 +1,14 @@
 import { getDb } from "@/core/db/client";
+import { LANGUAGES, type Language, isLanguage } from "@/core/i18n/language";
 import type { Principal } from "./principal";
 
 /**
- * Languages an account can prefer (BD-11: French and English). The database
- * rule `users_locale_check` accepts the same two values.
+ * Languages an account can prefer: those of the platform. The database rule
+ * `users_locale_check` accepts the same values.
  */
-export const ACCOUNT_LOCALES = ["fr", "en"] as const;
-export type AccountLocale = (typeof ACCOUNT_LOCALES)[number];
-
-export function isAccountLocale(value: unknown): value is AccountLocale {
-  return typeof value === "string" && (ACCOUNT_LOCALES as readonly string[]).includes(value);
-}
+export const ACCOUNT_LOCALES = LANGUAGES;
+export type AccountLocale = Language;
+export const isAccountLocale = isLanguage;
 
 /**
  * Remembers the language an account uses, so that what we send it later

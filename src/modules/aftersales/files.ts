@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getEnv } from "@/core/config/env";
 import type { DbTransaction } from "@/core/db/transaction";
 import { NotFoundError, ValidationError } from "@/core/errors/app-error";
-import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
+import { isOrderReference } from "@/core/references/order-number";
 import { createObjectStorage } from "@/core/storage";
 import { type ProofFormat, checkProofFile, cleanOriginalName } from "@/core/storage/proof-file";
 
@@ -12,7 +12,7 @@ export type Errors = Record<string, string[]>;
 export const TEXT_MAX = 4000;
 
 export function validReference(reference: string): void {
-  if (!PUBLIC_REFERENCE_PATTERN.test(reference)) throw new NotFoundError();
+  if (!isOrderReference(reference)) throw new NotFoundError();
 }
 
 export function throwIfAny(errors: Errors): void {

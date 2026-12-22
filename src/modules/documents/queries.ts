@@ -1,5 +1,6 @@
 import { getDb } from "@/core/db/client";
 import { NotFoundError } from "@/core/errors/app-error";
+import { isOrderReference } from "@/core/references/order-number";
 import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 
@@ -45,7 +46,7 @@ export async function listSellerDocuments(principal: Principal) {
  * the quote it follows included; for the team, all of them.
  */
 export async function listOrderDocuments(principal: Principal, orderReference: string) {
-  if (!PUBLIC_REFERENCE_PATTERN.test(orderReference)) throw new NotFoundError();
+  if (!isOrderReference(orderReference)) throw new NotFoundError();
   if (principal.kind !== "customer") assertAdministrator(principal);
   const order = await getDb().order.findUnique({ where: { reference: orderReference }, select: { id: true, customerId: true, quoteVersionId: true } });
   if (!order || (principal.kind === "customer" && order.customerId !== principal.userId)) throw new NotFoundError();

@@ -1,12 +1,15 @@
+import { BOUNDARY_WORDS } from "./boundary-words";
+
 /**
  * French texts of the interface. This object is also the shape every other
  * language must follow (see `Dictionary` in ../locale.ts).
  */
 export const fr = {
   common: {
+    ...BOUNDARY_WORDS.fr,
     skipToContent: "Aller au contenu",
     language: "Langue",
-    languageNames: { fr: "Français", en: "English" },
+    languageNames: { fr: "Français", en: "English", zh: "中文" },
     comingSoon: "À venir",
     demoData: "Données de démonstration",
     back: "Retour",
@@ -14,10 +17,6 @@ export const fr = {
     no: "Non",
     errorPrefix: "Erreur :",
     pending: "Veuillez patienter…",
-    loading: "Chargement en cours…",
-    errorTitle: "Une erreur est survenue",
-    errorBody: "La page n’a pas pu être affichée. Vous pouvez réessayer ; si le problème continue, revenez plus tard.",
-    retry: "Réessayer",
     notFoundTitle: "Page introuvable",
     notFoundBody: "Cette page n’existe pas, ou vous n’y avez pas accès.",
     backHome: "Retour à l’accueil",
@@ -736,9 +735,12 @@ export const fr = {
       codeHint: "Minuscules, chiffres et _ ; ne change plus ensuite.",
       labelFr: "Nom en français",
       labelEn: "Nom en anglais",
+      labelZh: "Nom en chinois",
       instructionsFr: "Instructions en français",
       instructionsEn: "Instructions en anglais",
-      instructionsHint: "Facultatif ; dans les deux langues, ou dans aucune.",
+      instructionsZh: "Instructions en chinois",
+      instructionsHint: "Facultatif ; en français et en anglais, ou dans aucune des deux.",
+      optionalZhHint: "Facultatif : laissé vide, les pages en chinois montrent le texte anglais.",
       active: "Proposé aux clients",
       activeYes: "Oui",
       activeNo: "Non",
@@ -752,7 +754,7 @@ export const fr = {
       currenciesEmpty: "Aucune devise : aucun prix ne peut être saisi.",
       digits: "{count} décimale(s)",
       languagesTitle: "Langues",
-      languagesLead: "Le site, les e-mails, les documents et les exports existent en français et en anglais ; chaque compte garde sa langue.",
+      languagesLead: "Le site, les e-mails, les documents et les exports existent en français, en anglais et en chinois simplifié ; chaque compte garde sa langue.",
       commissionTitle: "Commission",
       commissionLead: "Le taux de la plateforme, avec sa date d’effet : un nouveau taux ne touche jamais une vente déjà payée.",
       commissionLink: "Gérer les taux",
@@ -945,7 +947,7 @@ export const fr = {
     reissued: "Nouvelle version émise.",
     recipientCustomer: "Pour le client",
     recipientSeller: "Pour le vendeur",
-    languages: { fr: "En français", en: "En anglais" },
+    languages: { fr: "En français", en: "En anglais", zh: "En chinois" },
   },
   profile: {
     title: "Mon profil",
@@ -1192,7 +1194,7 @@ export const fr = {
       debit: "À la charge du vendeur",
       reason: "Motif (visible par le vendeur)",
       order: "Commande concernée (facultatif)",
-      orderHint: "Référence de la commande, par exemple CMD-AB12CD34.",
+      orderHint: "Numéro de la commande, par exemple DJ00001TO.",
       adjust: "Enregistrer la correction",
       adjustConfirmTitle: "Enregistrer cette correction ?",
       adjustConfirmBody: "La ligne s’ajoute au compte du vendeur et ne pourra pas être supprimée ; une erreur se corrige par une correction inverse.",
@@ -1559,7 +1561,7 @@ export const fr = {
       phone: "Téléphone",
       receivedOn: "Reçue le",
       language: "Langue des e-mails",
-      languages: { fr: "Français", en: "Anglais" },
+      languages: { fr: "Français", en: "Anglais", zh: "Chinois" },
       decision: "Décision",
       decidedBy: "Décidée par {name} le {date}",
       actions: "Faire avancer la demande",

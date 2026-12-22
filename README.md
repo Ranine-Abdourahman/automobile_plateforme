@@ -21,7 +21,7 @@ Le projet se construit lot par lot. L'état réel est dans [docs/progress.md](do
 Dernier lot terminé : **lot 04, authentification et contrôle des accès** (22 novembre 2026).
 
 **Au 26 novembre 2026 : le lot 05 (système visuel et navigation) est avancé, pas terminé.** Le site
-public, les trois espaces et la bascule français / anglais existent. Une partie des lots 06 et 12 a
+public, les trois espaces et la bascule de langue (français, anglais, chinois) existent. Une partie des lots 06 et 12 a
 été écrite en avance pour une présentation. Ce qui reste est listé dans
 [docs/progress.md](docs/progress.md), section « État au 26 novembre 2026 ».
 

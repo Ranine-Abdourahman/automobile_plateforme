@@ -2,6 +2,7 @@ import { getDb } from "@/core/db/client";
 import { administratorIds, announce } from "@/modules/notifications";
 import { ServiceUnavailableError } from "@/core/errors/app-error";
 import { decryptSecret } from "@/core/security/secret-box";
+import { DEFAULT_LANGUAGE, type Language, languageOf } from "@/core/i18n/language";
 import type { OutboxEventEnvelope, OutboxHandlers } from "@/core/events/outbox";
 import type { MailMessage, MailTransport } from "@/core/mail/mail-transport";
 
@@ -56,21 +57,20 @@ export const PAYOUT_DETAILS_EVENTS = {
 
 type SellerMessageKind = "submitted" | "activated" | "changesRequested" | "rejected" | "suspended" | "reactivated" | "payoutValidated" | "payoutRejected";
 
-export type ApplicantLocale = "fr" | "en";
-export const DEFAULT_APPLICANT_LOCALE: ApplicantLocale = "fr";
+export type ApplicantLocale = Language;
+export const DEFAULT_APPLICANT_LOCALE: ApplicantLocale = DEFAULT_LANGUAGE;
 
 /** In-app notification type for the administrators; its text is written by the interface in the reader's language. */
 export const NOTIFICATION_APPLICATION_RECEIVED = "admissions.application.received";
 /** In-app notification of the administrators: an invitation expired unused. */
 export const NOTIFICATION_INVITATION_EXPIRED = "admissions.invitation.expired";
 
-/** The exact sentence of the specification (VEN-04), and its English version. */
+/** The exact sentence of the specification (VEN-04), and its translations. */
 export const APPLICATION_RECEIVED_MESSAGE: Record<ApplicantLocale, string> = {
   fr: "Votre demande a bien été reçue. Notre équipe vous contactera afin d’étudier votre candidature.",
   en: "Your request has been received. Our team will contact you to review your application.",
+  zh: "您的申请已收到。我们的团队将与您联系并审核您的申请。",
 };
-
-const localeOf = (value: string | null): ApplicantLocale => (value === "en" ? "en" : DEFAULT_APPLICANT_LOCALE);
 
 /** E-mails to the applicant. Internal notes never appear in them: only what the administrator wrote for the applicant. */
 export function applicantMessage(
@@ -78,7 +78,7 @@ export function applicantMessage(
   application: { companyName: string; locale: string | null },
   text?: string,
 ): Omit<MailMessage, "to"> {
-  const locale = localeOf(application.locale);
+  const locale = languageOf(application.locale);
   if (locale === "en") {
     const hello = `Hello,\n\nThis message concerns the application of ${application.companyName} to sell on our platform.\n\n`;
     if (kind === "received") return { subject: "We received your application", text: `${hello}${APPLICATION_RECEIVED_MESSAGE.en}` };
@@ -91,6 +91,20 @@ export function applicantMessage(
     return {
       subject: "Your application was not accepted",
       text: `${hello}After review, our team cannot accept your application.\n\nReason: ${text ?? ""}\n\nYou may apply again later.`,
+    };
+  }
+  if (locale === "zh") {
+    const hello = `您好：\n\n此邮件涉及 ${application.companyName} 在我们平台上销售的入驻申请。\n\n`;
+    if (kind === "received") return { subject: "我们已收到您的申请", text: `${hello}${APPLICATION_RECEIVED_MESSAGE.zh}` };
+    if (kind === "infoRequested") {
+      return {
+        subject: "您的申请：需要补充信息",
+        text: `${hello}为继续审核，我们的团队需要以下内容：\n\n${text ?? ""}\n\n您可以通过邮件或电话答复我们的团队。`,
+      };
+    }
+    return {
+      subject: "您的申请未通过",
+      text: `${hello}经审核，我们的团队无法接受您的申请。\n\n原因：${text ?? ""}\n\n您以后可以重新申请。`,
     };
   }
   const bonjour = `Bonjour,\n\nCe message concerne la candidature de ${application.companyName} pour vendre sur notre plateforme.\n\n`;
@@ -113,7 +127,7 @@ export function onboardingMessage(
   application: { companyName: string; locale: string | null },
   secret: { link?: string; code?: string; validUntil: Date },
 ): Omit<MailMessage, "to"> {
-  const locale = localeOf(application.locale);
+  const locale = languageOf(application.locale);
   const when = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Djibouti" }).format(secret.validUntil);
   if (locale === "en") {
     if (kind === "invitation") {
@@ -128,6 +142,21 @@ export function onboardingMessage(
     return {
       subject: "Your verification code",
       text: `Hello,\n\nYour verification code is: ${secret.code}\n\nIt works until ${when} (Djibouti time). Never give it to anyone, including our team.`,
+    };
+  }
+  if (locale === "zh") {
+    if (kind === "invitation") {
+      return {
+        subject: "请完成您的卖家注册",
+        text:
+          `您好：\n\n我们的团队已接受 ${application.companyName} 的申请。请打开以下个人链接完成注册：\n\n${secret.link}\n\n` +
+          `链接有效期至 ${when}（吉布提时间）。您需要再次输入申请时的邮箱地址，然后输入发送到该邮箱的验证码。\n\n` +
+          "只有我们的团队审核通过您的完整资料后，您的卖家账户才会激活。",
+      };
+    }
+    return {
+      subject: "您的验证码",
+      text: `您好：\n\n您的验证码是：${secret.code}\n\n有效期至 ${when}（吉布提时间）。请勿告诉任何人，包括我们的团队。`,
     };
   }
   if (kind === "invitation") {
@@ -151,7 +180,7 @@ export function dossierMessage(
   company: { legalName: string; locale: string | null },
   text?: string,
 ): Omit<MailMessage, "to"> {
-  const locale = localeOf(company.locale);
+  const locale = languageOf(company.locale);
   if (locale === "en") {
     const hello = `Hello,\n\nThis message concerns the seller file of ${company.legalName}.\n\n`;
     return {
@@ -168,6 +197,25 @@ export function dossierMessage(
       payoutRejected: {
         subject: "Your new payout details were not validated",
         text: `${hello}Our team could not validate your new payout details. Your payouts keep going to the details validated before.\n\nReason: ${text ?? ""}`,
+      },
+    }[kind];
+  }
+  if (locale === "zh") {
+    const hello = `您好：\n\n此邮件涉及 ${company.legalName} 的卖家资料。\n\n`;
+    return {
+      submitted: { subject: "您的注册已完成", text: `${hello}您的注册已完成，账户正等待我们团队审核。激活后您会立即收到邮件。` },
+      activated: { subject: "您的卖家账户已激活", text: `${hello}我们的团队已审核通过您的资料：您的卖家账户已激活。请登录发布车辆；每条车源发布前都会检查。` },
+      changesRequested: { subject: "您的资料：需要更正", text: `${hello}我们的团队要求以下更正：\n\n${text ?? ""}\n\n请登录更正资料后重新提交。` },
+      rejected: { subject: "您的卖家资料未通过", text: `${hello}经审核，我们的团队无法接受您的资料。\n\n原因：${text ?? ""}` },
+      suspended: {
+        subject: "您的卖家账户已被暂停",
+        text: `${hello}我们的团队已暂停您的卖家账户。您仍可查看资料、销售、结算和文件，但不能再发布或销售。已有订单由我们的团队处理。\n\n原因：${text ?? ""}`,
+      },
+      reactivated: { subject: "您的卖家账户已恢复", text: `${hello}我们的团队已恢复您的卖家账户：您可以重新发布和销售。\n\n${text ?? ""}` },
+      payoutValidated: { subject: "您的新收款信息已通过核对", text: `${hello}我们的团队已核对您的新收款信息：以后的结算款将付到该账户。` },
+      payoutRejected: {
+        subject: "您的新收款信息未通过核对",
+        text: `${hello}我们的团队未能核对通过您的新收款信息。结算款仍付到之前已核对的账户。\n\n原因：${text ?? ""}`,
       },
     }[kind];
   }

@@ -6,7 +6,8 @@ import { readConstraintViolation } from "@/core/db/constraint-violation";
 import { type DbTransaction, withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ConflictError, NotFoundError, ValidationError } from "@/core/errors/app-error";
 import { enqueueEvent } from "@/core/events/outbox";
-import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/references/public-reference";
+import { isOrderReference } from "@/core/references/order-number";
+import { generatePublicReference } from "@/core/references/public-reference";
 import { type RateLimitRule, takeAttempt } from "@/core/security/rate-limit";
 import { createObjectStorage } from "@/core/storage";
 import { type ProofFormat, checkProofFile } from "@/core/storage/proof-file";
@@ -40,7 +41,7 @@ const DUPLICATE_REFERENCE_RULE = "payments_method_external_reference_key";
 const DECLARATIONS_PER_CUSTOMER: RateLimitRule = { limit: 20, windowSeconds: 60 * 60 };
 
 function validReference(reference: string): void {
-  if (!PUBLIC_REFERENCE_PATTERN.test(reference)) throw new NotFoundError();
+  if (!isOrderReference(reference)) throw new NotFoundError();
 }
 
 /** What an order costs, from what it froze: vehicle price, minus the discount, plus the fees. */
@@ -96,11 +97,14 @@ const LABEL_MAX = 80;
 /** Field names of the form: labelFr, instructionsEn… */
 const upper = (locale: string) => locale.charAt(0).toUpperCase() + locale.slice(1);
 const INSTRUCTIONS_MAX = 1000;
+/** The texts of a payment method are required in these languages. */
+const REQUIRED_LANGUAGES: readonly string[] = ["fr", "en"];
 
 /**
  * Records a payment method from the administration (lot 23): an
- * administrator, a reason, a name in each language and, when the customer
- * must do something precise, the instructions in each language. The method
+ * administrator, a reason, a name in French and in English and, when the
+ * customer must do something precise, the instructions in both. The Chinese
+ * texts are optional: without them the English ones are shown. The method
  * applies to the payments declared afterwards; a payment already declared
  * keeps its method. A method used by payments is deactivated, never deleted.
  */
@@ -115,16 +119,17 @@ export async function savePaymentMethod(
   const instructions: Record<string, string> = {};
   for (const locale of ACCOUNT_LOCALES) {
     const label = (input.labels[locale] ?? "").trim();
-    if (!label) fieldErrors[`label${upper(locale)}`] = ["Indiquez le nom du moyen de paiement."];
+    const required = REQUIRED_LANGUAGES.includes(locale);
+    if (!label && required) fieldErrors[`label${upper(locale)}`] = ["Indiquez le nom du moyen de paiement."];
     else if (label.length > LABEL_MAX) fieldErrors[`label${upper(locale)}`] = [`${LABEL_MAX} caractères au plus.`];
-    labels[locale] = label;
+    if (label) labels[locale] = label;
     const text = (input.instructions[locale] ?? "").trim();
     if (text.length > INSTRUCTIONS_MAX) fieldErrors[`instructions${upper(locale)}`] = [`${INSTRUCTIONS_MAX} caractères au plus.`];
     if (text) instructions[locale] = text;
   }
   const filled = Object.keys(instructions).length;
-  if (filled > 0 && filled < ACCOUNT_LOCALES.length) {
-    for (const locale of ACCOUNT_LOCALES) if (!instructions[locale]) fieldErrors[`instructions${upper(locale)}`] = ["Donnez les instructions dans chaque langue, ou dans aucune."];
+  if (filled > 0) {
+    for (const locale of REQUIRED_LANGUAGES) if (!instructions[locale]) fieldErrors[`instructions${upper(locale)}`] = ["Donnez les instructions en français et en anglais, ou dans aucune langue."];
   }
   let why = "";
   try {

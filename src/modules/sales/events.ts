@@ -1,5 +1,6 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
+import { languageOf, messageDateTime } from "@/core/i18n/language";
 import type { MailTransport } from "@/core/mail/mail-transport";
 import { administratorIds, announce } from "@/modules/notifications";
 
@@ -13,25 +14,19 @@ export const ORDER_EVENTS = {
 export const NOTIFICATION_ORDER_CREATED = "sales.order.created";
 export const NOTIFICATION_ORDER_EXPIRED = "sales.order.expired";
 
-type Locale = "fr" | "en";
-
-function dateText(instant: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Djibouti" }).format(instant);
-}
-
 /** The e-mails of an order, in the language of the account. No amount: the order page has them. */
 export function orderMessage(
   kind: "created" | "cancelled" | "expired",
   person: { fullName: string; locale: string | null },
   details: { reference: string; link: string; holdUntil?: Date | null; reason?: string | null },
 ): { subject: string; text: string } {
-  const locale: Locale = person.locale === "en" ? "en" : "fr";
+  const locale = languageOf(person.locale);
   if (locale === "en") {
     const hello = `Hello ${person.fullName},\n\n`;
     return {
       created: {
         subject: `Order ${details.reference} recorded`,
-        text: `${hello}You accepted the quote: your order ${details.reference} is recorded and waits for its payment. The vehicle is held for you until ${details.holdUntil ? dateText(details.holdUntil, locale) : ""}.\n\nAccepting the quote is not a payment. Follow your order in your customer space:\n${details.link}`,
+        text: `${hello}You accepted the quote: your order ${details.reference} is recorded and waits for its payment. The vehicle is held for you until ${details.holdUntil ? messageDateTime(details.holdUntil, locale) : ""}.\n\nAccepting the quote is not a payment. Follow your order in your customer space:\n${details.link}`,
       },
       cancelled: {
         subject: `Order ${details.reference} cancelled`,
@@ -43,11 +38,28 @@ export function orderMessage(
       },
     }[kind];
   }
+  if (locale === "zh") {
+    const hello = `${person.fullName}，您好：\n\n`;
+    return {
+      created: {
+        subject: `订单 ${details.reference} 已登记`,
+        text: `${hello}您已接受报价：您的订单 ${details.reference} 已登记，等待付款。车辆为您预留至 ${details.holdUntil ? messageDateTime(details.holdUntil, locale) : ""}。\n\n接受报价并不等于付款。请在您的客户空间跟踪订单：\n${details.link}`,
+      },
+      cancelled: {
+        subject: `订单 ${details.reference} 已取消`,
+        text: `${hello}您的订单 ${details.reference} 已取消。\n\n原因：${details.reason ?? ""}\n\n${details.link}`,
+      },
+      expired: {
+        subject: `订单 ${details.reference} 已取消：未按时付款`,
+        text: `${hello}在预留期结束前，您的订单 ${details.reference} 未申报付款：订单已取消，车辆重新可售。\n\n${details.link}`,
+      },
+    }[kind];
+  }
   const bonjour = `Bonjour ${person.fullName},\n\n`;
   return {
     created: {
       subject: `Commande ${details.reference} enregistrée`,
-      text: `${bonjour}Vous avez accepté le devis : votre commande ${details.reference} est enregistrée et attend son paiement. Le véhicule vous est réservé jusqu’au ${details.holdUntil ? dateText(details.holdUntil, locale) : ""}.\n\nAccepter le devis n’est pas un paiement. Suivez votre commande dans votre espace client :\n${details.link}`,
+      text: `${bonjour}Vous avez accepté le devis : votre commande ${details.reference} est enregistrée et attend son paiement. Le véhicule vous est réservé jusqu’au ${details.holdUntil ? messageDateTime(details.holdUntil, locale) : ""}.\n\nAccepter le devis n’est pas un paiement. Suivez votre commande dans votre espace client :\n${details.link}`,
     },
     cancelled: {
       subject: `Commande ${details.reference} annulée`,

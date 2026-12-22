@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { en } from "@/app/_i18n/dictionaries/en";
-import { fr } from "@/app/_i18n/dictionaries/fr";
+import { BOUNDARY_WORDS } from "@/app/_i18n/dictionaries/boundary-words";
+import { languageOf } from "@/core/i18n/language";
 
 const subscribe = () => () => {};
 
@@ -16,7 +16,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
     () => document.documentElement.lang,
     () => "fr",
   );
-  const words = (lang === "en" ? en : fr).common;
+  const words = BOUNDARY_WORDS[languageOf(lang)];
 
   return (
     <main id="contenu" role="alert" className="page-width flex min-h-[60dvh] flex-col items-start justify-center gap-4 py-16">

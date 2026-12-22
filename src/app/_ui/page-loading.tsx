@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { en } from "@/app/_i18n/dictionaries/en";
-import { fr } from "@/app/_i18n/dictionaries/fr";
+import { BOUNDARY_WORDS } from "@/app/_i18n/dictionaries/boundary-words";
+import { languageOf } from "@/core/i18n/language";
 
 const subscribe = () => () => {};
 
@@ -18,7 +18,7 @@ export default function Loading() {
   return (
     <div role="status" className="flex min-h-[50dvh] flex-col items-center justify-center gap-4 p-8">
       <span aria-hidden="true" className="size-10 animate-spin rounded-full border-4 border-line border-t-brand-blue" />
-      <p className="font-semibold">{(lang === "en" ? en : fr).common.loading}</p>
+      <p className="font-semibold">{BOUNDARY_WORDS[languageOf(lang)].loading}</p>
     </div>
   );
 }

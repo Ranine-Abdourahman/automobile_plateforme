@@ -4,7 +4,7 @@ import type { DbTransaction } from "@/core/db/transaction";
 import { withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ConflictError, NotFoundError, ValidationError } from "@/core/errors/app-error";
 import { parseDecimalAmount } from "@/core/money/money";
-import { PUBLIC_REFERENCE_PATTERN } from "@/core/references/public-reference";
+import { isOrderReference } from "@/core/references/order-number";
 import type { LedgerEntryType } from "@/generated/prisma/client";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 import { calculateCommission, divideRounded, rateFromDecimal } from "./commission-math";
@@ -265,7 +265,7 @@ export async function getSellerAccount(principal: Principal, sellerCompanyId: st
 export async function getSellerSale(principal: Principal, orderReference: string) {
   if (principal.kind !== "seller") throw new NotFoundError();
   assertCan("viewSellerResource", principal, principal.sellerCompanyId);
-  if (!PUBLIC_REFERENCE_PATTERN.test(orderReference)) throw new NotFoundError();
+  if (!isOrderReference(orderReference)) throw new NotFoundError();
   const order = await getDb().order.findFirst({
     where: { reference: orderReference, sellerCompanyId: principal.sellerCompanyId },
     select: {
@@ -434,7 +434,7 @@ export async function recordLedgerAdjustment(
   const orderReference = input.orderReference.trim().toUpperCase();
   let orderId: string | null = null;
   if (orderReference) {
-    const order = PUBLIC_REFERENCE_PATTERN.test(orderReference)
+    const order = isOrderReference(orderReference)
       ? await getDb().order.findFirst({ where: { reference: orderReference, sellerCompanyId }, select: { id: true, currencyCode: true } })
       : null;
     if (!order) fieldErrors.orderReference = ["Aucune commande de ce vendeur ne porte cette référence."];

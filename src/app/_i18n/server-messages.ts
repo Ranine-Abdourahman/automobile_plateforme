@@ -1,16 +1,18 @@
 import type { Locale } from "./locale";
+import { EXACT_ZH } from "./server-messages.zh";
 
 /**
- * English versions of the messages written by the server (errors of the core
+ * English and Chinese versions of the messages written by the server (errors of the core
  * and of the modules, form validation of the actions).
  *
  * The modules write their messages in French, the default language, and know
  * nothing of the page. The translation happens here, when a message is shown,
  * with the French sentence as the key (the way gettext works). The test
  * `tests/unit/server-messages.test.ts` reads the sources and fails when a
- * French message has no English version, so a new message cannot be forgotten.
+ * French message has no translation, so a new message cannot be forgotten.
+ * The Chinese sentences are in `server-messages.zh.ts`.
  */
-const EXACT: Record<string, string> = {
+const EXACT_EN = {
   // src/core/errors
   "Certaines informations sont invalides.": "Some information is not valid.",
   "Votre session a expiré. Veuillez vous reconnecter.": "Your session has expired. Please sign in again.",
@@ -310,82 +312,105 @@ const EXACT: Record<string, string> = {
   "Un critère de recherche ne peut pas dépasser 100 caractères.": "A search criterion cannot be longer than 100 characters.",
   "Deux caractères au moins, ou laissez vide.": "Two characters at least, or leave empty.",
   "Indiquez le nom du moyen de paiement.": "Enter the name of the payment method.",
-  "Donnez les instructions dans chaque langue, ou dans aucune.": "Give the instructions in each language, or in none.",
+  "Donnez les instructions en français et en anglais, ou dans aucune langue.": "Give the instructions in French and in English, or in no language.",
+  "Code en minuscules, chiffres et _ attendu.": "A code in lower case, digits and _ is expected.",
   "Indiquez le numéro avec son indicatif, par exemple +253…": "Enter the number with its country code, for example +253…",
 };
 
-/** Messages that carry a number or a currency: a pattern and its English form. */
-const PATTERNS: { french: RegExp; english: (...parts: string[]) => string }[] = [
+const EXACT: Record<Exclude<Locale, "fr">, Record<string, string>> = {
+  en: EXACT_EN,
+  // The same sentences as in English: one missing here does not compile.
+  zh: EXACT_ZH satisfies Record<keyof typeof EXACT_EN, string>,
+};
+
+/** Messages that carry a number or a currency: a pattern and its form in each language. */
+type Rendering = (...parts: string[]) => string;
+const PATTERNS: { french: RegExp; en: Rendering; zh: Rendering }[] = [
   {
     french: /^Remboursement (\S+) : part de la vente moins la commission rendue, au prorata\.$/,
-    english: (reference) => `Refund ${reference}: share of the sale less the commission given back, pro rata.`,
+    en: (reference) => `Refund ${reference}: share of the sale less the commission given back, pro rata.`,
+    zh: (reference) => `退款 ${reference}：销售款部分减去按比例退回的佣金。`,
   },
   {
     french: /^Trop de tentatives\. Veuillez réessayer dans (\d+) minutes?\.$/,
-    english: (minutes) => `Too many attempts. Please try again in ${minutes} minute${minutes === "1" ? "" : "s"}.`,
+    en: (minutes) => `Too many attempts. Please try again in ${minutes} minute${minutes === "1" ? "" : "s"}.`,
+    zh: (minutes) => `尝试次数过多，请在 ${minutes} 分钟后重试。`,
   },
   {
     french: /^Le mot de passe doit contenir au moins (\d+) caractères\.$/,
-    english: (count) => `The password must contain at least ${count} characters.`,
+    en: (count) => `The password must contain at least ${count} characters.`,
+    zh: (count) => `密码至少需要 ${count} 个字符。`,
   },
   {
     french: /^Le mot de passe ne peut pas dépasser (\d+) caractères\.$/,
-    english: (count) => `The password cannot be longer than ${count} characters.`,
+    en: (count) => `The password cannot be longer than ${count} characters.`,
+    zh: (count) => `密码不能超过 ${count} 个字符。`,
   },
   {
     french: /^Année entre (\d+) et (\d+)\.$/,
-    english: (min, max) => `Year between ${min} and ${max}.`,
+    en: (min, max) => `Year between ${min} and ${max}.`,
+    zh: (min, max) => `年份须在 ${min} 至 ${max} 之间。`,
   },
   {
     french: /^(\d+) caractères au plus\.$/,
-    english: (count) => `${count} characters at most.`,
+    en: (count) => `${count} characters at most.`,
+    zh: (count) => `最多 ${count} 个字符。`,
   },
   {
     french: /^Code incorrect\. Essais restants : (\d+)\.$/,
-    english: (left) => `Wrong code. Attempts left: ${left}.`,
+    en: (left) => `Wrong code. Attempts left: ${left}.`,
+    zh: (left) => `验证码错误，剩余尝试次数：${left}。`,
   },
   {
     french: /^Nombre entier entre (\d+) et (\d+) attendu\.$/,
-    english: (min, max) => `A whole number between ${min} and ${max} is expected.`,
+    en: (min, max) => `A whole number between ${min} and ${max} is expected.`,
+    zh: (min, max) => `请填写 ${min} 至 ${max} 之间的整数。`,
   },
   {
     french: /^La note ne peut pas dépasser (\d+) caractères\.$/,
-    english: (count) => `The note cannot be longer than ${count} characters.`,
+    en: (count) => `The note cannot be longer than ${count} characters.`,
+    zh: (count) => `备注不能超过 ${count} 个字符。`,
   },
   {
     french: /^Le texte ne peut pas dépasser (\d+) caractères\.$/,
-    english: (count) => `The text cannot be longer than ${count} characters.`,
+    en: (count) => `The text cannot be longer than ${count} characters.`,
+    zh: (count) => `内容不能超过 ${count} 个字符。`,
   },
   {
     french: /^(\d+) frais au plus\.$/,
-    english: (count) => `${count} fees at most.`,
+    en: (count) => `${count} fees at most.`,
+    zh: (count) => `最多 ${count} 项费用。`,
   },
   {
     french: /^(\d+) photos au plus par annonce\.$/,
-    english: (count) => `${count} photos at most per listing.`,
+    en: (count) => `${count} photos at most per listing.`,
+    zh: (count) => `每条车源最多 ${count} 张照片。`,
   },
   {
     french: /^(\d+) rapports au plus par annonce\.$/,
-    english: (count) => `${count} reports at most per listing.`,
+    en: (count) => `${count} reports at most per listing.`,
+    zh: (count) => `每条车源最多 ${count} 份报告。`,
   },
   {
     french: /^Un montant en ([A-Z]{3}) ne comporte pas de décimales\.$/,
-    english: (currency) => `An amount in ${currency} has no decimals.`,
+    en: (currency) => `An amount in ${currency} has no decimals.`,
+    zh: (currency) => `${currency} 金额不能有小数。`,
   },
   {
     french: /^Un montant en ([A-Z]{3}) comporte au plus (\d+) décimales\.$/,
-    english: (currency, digits) => `An amount in ${currency} has at most ${digits} decimals.`,
+    en: (currency, digits) => `An amount in ${currency} has at most ${digits} decimals.`,
+    zh: (currency, digits) => `${currency} 金额最多 ${digits} 位小数。`,
   },
 ];
 
 /** The message in the language of the page. An unknown message is shown as it was written. */
 export function translateServerMessage(message: string, locale: Locale): string {
   if (locale === "fr") return message;
-  const exact = EXACT[message];
+  const exact = EXACT[locale][message];
   if (exact) return exact;
-  for (const { french, english } of PATTERNS) {
-    const match = french.exec(message);
-    if (match) return english(...match.slice(1));
+  for (const pattern of PATTERNS) {
+    const match = pattern.french.exec(message);
+    if (match) return pattern[locale](...match.slice(1));
   }
   return message;
 }
@@ -397,7 +422,7 @@ export function translateFieldErrors(fieldErrors: Record<string, string[]>, loca
   );
 }
 
-/** For the test that checks every French message of the sources has its English version. */
-export function hasEnglishVersion(message: string): boolean {
-  return message in EXACT || PATTERNS.some(({ french }) => french.test(message));
+/** For the test that checks every French message of the sources is translated. */
+export function hasTranslation(message: string): boolean {
+  return Object.values(EXACT).every((sentences) => message in sentences) || PATTERNS.some(({ french }) => french.test(message));
 }

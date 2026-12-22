@@ -1,6 +1,7 @@
 import { getEnv } from "@/core/config/env";
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
+import { languageOf, messageDateTime } from "@/core/i18n/language";
 import type { MailTransport } from "@/core/mail/mail-transport";
 import { ServiceUnavailableError } from "@/core/errors/app-error";
 import { decryptSecret } from "@/core/security/secret-box";
@@ -21,13 +22,6 @@ export const NOTIFICATION_REQUEST_RECEIVED = "customers.request.received";
 export const NOTIFICATION_QUOTE_CHANGE_REQUESTED = "customers.quote.change_requested";
 export const NOTIFICATION_CUSTOMER_MESSAGE = "customers.request.customer_message";
 
-type Locale = "fr" | "en";
-const localeOf = (value: string | null | undefined): Locale => (value === "en" ? "en" : "fr");
-
-function dateText(instant: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Djibouti" }).format(instant);
-}
-
 /**
  * The e-mails of the customer space, in the language of the account. A body
  * carries no amount and no private detail: the customer reads them in the
@@ -38,14 +32,14 @@ export function customerMessage(
   person: { fullName: string; locale: string | null },
   details: { code?: string; validUntil?: Date; reference?: string; link?: string } = {},
 ): { subject: string; text: string } {
-  const locale = localeOf(person.locale);
+  const locale = languageOf(person.locale);
   const link = details.link ?? "";
   if (locale === "en") {
     const hello = `Hello ${person.fullName},\n\n`;
     const messages = {
       code: {
         subject: "Your verification code",
-        text: `${hello}Your code is ${details.code}. It works until ${details.validUntil ? dateText(details.validUntil, locale) : ""}.\n\nIf you did not create an account, ignore this message.`,
+        text: `${hello}Your code is ${details.code}. It works until ${details.validUntil ? messageDateTime(details.validUntil, locale) : ""}.\n\nIf you did not create an account, ignore this message.`,
       },
       received: { subject: `Request ${details.reference} received`, text: `${hello}We received your request ${details.reference}. Our team will answer you in your customer space:\n${link}` },
       answered: { subject: `Request ${details.reference}: new answer`, text: `${hello}Our team answered your request ${details.reference}. Read it in your customer space:\n${link}` },
@@ -53,11 +47,24 @@ export function customerMessage(
     };
     return messages[kind];
   }
+  if (locale === "zh") {
+    const hello = `${person.fullName}，您好：\n\n`;
+    const messages = {
+      code: {
+        subject: "您的验证码",
+        text: `${hello}您的验证码是 ${details.code}，有效期至 ${details.validUntil ? messageDateTime(details.validUntil, locale) : ""}。\n\n如果您没有创建账户，请忽略此邮件。`,
+      },
+      received: { subject: `请求 ${details.reference} 已收到`, text: `${hello}我们已收到您的请求 ${details.reference}。我们的团队会在您的客户空间答复：\n${link}` },
+      answered: { subject: `请求 ${details.reference}：新的答复`, text: `${hello}我们的团队已答复您的请求 ${details.reference}。请在您的客户空间查看：\n${link}` },
+      quote: { subject: `请求 ${details.reference}：您的报价`, text: `${hello}您的请求 ${details.reference} 的报价已准备好。请在您的客户空间查看、接受或要求修改：\n${link}` },
+    };
+    return messages[kind];
+  }
   const bonjour = `Bonjour ${person.fullName},\n\n`;
   const messages = {
     code: {
       subject: "Votre code de vérification",
-      text: `${bonjour}Votre code est ${details.code}. Il est valable jusqu’au ${details.validUntil ? dateText(details.validUntil, locale) : ""}.\n\nSi vous n’avez pas créé de compte, ignorez ce message.`,
+      text: `${bonjour}Votre code est ${details.code}. Il est valable jusqu’au ${details.validUntil ? messageDateTime(details.validUntil, locale) : ""}.\n\nSi vous n’avez pas créé de compte, ignorez ce message.`,
     },
     received: { subject: `Demande ${details.reference} reçue`, text: `${bonjour}Nous avons reçu votre demande ${details.reference}. Notre équipe vous répondra dans votre espace client :\n${link}` },
     answered: { subject: `Demande ${details.reference} : nouvelle réponse`, text: `${bonjour}Notre équipe a répondu à votre demande ${details.reference}. Consultez-la dans votre espace client :\n${link}` },

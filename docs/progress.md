@@ -1,6 +1,23 @@
 # Avancement — Marketplace automobile Djibouti
 
-Dernière mise à jour : 13 décembre 2026 (lot 25, préparation : contrôle avant ouverture, déploiement et retour arrière documentés, bilan à examiner ; aucun serveur, les décisions bloquantes restent ouvertes).
+Dernière mise à jour : 22 décembre 2026 (numéros de commande et chinois ; auparavant, lot 25, préparation : contrôle avant ouverture, déploiement et retour arrière documentés, bilan à examiner ; aucun serveur, les décisions bloquantes restent ouvertes).
+
+## État au 22 décembre 2026 — numéros de commande et chinois
+
+- **Numéro de commande.** Une nouvelle commande porte un numéro comme `DJ00001TO` : pays du
+  véhicule, compteur commun, deux premières lettres de la marque. Il apparaît partout où la référence
+  apparaissait (espaces, e-mails, documents, exports). Les commandes existantes gardent `CMD-…`.
+- **Chinois simplifié.** Troisième langue du site : interface, messages d'erreur, e-mails, exports
+  et documents PDF. Les libellés du catalogue sont ajoutés aux lignes existantes par une migration.
+  Les PDF qui contiennent du chinois utilisent la police libre Noto Sans SC ; les autres ne changent
+  pas.
+- **Trois migrations** : `20261222090000_order_numbers`, `20261222093000_chinese_locale`,
+  `20261222094000_chinese_labels`. Elles s'appliquent **avant** de mettre le nouveau code en ligne :
+  sans elles, aucune commande ne peut être créée.
+- **Limites.** Les traductions n'ont pas été relues par une personne de langue chinoise. Ce que les
+  personnes saisissent (descriptions, messages, frais, conditions) n'est pas traduit. Les
+  instructions de paiement en chinois se saisissent dans « Paramètres » ; sans elles, l'anglais
+  s'affiche. Le détail d'un export d'audit reste technique.
 
 ## État au 13 décembre 2026 — lot 25 (préparation)
 

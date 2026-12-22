@@ -1,14 +1,14 @@
 import { getDb } from "@/core/db/client";
 import type { OutboxEventEnvelope, OutboxHandler } from "@/core/events/outbox";
+import { type Language, languageOf, messageDateTime } from "@/core/i18n/language";
 import type { MailTransport } from "@/core/mail/mail-transport";
 import { announce } from "@/modules/notifications";
 import type { DeliveryIncidentType, DeliveryStatus } from "@/generated/prisma/client";
 import { DELIVERY_EVENTS } from "./deliveries";
 
-type Locale = "fr" | "en";
 type Person = { fullName: string; locale: string | null };
 
-const STEPS: Record<Locale, Record<DeliveryStatus, string>> = {
+const STEPS: Record<Language, Record<DeliveryStatus, string>> = {
   fr: {
     TO_COLLECT: "à enlever",
     COLLECTED: "pris en charge",
@@ -27,9 +27,18 @@ const STEPS: Record<Locale, Record<DeliveryStatus, string>> = {
     DELIVERED: "delivered",
     INCIDENT: "incident",
   },
+  zh: {
+    TO_COLLECT: "待提车",
+    COLLECTED: "已提车",
+    IN_TRANSIT: "运输中",
+    ARRIVED: "已到达",
+    DELIVERY_SCHEDULED: "已约定交车",
+    DELIVERED: "已交付",
+    INCIDENT: "异常",
+  },
 };
 
-const INCIDENTS: Record<Locale, Record<DeliveryIncidentType, string>> = {
+const INCIDENTS: Record<Language, Record<DeliveryIncidentType, string>> = {
   fr: {
     CUSTOMER_ABSENT: "absence du destinataire",
     DELAY: "retard",
@@ -46,15 +55,15 @@ const INCIDENTS: Record<Locale, Record<DeliveryIncidentType, string>> = {
     NON_CONFORMING_VEHICLE: "vehicle not as agreed",
     DELIVERY_REFUSED: "delivery refused",
   },
+  zh: {
+    CUSTOMER_ABSENT: "收车人不在",
+    DELAY: "延误",
+    TRANSPORT_INTERRUPTED: "运输中断",
+    DAMAGE: "损坏",
+    NON_CONFORMING_VEHICLE: "车辆与约定不符",
+    DELIVERY_REFUSED: "拒收",
+  },
 };
-
-function localeOf(person: Person): Locale {
-  return person.locale === "en" ? "en" : "fr";
-}
-
-function dateText(instant: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Djibouti" }).format(instant);
-}
 
 /**
  * The e-mails of a delivery, in the language of each account. An estimate is
@@ -72,7 +81,7 @@ export function deliveryMessage(
     note?: string | null;
   },
 ): { subject: string; text: string } {
-  const locale = localeOf(person);
+  const locale = languageOf(person.locale);
   const { reference, link } = details;
   if (locale === "en") {
     const hello = `Hello ${person.fullName},\n\n`;
@@ -80,8 +89,8 @@ export function deliveryMessage(
     const what = details.status === "INCIDENT" && details.incidentType ? `incident: ${INCIDENTS.en[details.incidentType]}` : step;
     const date = details.estimate
       ? details.status === "DELIVERY_SCHEDULED"
-        ? `\nDelivery appointment: ${dateText(details.estimate, locale)}.`
-        : `\nEstimated delivery (an estimate, not a promise): ${dateText(details.estimate, locale)}.`
+        ? `\nDelivery appointment: ${messageDateTime(details.estimate, locale)}.`
+        : `\nEstimated delivery (an estimate, not a promise): ${messageDateTime(details.estimate, locale)}.`
       : "";
     const note = details.note ? `\n\n${details.note}` : "";
     return {
@@ -95,13 +104,34 @@ export function deliveryMessage(
       deliveredSeller: { subject: `Sale ${reference}: vehicle delivered`, text: `${hello}Our team handed over the vehicle of sale ${reference} to the customer.\n\n${link}` },
     }[kind];
   }
+  if (locale === "zh") {
+    const hello = `${person.fullName}，您好：\n\n`;
+    const step = details.status ? STEPS.zh[details.status] : "";
+    const what = details.status === "INCIDENT" && details.incidentType ? `异常：${INCIDENTS.zh[details.incidentType]}` : step;
+    const date = details.estimate
+      ? details.status === "DELIVERY_SCHEDULED"
+        ? `\n交车预约：${messageDateTime(details.estimate, locale)}。`
+        : `\n预计交付（仅为预计，并非承诺）：${messageDateTime(details.estimate, locale)}。`
+      : "";
+    const note = details.note ? `\n\n${details.note}` : "";
+    return {
+      openedCustomer: { subject: `订单 ${reference}：正在准备交付`, text: `${hello}我们的团队正在准备您的订单 ${reference} 的交付。每一步都会通知您。\n\n${link}` },
+      openedSeller: {
+        subject: `销售 ${reference}：请确认车辆可提取`,
+        text: `${hello}订单 ${reference} 的付款已确认，我们的团队正在准备提车。请确认车辆可以提取，并说明提车地点和联系人。\n\n${link}`,
+      },
+      updated: { subject: `订单 ${reference}：${what}`, text: `${hello}您的订单 ${reference} 的交付进展：${what}。${date}${note}\n\n${link}` },
+      deliveredCustomer: { subject: `订单 ${reference}：车辆已交付`, text: `${hello}您的订单 ${reference} 的交车已登记。详情和凭证见您的订单页面。\n\n${link}` },
+      deliveredSeller: { subject: `销售 ${reference}：车辆已交付`, text: `${hello}我们的团队已将销售 ${reference} 的车辆交给客户。\n\n${link}` },
+    }[kind];
+  }
   const bonjour = `Bonjour ${person.fullName},\n\n`;
   const step = details.status ? STEPS.fr[details.status] : "";
   const what = details.status === "INCIDENT" && details.incidentType ? `incident : ${INCIDENTS.fr[details.incidentType]}` : step;
   const date = details.estimate
     ? details.status === "DELIVERY_SCHEDULED"
-      ? `\nRendez-vous de livraison : ${dateText(details.estimate, locale)}.`
-      : `\nLivraison estimée (une estimation, pas un engagement) : ${dateText(details.estimate, locale)}.`
+      ? `\nRendez-vous de livraison : ${messageDateTime(details.estimate, locale)}.`
+      : `\nLivraison estimée (une estimation, pas un engagement) : ${messageDateTime(details.estimate, locale)}.`
     : "";
   const note = details.note ? `\n\n${details.note}` : "";
   return {

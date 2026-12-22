@@ -19,6 +19,19 @@ export function payoutMessage(kind: "executed" | "failed", person: { fullName: s
       },
     }[kind];
   }
+  if (person.locale === "zh") {
+    const hello = `${person.fullName}，您好：\n\n`;
+    return {
+      executed: {
+        subject: `结算单 ${details.reference}：已转账`,
+        text: `${hello}我们的团队已完成结算单 ${details.reference} 的转账。转账编号和凭证见您的对账单。\n\n${details.link}`,
+      },
+      failed: {
+        subject: `结算单 ${details.reference}：转账失败`,
+        text: `${hello}结算单 ${details.reference} 的转账失败。其中的款项仍应付给您，将列入新的结算单。\n\n${details.link}`,
+      },
+    }[kind];
+  }
   const bonjour = `Bonjour ${person.fullName},\n\n`;
   return {
     executed: {

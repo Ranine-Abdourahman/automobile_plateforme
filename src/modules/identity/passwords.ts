@@ -202,6 +202,20 @@ export function recoveryMessage(link: string, locale: AccountLocale): { subject:
       ].join("\n"),
     };
   }
+  if (locale === "zh") {
+    return {
+      subject: "重置您的密码",
+      text: [
+        "您好：",
+        "",
+        "有人为您的账户申请了重置密码。",
+        `此链接 ${PASSWORD_RESET_LINK_MINUTES} 分钟内有效，且只能使用一次：`,
+        link,
+        "",
+        "如果不是您本人操作，请忽略此邮件：您的密码不会改变。",
+      ].join("\n"),
+    };
+  }
   return {
     subject: "Réinitialisation de votre mot de passe",
     text: [

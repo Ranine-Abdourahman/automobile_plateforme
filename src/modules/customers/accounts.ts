@@ -1,6 +1,7 @@
 import { recordAudit } from "@/core/audit/audit-log";
 import { getEnv } from "@/core/config/env";
 import { getDb } from "@/core/db/client";
+import { isLanguage } from "@/core/i18n/language";
 import { readConstraintViolation } from "@/core/db/constraint-violation";
 import { type DbTransaction, withTransaction } from "@/core/db/transaction";
 import {
@@ -105,7 +106,7 @@ export async function signUpCustomer(
   return withTransaction(async (tx) => {
     const account = await createCustomerAccount(
       tx,
-      { email: input.email, fullName: input.fullName, password: input.password, phone, locale: input.locale === "en" ? "en" : input.locale === "fr" ? "fr" : null },
+      { email: input.email, fullName: input.fullName, password: input.password, phone, locale: isLanguage(input.locale) ? input.locale : null },
       now,
     );
     await issueCode(tx, { id: account.userId, email: account.email }, settings, now);

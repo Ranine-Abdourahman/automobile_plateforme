@@ -12,7 +12,7 @@ import { hashPassword } from "@/core/security/password-hash";
 import type { PrismaClient, VehicleIdentifierType } from "@/generated/prisma/client";
 import { installLaunchReferential } from "@/modules/catalog";
 
-type Labels = { fr: string; en: string };
+type Labels = { fr: string; en: string; zh: string };
 /** A value of the demo vehicle for one attribute: a number, a text, or the code of an option. */
 type DemoValue = number | string;
 
@@ -28,42 +28,42 @@ type CategorySeed = {
 const CATEGORIES: CategorySeed[] = [
   {
     code: "car-suv",
-    labels: { fr: "Voiture et SUV", en: "Car and SUV" },
+    labels: { fr: "Voiture et SUV", en: "Car and SUV", zh: "轿车和 SUV" },
     identifierType: "VIN",
     attributes: { body_type: "suv", mileage_km: 84_500, seats: 5, doors: 5, fuel_type: "diesel", transmission: "automatic" },
     vehicle: { identifier: "VF1TEST0000000001", brand: "Marque Démo", modelName: "SUV Démo", modelYear: 2021, priceDjf: 3_200_000n },
   },
   {
     code: "pickup-van",
-    labels: { fr: "Pick-up et utilitaire", en: "Pickup and van" },
+    labels: { fr: "Pick-up et utilitaire", en: "Pickup and van", zh: "皮卡和厢式货车" },
     identifierType: "VIN",
     attributes: { payload_kg: 1_000, cargo_dimensions: "1,5 m x 1,5 m", cab_type: "double", fuel_type: "diesel", transmission: "manual" },
     vehicle: { identifier: "VF1TEST0000000002", brand: "Marque Démo", modelName: "Pick-up Démo", modelYear: 2019, priceDjf: 2_600_000n },
   },
   {
     code: "truck",
-    labels: { fr: "Camion", en: "Truck" },
+    labels: { fr: "Camion", en: "Truck", zh: "卡车" },
     identifierType: "VIN",
     attributes: { gross_weight_kg: 19_000, axles: 2, payload_kg: 11_000, body_type: "tipper", fuel_type: "diesel" },
     vehicle: { identifier: "VF1TEST0000000003", brand: "Marque Démo", modelName: "Camion Démo", modelYear: 2017, priceDjf: 7_500_000n },
   },
   {
     code: "bus-minibus",
-    labels: { fr: "Bus et minibus", en: "Bus and minibus" },
+    labels: { fr: "Bus et minibus", en: "Bus and minibus", zh: "客车和小巴" },
     identifierType: "VIN",
     attributes: { seats: 30, seating_layout: "2 + 2", equipment: "Climatisation", fuel_type: "diesel" },
     vehicle: { identifier: "VF1TEST0000000004", brand: "Marque Démo", modelName: "Minibus Démo", modelYear: 2018, priceDjf: 6_100_000n },
   },
   {
     code: "motorcycle",
-    labels: { fr: "Moto", en: "Motorcycle" },
+    labels: { fr: "Moto", en: "Motorcycle", zh: "摩托车" },
     identifierType: "VIN",
     attributes: { engine_cc: 150, motorcycle_type: "scooter", mileage_km: 12_000 },
     vehicle: { identifier: "VF1TEST0000000005", brand: "Marque Démo", modelName: "Scooter Démo", modelYear: 2023, priceDjf: 280_000n },
   },
   {
     code: "machinery",
-    labels: { fr: "Engin", en: "Machinery" },
+    labels: { fr: "Engin", en: "Machinery", zh: "工程机械" },
     identifierType: "SERIAL_NUMBER",
     attributes: { machine_type: "excavator", operating_hours: 4_200, capacity: "Godet de 1 m3" },
     vehicle: { identifier: "SERIE-DEMO-0001", brand: "Marque Démo", modelName: "Pelle Démo", modelYear: 2015, priceDjf: 9_800_000n },

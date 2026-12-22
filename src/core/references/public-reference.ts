@@ -2,8 +2,10 @@ import { randomInt } from "node:crypto";
 
 /**
  * Public references shown to customers, sellers and administrators, e.g.
- * `CMD-7K3M9Q2X`. They are random, so they reveal neither volumes nor order;
+ * `VEH-7K3M9Q2X`. They are random, so they reveal neither volumes nor order;
  * uniqueness is guaranteed by a unique index, and a collision is simply retried.
+ * Orders have their own numbers since 22 December 2026 (`order-number.ts`); `CMD`
+ * is the prefix of those created before.
  */
 export const REFERENCE_PREFIXES = {
   vehicle: "VEH",

@@ -52,6 +52,20 @@ describe("the PDF of a document (lot 20)", () => {
     expect(again.equals(long)).toBe(true);
   });
 
+  it("draws Chinese with its own font, embedded, and gives the same bytes again", async () => {
+    const chinese: DocumentContent = { ...content(3, "本文件为虚构示例，不是发票。".repeat(40)), title: "订单确认", parties: [{ title: "客户", lines: ["王小明", "Zoë Ðéjà-vu"] }] };
+    const first = await renderDocument(chinese, { reference: "DOC-FICTIF01", version: 1 });
+    const again = await renderDocument(chinese, { reference: "DOC-FICTIF01", version: 1 });
+
+    expect(first.toString("latin1")).toMatch(/NotoSansSC/);
+    expect(first.toString("latin1")).not.toMatch(/\/BaseFont \/Helvetica/);
+    // Only the characters used are embedded: the whole font weighs 10 MB.
+    expect(first.length).toBeLessThan(500_000);
+    expect(again.equals(first)).toBe(true);
+    // A document without Chinese keeps the standard fonts, embedded nowhere.
+    expect((await renderDocument(content(3), { reference: "DOC-FICTIF01", version: 1 })).toString("latin1")).not.toMatch(/NotoSansSC/);
+  });
+
   it("changes the file when the version or the reference changes, and only then", async () => {
     const first = await renderDocument(content(3), { reference: "DOC-FICTIF01", version: 1 });
     const second = await renderDocument(content(3), { reference: "DOC-FICTIF01", version: 2 });

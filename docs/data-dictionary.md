@@ -38,22 +38,29 @@ base le garantit par une clé étrangère sur deux colonnes : un frais a la devi
 paiement celle de sa commande, un remboursement celle de son paiement.
 
 **Références publiques.** `reference` est le numéro montré aux utilisateurs, par exemple
-`CMD-7K3M9Q2X` : trois lettres, un tiret, huit à douze chiffres ou majuscules. Il est tiré au
+`PAI-7K3M9Q2X` : trois lettres, un tiret, huit à douze chiffres ou majuscules. Il est tiré au
 hasard par `src/core/references/public-reference.ts` et unique dans sa table.
 
 | Préfixe | Objet |
 |---------|-------|
 | `VEH` | Véhicule |
 | `DEV` | Devis |
-| `CMD` | Commande |
+| `CMD` | Commande créée avant le 22 décembre 2026 |
 | `PAI` | Paiement |
 | `RMB` | Remboursement |
 | `REV` | Reversement |
 | `REC` | Réclamation |
 | `DOC` | Document |
 
+**Numéro de commande.** Depuis le 22 décembre 2026, la référence d'une commande est un numéro qui
+suit, par exemple `DJ00001TO` : pays où se trouve le véhicule (code ISO, `DJ` s'il n'est pas
+renseigné), compteur commun à toute la plateforme sur au moins cinq chiffres, deux premières lettres
+de la marque (`X` pour une lettre manquante). Les commandes plus anciennes gardent leur `CMD-…`.
+Le numéro laisse deviner combien de commandes ont été passées ; il ne donne accès à rien.
+
 **Libellés traduisibles.** `labels` est un objet JSON de traductions, par exemple
-`{"fr": "Camion", "en": "Truck"}`. La liste des langues n'est pas figée dans le schéma (BD-11).
+`{"fr": "Camion", "en": "Truck", "zh": "卡车"}`. Un libellé absent en chinois s'affiche en anglais, sinon en
+français. La liste des langues n'est pas figée dans le schéma (BD-11).
 
 **Adresses e-mail.** Elles sont stockées sans espace autour et en minuscules. L'unicité ignore
 donc la casse.
@@ -147,7 +154,7 @@ n’est livrée par les migrations.
 |---------|------|------|
 | `code` | `text` | Code technique unique (`payment_methods_code_key`). |
 | `labels` | `jsonb` | Libellés traduisibles. |
-| `instructions` | `jsonb?` | Ce que le client doit faire pour payer, par langue (numéro marchand…). Absent : l’équipe le communique (lot 15). |
+| `instructions` | `jsonb?` | Ce que le client doit faire pour payer, par langue (numéro marchand…) ; français et anglais ensemble, chinois facultatif. Absent : l’équipe le communique (lot 15). |
 | `is_active` | `boolean` | Moyen proposé. |
 
 Règles : `payment_methods_code_format_check` ; `payment_methods_labels_check` ;
@@ -188,7 +195,7 @@ les sessions arrivent au lot 04.
 | `status` | `user_status` | Compte actif ou désactivé. |
 | `full_name` | `text` | Nom affiché. |
 | `phone` | `text?` | Téléphone au format international. |
-| `locale` | `text?` | Langue préférée : `fr` ou `en` (règle `users_locale_check`, lot 05). Vide tant que la personne n'a rien choisi ; renseignée à la connexion et par le sélecteur de langue. Sert à la langue des e-mails. |
+| `locale` | `text?` | Langue préférée : `fr`, `en` ou `zh` (chinois simplifié, 22 décembre 2026) (règle `users_locale_check`, lot 05). Vide tant que la personne n'a rien choisi ; renseignée à la connexion et par le sélecteur de langue. Sert à la langue des e-mails. |
 | `email_verified_at` | `timestamptz?` | Instant de vérification de l'adresse. Absent : adresse non vérifiée. |
 | `seller_company_id` | `uuid?` | Société du vendeur → `seller_companies`. Renseigné pour un vendeur, et pour lui seul. |
 
@@ -698,7 +705,7 @@ de l'achat : une modification ultérieure du catalogue ou d'un profil ne les att
 
 | Colonne | Type | Sens |
 |---------|------|------|
-| `reference` | `text` | Référence publique `CMD-…`. Unique. |
+| `reference` | `text` | Numéro de commande `DJ00001TO`, ou `CMD-…` avant le 22 décembre 2026. Unique. |
 | `customer_id` | `uuid` | Client → `customer_profiles`. |
 | `vehicle_id` | `uuid` | Véhicule vendu → `vehicles`. Une commande porte sur une seule unité (BD-09). |
 | `seller_company_id` | `uuid` | Vendeur au moment de la vente → `seller_companies`. |
@@ -735,10 +742,22 @@ devis sont figés dès l'achat, même absents) ; `orders_no_delete` ; `orders_st
 d'une commande suivent l'ordre de COM-07 ; `DELIVERED` et `CANCELLED` sont finaux, lot 14 ; depuis
 le lot 19, une commande payée s'annule jusqu'à la remise, en livraison comprise) ;
 `orders_amounts_check` ; `orders_snapshots_check` ; `orders_reference_key` ;
-`orders_reference_format_check` ; `orders_quote_version_id_key` ; `orders_idempotency_key_key` ;
+`orders_reference_format_check` ; `orders_running_number_key` (deux commandes n'ont jamais le même
+numéro qui suit, même avec un pays ou une marque différents) ; `orders_quote_version_id_key` ; `orders_idempotency_key_key` ;
 `orders_id_currency_code_key`, `orders_id_seller_company_id_currency_code_key` et
 `orders_id_customer_id_key` (servent aux clés étrangères des paiements, des écritures et des
 réclamations).
+
+### `order_number_counters` — compteur des commandes
+
+Une seule ligne, `orders` : le dernier numéro attribué. Elle est créée par la première commande et
+verrouillée jusqu'à la fin de la transaction qui crée la commande : deux commandes simultanées se
+suivent, et une commande refusée ne laisse pas de trou. Migration `20261222090000_order_numbers`.
+
+| Colonne | Type | Sens |
+|---------|------|------|
+| `id` | `text` | Toujours `orders` (`order_number_counters_single_check`). |
+| `last_number` | `integer` | Dernier numéro attribué, à partir de 1 (`order_number_counters_positive_check`). |
 
 ### `order_fees` — frais d'une commande
 
@@ -1134,7 +1153,7 @@ client ou le vendeur de la commande, de la commande payée ou du devis ; le vend
 remboursement ou d'un reversement ; seul un relevé vendeur peut couvrir une période) ;
 `documents_statement_recipient_check` (un relevé vendeur va à un vendeur) ;
 `documents_reference_key` ; `documents_reference_format_check` ;
-`documents_file_id_key` ; `documents_permanent` ; lot 20 : `documents_locale_check` (`fr` ou
+`documents_file_id_key` ; `documents_permanent` ; lot 20 : `documents_locale_check` (`fr`, `zh` ou
 `en`) ; `documents_version_check` (à partir de 1) ; `documents_content_check` (un objet) ;
 `documents_one_per_source` (un seul document par type, destinataire, opération et version :
 l'opération est la version de devis, le paiement, le remboursement, le reversement ou, à défaut, la

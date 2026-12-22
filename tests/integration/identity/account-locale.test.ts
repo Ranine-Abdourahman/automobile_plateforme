@@ -7,7 +7,7 @@ import { PASSWORD, givePassword, recordingMail } from "./helpers";
 const db = getDb();
 const IP = "203.0.113.20";
 
-async function customerWithPassword(locale?: "fr" | "en") {
+async function customerWithPassword(locale?: "fr" | "en" | "zh") {
   const customer = await createCustomer();
   if (locale) await db.user.update({ where: { id: customer.id }, data: { locale } });
   await givePassword(customer.user);
@@ -91,6 +91,14 @@ describe("recovery e-mail", () => {
 
     expect(message?.subject).toBe("Reset your password");
     expect(message?.text).toContain("works only once");
+  });
+
+  it("is in Chinese for an account that chose Chinese", async () => {
+    const customer = await customerWithPassword("zh");
+
+    const message = await send(customer.user.email);
+
+    expect(message?.subject).toBe("重置您的密码");
   });
 
   it("is in French otherwise", async () => {

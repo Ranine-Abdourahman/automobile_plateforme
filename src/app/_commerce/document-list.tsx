@@ -3,6 +3,7 @@ import { type Dictionary, type Locale, fill } from "@/app/_i18n/locale";
 import { ActionButton } from "@/app/_ui/action-button";
 import { Icon } from "@/app/_ui/icons";
 import { Badge } from "@/app/_ui/vehicle-card";
+import { languageOf } from "@/core/i18n/language";
 import { formatDateTime } from "@/core/time/display-time";
 import type { DocumentListItem } from "@/modules/documents";
 
@@ -58,7 +59,7 @@ export function DocumentList({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-soft">
             {about(document) && <span className="font-mono text-xs">{about(document)}</span>}
             <span>{fill(words.issuedOn, { date: formatDateTime(document.issuedAt, locale) })}</span>
-            {team && <span>{words.languages[document.locale === "en" ? "en" : "fr"]}</span>}
+            {team && <span>{words.languages[languageOf(document.locale)]}</span>}
           </div>
           <a href={`/api/files/${document.fileId}`} target="_blank" rel="noopener" className="text-link self-start font-semibold">
             {words.download}

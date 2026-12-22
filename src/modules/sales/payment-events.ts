@@ -34,6 +34,19 @@ export function paymentMessage(
       },
     }[kind];
   }
+  if (person.locale === "zh") {
+    const hello = `${person.fullName}，您好：\n\n`;
+    return {
+      confirmed: {
+        subject: `订单 ${details.orderReference}：付款已到账`,
+        text: `${hello}我们的团队已核对并确认您的付款：您的订单 ${details.orderReference} 已确认。\n\n${details.link}`,
+      },
+      rejected: {
+        subject: `订单 ${details.orderReference}：未找到该笔付款`,
+        text: `${hello}我们的团队未能确认您为订单 ${details.orderReference} 申报的付款。\n\n原因：${details.reason ?? ""}\n\n您可以在订单页面重新申报：\n${details.link}`,
+      },
+    }[kind];
+  }
   const bonjour = `Bonjour ${person.fullName},\n\n`;
   return {
     confirmed: {

@@ -86,6 +86,7 @@ export function activityValue(report: Report, key: FigureKey): number {
 
 /** "Label : value" in French (with a non-breaking space), "Label: value" in English. */
 export function pair(label: string, value: string, locale: ReportLocale): string {
+  if (locale === "zh") return `${label}：${value}`;
   return locale === "fr" ? `${label}${String.fromCharCode(0xa0)}: ${value}` : `${label}: ${value}`;
 }
 

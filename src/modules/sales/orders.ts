@@ -4,12 +4,13 @@ import { readConstraintViolation } from "@/core/db/constraint-violation";
 import { type DbTransaction, withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ConflictError, NotFoundError, ValidationError } from "@/core/errors/app-error";
 import { enqueueEvent } from "@/core/events/outbox";
-import { PUBLIC_REFERENCE_PATTERN, generatePublicReference } from "@/core/references/public-reference";
+import { isOrderReference } from "@/core/references/order-number";
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { findPublicVehicle } from "@/modules/catalog";
 import { assertCustomer, assertVerifiedCustomer, isQuoteExpired, quoteTotals } from "@/modules/customers";
 import { type Principal, assertAdministrator, assertCan } from "@/modules/identity";
 import { ORDER_EVENTS } from "./events";
+import { nextOrderNumber } from "./order-numbers";
 import { lockWaitingOrder } from "./payments";
 import { requireOrderHoldHours } from "./sales-settings";
 
@@ -44,7 +45,7 @@ const UNAVAILABLE = "Ce véhicule n’est plus disponible : il vient d’être r
 const PAYMENT_IN_PROGRESS = ["PENDING", "CONFIRMED"] as const;
 
 function validReference(reference: string): void {
-  if (!PUBLIC_REFERENCE_PATTERN.test(reference)) throw new NotFoundError();
+  if (!isOrderReference(reference)) throw new NotFoundError();
 }
 
 /** The live order of a quote version, if it was already accepted (a double click, a repeated request). */
@@ -173,7 +174,7 @@ async function placeOrder(tx: DbTransaction, customerId: string, versionId: stri
   const reservation = await tx.reservation.create({ data: { vehicleId: vehicle.id, customerId, expiresAt, createdAt: now }, select: { id: true } });
   const order = await tx.order.create({
     data: {
-      reference: generatePublicReference("order"),
+      reference: await nextOrderNumber(tx, { countryCode: revision.locationCountryCode, brand: revision.brand }),
       customerId,
       vehicleId: vehicle.id,
       sellerCompanyId: vehicle.sellerCompanyId,

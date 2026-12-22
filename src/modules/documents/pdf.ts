@@ -1,3 +1,4 @@
+import path from "node:path";
 import PDFDocument from "pdfkit";
 
 /**
@@ -87,9 +88,39 @@ export function printable(text: string): string {
     .join("");
 }
 
+/**
+ * The fonts of a document. The standard ones are in every PDF reader and weigh
+ * nothing, but have no Chinese character. A document that holds one, in its
+ * words or in a name, is drawn whole in Noto Sans SC (simplified Chinese and
+ * Latin letters, SIL Open Font License); only the characters used are embedded.
+ */
+type Fonts = { regular: string; bold: string; oblique: string; show: (text: string) => string };
+
+const STANDARD_FONTS: Fonts = { regular: "Helvetica", bold: "Helvetica-Bold", oblique: "Helvetica-Oblique", show: printable };
+
+/** Also listed in `outputFileTracingIncludes` (next.config.ts): a hosted function carries only the files it is told to. */
+const chineseFont = (file: string) => path.join(process.cwd(), "node_modules", "@expo-google-fonts", "noto-sans-sc", file);
+const CHINESE_REGULAR = chineseFont("400Regular/NotoSansSC_400Regular.ttf");
+const CHINESE_FONTS: Fonts = {
+  regular: CHINESE_REGULAR,
+  bold: chineseFont("700Bold/NotoSansSC_700Bold.ttf"),
+  // Chinese has no italic.
+  oblique: CHINESE_REGULAR,
+  show: (text) => text.normalize("NFC").replace(NARROW_SPACES, NBSP).replace(/\r\n?/g, "\n"),
+};
+
+/** Chinese characters, and the punctuation and full-width signs written with them. */
+const CHINESE = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
+
+function fontsFor(content: DocumentContent): Fonts {
+  return CHINESE.test(JSON.stringify(content)) ? CHINESE_FONTS : STANDARD_FONTS;
+}
+
 /** Renders a document to a PDF file, A4, on as many pages as it needs. Same content, same bytes. */
 export function renderDocument(content: DocumentContent, stamp: DocumentStamp): Promise<Buffer> {
   const { reference, version } = stamp;
+  const fonts = fontsFor(content);
+  const { show } = fonts;
   // A report (lot 22) has no version: it is made again from the data, never reissued.
   const stamped = version === undefined ? reference : `${reference} · ${content.labels.version} ${version}`;
   const issuedAt = new Date(content.issuedAtIso);
@@ -98,7 +129,7 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
     margins: { top: MARGIN + HEADER, bottom: MARGIN + FOOTER, left: MARGIN, right: MARGIN },
     bufferPages: true,
     autoFirstPage: false,
-    info: { Title: printable(`${content.title} ${reference}`), Author: printable(content.brand), Creator: printable(content.brand), CreationDate: issuedAt, ModDate: issuedAt },
+    info: { Title: show(`${content.title} ${reference}`), Author: show(content.brand), Creator: show(content.brand), CreationDate: issuedAt, ModDate: issuedAt },
   });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -117,8 +148,8 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
   doc.on("pageAdded", () => {
     // The brand band of every page: the name, a blue rule and an orange mark.
     doc.save();
-    doc.font("Helvetica-Bold").fontSize(13).fillColor(NAVY).text(printable(content.brand), left, MARGIN, { width: width() * 0.6, lineBreak: false, ellipsis: true });
-    doc.font("Helvetica").fontSize(9).fillColor(GREY).text(printable(reference), left, MARGIN + 3, { width: width(), align: "right", lineBreak: false });
+    doc.font(fonts.bold).fontSize(13).fillColor(NAVY).text(show(content.brand), left, MARGIN, { width: width() * 0.6, lineBreak: false, ellipsis: true });
+    doc.font(fonts.regular).fontSize(9).fillColor(GREY).text(show(reference), left, MARGIN + 3, { width: width(), align: "right", lineBreak: false });
     doc.rect(left, MARGIN + 22, width(), 2).fill(BLUE);
     doc.rect(left, MARGIN + 22, 40, 2).fill(ORANGE);
     doc.restore();
@@ -135,25 +166,25 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
   const heading = (text: string) => {
     room(40);
     doc.moveDown(0.8);
-    doc.font("Helvetica-Bold").fontSize(11).fillColor(NAVY).text(printable(text), left, doc.y, { width: width() });
+    doc.font(fonts.bold).fontSize(11).fillColor(NAVY).text(show(text), left, doc.y, { width: width() });
     doc.moveDown(0.3);
   };
 
   // Title and the lines that identify the operation.
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(NAVY).text(printable(content.title), left, doc.y, { width: width() });
+  doc.font(fonts.bold).fontSize(20).fillColor(NAVY).text(show(content.title), left, doc.y, { width: width() });
   doc.moveDown(0.4);
   const meta: [string, string][] = [...content.meta, [content.labels.reference, stamped]];
   for (const [label, value] of meta) {
     const y = doc.y;
-    doc.font("Helvetica").fontSize(9.5).fillColor(GREY);
-    const labelHeight = doc.heightOfString(printable(label), { width: 150 });
-    doc.font("Helvetica-Bold").fontSize(9.5);
-    const valueHeight = doc.heightOfString(printable(value), { width: width() - 160 });
+    doc.font(fonts.regular).fontSize(9.5).fillColor(GREY);
+    const labelHeight = doc.heightOfString(show(label), { width: 150 });
+    doc.font(fonts.bold).fontSize(9.5);
+    const valueHeight = doc.heightOfString(show(value), { width: width() - 160 });
     room(Math.max(labelHeight, valueHeight) + 2);
     const top = doc.y === y ? y : doc.y;
     // The band of a new page changes the font: it is set again for each line.
-    doc.font("Helvetica").fontSize(9.5).fillColor(GREY).text(printable(label), left, top, { width: 150 });
-    doc.font("Helvetica-Bold").fillColor(NAVY).text(printable(value), left + 160, top, { width: width() - 160 });
+    doc.font(fonts.regular).fontSize(9.5).fillColor(GREY).text(show(label), left, top, { width: 150 });
+    doc.font(fonts.bold).fillColor(NAVY).text(show(value), left + 160, top, { width: width() - 160 });
     doc.y = top + Math.max(labelHeight, valueHeight) + 2;
   }
 
@@ -165,10 +196,10 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
     const inner = boxWidth - 20;
     doc.fontSize(9.5);
     const heights = content.parties.map((party) => {
-      doc.font("Helvetica-Bold");
-      let height = doc.heightOfString(printable(party.title), { width: inner }) + 4;
-      doc.font("Helvetica");
-      for (const line of party.lines) height += doc.heightOfString(printable(line), { width: inner });
+      doc.font(fonts.bold);
+      let height = doc.heightOfString(show(party.title), { width: inner }) + 4;
+      doc.font(fonts.regular);
+      for (const line of party.lines) height += doc.heightOfString(show(line), { width: inner });
       return height + 20;
     });
     const boxHeight = Math.max(...heights);
@@ -177,10 +208,10 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
     content.parties.forEach((party, index) => {
       const x = left + index * (boxWidth + gap);
       doc.save().rect(x, top, boxWidth, boxHeight).fill(SOFT).restore();
-      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(NAVY).text(printable(party.title), x + 10, top + 10, { width: inner });
+      doc.font(fonts.bold).fontSize(9.5).fillColor(NAVY).text(show(party.title), x + 10, top + 10, { width: inner });
       doc.moveDown(0.2);
-      doc.font("Helvetica").fillColor(NAVY);
-      for (const line of party.lines) doc.text(printable(line), x + 10, doc.y, { width: inner });
+      doc.font(fonts.regular).fillColor(NAVY);
+      for (const line of party.lines) doc.text(show(line), x + 10, doc.y, { width: inner });
     });
     doc.x = left;
     doc.y = top + boxHeight;
@@ -189,19 +220,19 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
   for (const block of content.blocks) {
     heading(block.title);
     if (block.kind === "text") {
-      flowing = { font: "Helvetica", size: 9.5, color: NAVY };
+      flowing = { font: fonts.regular, size: 9.5, color: NAVY };
       doc.font(flowing.font).fontSize(flowing.size).fillColor(flowing.color);
       // Flowing text: a long text continues on the next page, under the band, in its own style.
-      doc.text(printable(block.text), left, doc.y, { width: width() });
+      doc.text(show(block.text), left, doc.y, { width: width() });
       flowing = null;
     } else if (block.kind === "rows") {
       for (const [label, value] of block.rows) {
-        doc.fontSize(9.5).font("Helvetica");
-        const height = Math.max(doc.heightOfString(printable(label), { width: 170 }), doc.font("Helvetica-Bold").heightOfString(printable(value), { width: width() - 180 })) + 4;
+        doc.fontSize(9.5).font(fonts.regular);
+        const height = Math.max(doc.heightOfString(show(label), { width: 170 }), doc.font(fonts.bold).heightOfString(show(value), { width: width() - 180 })) + 4;
         room(height);
         const top = doc.y;
-        doc.font("Helvetica").fontSize(9.5).fillColor(GREY).text(printable(label), left, top, { width: 170 });
-        doc.font("Helvetica-Bold").fillColor(NAVY).text(printable(value), left + 180, top, { width: width() - 180 });
+        doc.font(fonts.regular).fontSize(9.5).fillColor(GREY).text(show(label), left, top, { width: 170 });
+        doc.font(fonts.bold).fillColor(NAVY).text(show(value), left + 180, top, { width: width() - 180 });
         doc.y = top + height;
       }
     } else {
@@ -209,15 +240,15 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
       const widths = block.columns.map((column) => (column.width / total) * width());
       const cell = 5;
       const drawRow = (cells: string[], bold: boolean, fill?: string) => {
-        doc.fontSize(9).font(bold ? "Helvetica-Bold" : "Helvetica");
-        const height = Math.max(...cells.map((text, index) => doc.heightOfString(printable(text), { width: (widths[index] ?? 0) - 2 * cell }))) + 2 * cell;
+        doc.fontSize(9).font(bold ? fonts.bold : fonts.regular);
+        const height = Math.max(...cells.map((text, index) => doc.heightOfString(show(text), { width: (widths[index] ?? 0) - 2 * cell }))) + 2 * cell;
         return { height, draw: (top: number) => {
-          doc.fontSize(9).font(bold ? "Helvetica-Bold" : "Helvetica");
+          doc.fontSize(9).font(bold ? fonts.bold : fonts.regular);
           if (fill) doc.save().rect(left, top, width(), height).fill(fill).restore();
           let x = left;
           cells.forEach((text, index) => {
             const columnWidth = widths[index] ?? 0;
-            doc.fillColor(NAVY).text(printable(text), x + cell, top + cell, { width: columnWidth - 2 * cell, align: block.columns[index]?.align ?? "left" });
+            doc.fillColor(NAVY).text(show(text), x + cell, top + cell, { width: columnWidth - 2 * cell, align: block.columns[index]?.align ?? "left" });
             x += columnWidth;
           });
           doc.save().moveTo(left, top + height).lineTo(left + width(), top + height).lineWidth(0.5).strokeColor("#C9D6E2").stroke().restore();
@@ -228,8 +259,8 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
       const header = drawRow(block.columns.map((column) => column.label), true, SOFT);
       const drawHeader = () => header.draw(doc.y);
       const totals = (block.totals ?? []).map(([label, value]) => {
-        doc.fontSize(10).font("Helvetica-Bold");
-        return { label, value, height: Math.max(doc.heightOfString(printable(label), { width: width() / 4 + 20 }), doc.heightOfString(printable(value), { width: width() / 4 })) + 8 };
+        doc.fontSize(10).font(fonts.bold);
+        return { label, value, height: Math.max(doc.heightOfString(show(label), { width: width() / 4 + 20 }), doc.heightOfString(show(value), { width: width() / 4 })) + 8 };
       });
       const totalsHeight = totals.reduce((sum, total) => sum + total.height, 0);
       room(header.height * 2);
@@ -247,10 +278,10 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
       });
       for (const { label, value, height } of totals) {
         room(height);
-        doc.fontSize(10).font("Helvetica-Bold");
+        doc.fontSize(10).font(fonts.bold);
         const top = doc.y + 4;
-        doc.fillColor(NAVY).text(printable(label), left + width() / 2, top, { width: width() / 4 + 20 });
-        doc.text(printable(value), left + (width() * 3) / 4, top, { width: width() / 4, align: "right" });
+        doc.fillColor(NAVY).text(show(label), left + width() / 2, top, { width: width() / 4 + 20 });
+        doc.text(show(value), left + (width() * 3) / 4, top, { width: width() / 4, align: "right" });
         doc.x = left;
         doc.y = top + height;
       }
@@ -259,9 +290,9 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
 
   // The notice, apart.
   doc.moveDown(1);
-  doc.font("Helvetica-Oblique").fontSize(9);
-  room(doc.heightOfString(printable(content.notice), { width: width() }) + 10);
-  doc.font("Helvetica-Oblique").fontSize(9).fillColor(GREY).text(printable(content.notice), left, doc.y, { width: width() });
+  doc.font(fonts.oblique).fontSize(9);
+  room(doc.heightOfString(show(content.notice), { width: width() }) + 10);
+  doc.font(fonts.oblique).fontSize(9).fillColor(GREY).text(show(content.notice), left, doc.y, { width: width() });
 
   // The foot of every page: reference, version and page number.
   const range = doc.bufferedPageRange();
@@ -270,7 +301,7 @@ export function renderDocument(content: DocumentContent, stamp: DocumentStamp): 
     const margins = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
     const line = `${stamped} · ${content.labels.page} ${index - range.start + 1} ${content.labels.of} ${range.count}`;
-    doc.font("Helvetica").fontSize(8).fillColor(GREY).text(printable(line), left, doc.page.height - MARGIN - 12, { width: width(), align: "center", lineBreak: false });
+    doc.font(fonts.regular).fontSize(8).fillColor(GREY).text(show(line), left, doc.page.height - MARGIN - 12, { width: width(), align: "center", lineBreak: false });
     doc.page.margins.bottom = margins;
   }
   doc.end();

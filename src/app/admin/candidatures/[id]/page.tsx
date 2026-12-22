@@ -8,6 +8,7 @@ import { AccountShell, Panel } from "@/app/_ui/account-shell";
 import { Icon } from "@/app/_ui/icons";
 import { Badge } from "@/app/_ui/vehicle-card";
 import { NotFoundError } from "@/core/errors/app-error";
+import { languageOf } from "@/core/i18n/language";
 import { formatDateTime } from "@/core/time/display-time";
 import type { SellerApplicationStatus } from "@/generated/prisma/client";
 import { NOTE_CHANNELS, availableReviewActions, getApplicationReview, invitationActions, readOnboardingSettings } from "@/modules/admissions";
@@ -70,7 +71,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
             <dt className="font-semibold text-ink-soft">{words.receivedOn}</dt>
             <dd>{formatDateTime(application.createdAt, locale)}</dd>
             <dt className="font-semibold text-ink-soft">{words.language}</dt>
-            <dd>{words.languages[application.locale === "en" ? "en" : "fr"]}</dd>
+            <dd>{words.languages[languageOf(application.locale)]}</dd>
             {application.decidedAt && (
               <>
                 <dt className="font-semibold text-ink-soft">{words.decision}</dt>

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/core/db/client";
+import { withTransaction } from "@/core/db/transaction";
 import { BusinessRuleError, ConflictError, NotFoundError } from "@/core/errors/app-error";
 import { createCustomerRequest, getOwnRequest, sendQuoteVersion, updateCustomerProfile } from "@/modules/customers";
 import { acceptQuote, cancelOrder, expireOrderHolds, getCustomerDashboard, getOwnOrder, listOrders } from "@/modules/sales";
-import { createPaymentMethod, violation } from "../fixtures";
+import { nextOrderNumber } from "@/modules/sales/order-numbers";
+import { createCustomer, createPaymentMethod, createVehicle, orderData, violation } from "../fixtures";
 import { HOLD_HOURS, HOUR, admin, deliver, quoteInput, quoted, setUpSettings, verifiedCustomer } from "./helpers";
 
 const db = getDb();
@@ -122,6 +124,47 @@ describe("acceptance of a quote (lot 14, BD-05, COM-02, COM-09)", () => {
     const { customer, reference, versionId } = await quoted();
     await db.platformSetting.delete({ where: { key: "sales.order_hold_hours" } });
     await expect(acceptQuote(customer, { requestReference: reference, versionId })).rejects.toThrow(/BD-05/);
+  });
+});
+
+describe("order numbers (decision of 22 December 2026)", () => {
+  it("follow each other, with the country of the vehicle and its brand", async () => {
+    const [first, second] = [await quoted(), await quoted()];
+
+    const one = await acceptQuote(first.customer, { requestReference: first.reference, versionId: first.versionId });
+    const two = await acceptQuote(second.customer, { requestReference: second.reference, versionId: second.versionId });
+
+    expect([one.orderReference, two.orderReference]).toEqual(["DJ00001MA", "DJ00002MA"]);
+    expect((await getOwnOrder(first.customer, "DJ00001MA")).status).toBe("AWAITING_PAYMENT");
+  });
+
+  it("stay distinct and without a gap when orders arrive together", async () => {
+    const offers = [await quoted(), await quoted(), await quoted(), await quoted()];
+
+    const orders = await Promise.all(offers.map((offer) => acceptQuote(offer.customer, { requestReference: offer.reference, versionId: offer.versionId })));
+
+    expect(orders.map((order) => order.orderReference).sort()).toEqual(["DJ00001MA", "DJ00002MA", "DJ00003MA", "DJ00004MA"]);
+  });
+
+  it("give a number back when the order fails", async () => {
+    const take = (fail: boolean) =>
+      withTransaction(async (tx) => {
+        const number = await nextOrderNumber(tx, { countryCode: "CN", brand: "Toyota" });
+        if (fail) throw new BusinessRuleError("Test");
+        return number;
+      });
+
+    expect(await take(false)).toBe("CN00001TO");
+    await expect(take(true)).rejects.toBeInstanceOf(BusinessRuleError);
+    expect(await take(false)).toBe("CN00002TO");
+  });
+
+  it("leave the orders placed before with their reference, still readable", async () => {
+    const { customer } = await quoted();
+    const vehicle = await createVehicle();
+    const old = await db.order.create({ data: { ...orderData(vehicle, await createCustomer()), reference: "CMD-FICTIF01", customerId: customer.userId } });
+
+    expect((await getOwnOrder(customer, old.reference)).reference).toBe("CMD-FICTIF01");
   });
 });
 

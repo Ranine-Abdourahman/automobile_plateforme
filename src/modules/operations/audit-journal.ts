@@ -2,6 +2,7 @@ import { getDb } from "@/core/db/client";
 import type { Prisma } from "@/core/db/client";
 import { ValidationError } from "@/core/errors/app-error";
 import { XLSX_CONTENT_TYPE, type XlsxCell, writeXlsx } from "@/core/export/xlsx";
+import { languageOf } from "@/core/i18n/language";
 import { type Page, type Pagination, buildPage, toSkipTake } from "@/core/pagination/pagination";
 import { currentBrandName } from "@/core/settings/platform-identity";
 import { DISPLAY_TIME_ZONE, formatDateTime } from "@/core/time/display-time";
@@ -120,7 +121,7 @@ export async function exportAuditEntries(
   now: Date = new Date(),
 ): Promise<{ data: Buffer; contentType: string; fileName: string }> {
   assertAdministrator(principal);
-  const words = locale === "en" ? WORDS.en : WORDS.fr;
+  const words = WORDS[languageOf(locale)];
   const rows = await getDb().auditLog.findMany({
     where: whereOf(period, filters),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

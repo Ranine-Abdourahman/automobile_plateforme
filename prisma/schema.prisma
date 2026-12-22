@@ -1123,6 +1123,7 @@ model Reservation {
 /// here at purchase time: later changes to the catalogue or to a profile do not reach them.
 model Order {
   id                      String      @id @default(uuid(7)) @db.Uuid
+  /// Order number: country of the vehicle, running number, brand, e.g. DJ00001TO. CMD-7K3M9Q2X for the orders created before 22 December 2026.
   reference               String      @unique
   customerId              String      @map("customer_id") @db.Uuid
   vehicleId               String      @map("vehicle_id") @db.Uuid
@@ -1180,6 +1181,14 @@ model Order {
   @@index([vehicleId])
   @@index([status])
   @@map("orders")
+}
+
+/// The last order number given: one row, locked while an order is being created.
+model OrderNumberCounter {
+  id         String @id
+  lastNumber Int    @map("last_number")
+
+  @@map("order_number_counters")
 }
 
 /// A fee frozen on an order, in the currency of that order. Permanent.

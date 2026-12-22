@@ -76,8 +76,8 @@ export async function paymentMethodAction(code: string | null, _previous: FormSt
       await getPrincipal(),
       {
         code: code ?? text(formData, "code"),
-        labels: { fr: text(formData, "labelFr"), en: text(formData, "labelEn") },
-        instructions: { fr: text(formData, "instructionsFr"), en: text(formData, "instructionsEn") },
+        labels: { fr: text(formData, "labelFr"), en: text(formData, "labelEn"), zh: text(formData, "labelZh") },
+        instructions: { fr: text(formData, "instructionsFr"), en: text(formData, "instructionsEn"), zh: text(formData, "instructionsZh") },
         isActive: text(formData, "isActive") !== "no",
       },
       text(formData, "reason"),

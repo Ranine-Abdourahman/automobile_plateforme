@@ -3,7 +3,7 @@
  * at launch). The labels and the instructions (merchant number, steps) are
  * given by the operator; the code invents none.
  *
- *   pnpm payments:method <code> "<label fr>" "<label en>" [--instructions-fr "…"] [--instructions-en "…"] [--inactive]
+ *   pnpm payments:method <code> "<label fr>" "<label en>" [--label-zh "…"] [--instructions-fr "…"] [--instructions-en "…"] [--instructions-zh "…"] [--inactive]
  *   pnpm payments:method --show
  */
 export {};
@@ -30,13 +30,15 @@ async function main(): Promise<number> {
     }
     const [code, labelFr, labelEn] = args;
     if (!code || !labelFr || !labelEn || code.startsWith("--")) {
-      console.error('Usage : pnpm payments:method <code> "<libellé fr>" "<libellé en>" [--instructions-fr "…"] [--instructions-en "…"] [--inactive]');
+      console.error('Usage : pnpm payments:method <code> "<libellé fr>" "<libellé en>" [--label-zh "…"] [--instructions-fr "…"] [--instructions-en "…"] [--instructions-zh "…"] [--inactive]');
       return 1;
     }
     const fr = option(args, "--instructions-fr");
     const en = option(args, "--instructions-en");
-    const instructions = fr || en ? { ...(fr ? { fr } : {}), ...(en ? { en } : {}) } : null;
-    await setPaymentMethod({ code, labels: { fr: labelFr, en: labelEn }, instructions, isActive: !args.includes("--inactive") });
+    const zh = option(args, "--instructions-zh");
+    const labelZh = option(args, "--label-zh");
+    const instructions = fr || en || zh ? { ...(fr ? { fr } : {}), ...(en ? { en } : {}), ...(zh ? { zh } : {}) } : null;
+    await setPaymentMethod({ code, labels: { fr: labelFr, en: labelEn, ...(labelZh ? { zh: labelZh } : {}) }, instructions, isActive: !args.includes("--inactive") });
     console.log(`Moyen de paiement enregistré : ${code}${instructions ? " (avec instructions)" : " (sans instructions : notre équipe les communique au client)"}`);
     return 0;
   } catch (error) {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { TooManyRequestsError, ValidationError } from "@/core/errors/app-error";
 import { toFormError } from "@/app/_auth/form-state";
-import { hasEnglishVersion, translateFieldErrors, translateServerMessage } from "@/app/_i18n/server-messages";
+import { hasTranslation, translateFieldErrors, translateServerMessage } from "@/app/_i18n/server-messages";
 
 /** Folders whose French sentences can reach a page. `src/core/config` speaks to the operator, not to the user. */
 const SOURCES = ["src/core/errors", "src/core/db", "src/core/money", "src/core/storage", "src/core/validation", "src/modules", "src/app/_auth"];
@@ -66,14 +66,14 @@ function frenchSentences(): { file: string; sentence: string }[] {
   return found;
 }
 
-describe("server messages in English", () => {
+describe("server messages in English and Chinese", () => {
   it("finds the French sentences of the sources", () => {
     expect(frenchSentences().length).toBeGreaterThan(30);
   });
 
-  it("have an English version for every French sentence that can reach a page", () => {
+  it("are translated for every French sentence that can reach a page", () => {
     const missing = frenchSentences()
-      .filter(({ sentence }) => !NOT_SHOWN.has(sentence) && !hasEnglishVersion(sentence))
+      .filter(({ sentence }) => !NOT_SHOWN.has(sentence) && !hasTranslation(sentence))
       .map(({ file, sentence }) => `${file}: ${sentence}`);
 
     expect(missing).toEqual([]);

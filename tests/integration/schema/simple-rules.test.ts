@@ -254,6 +254,19 @@ const CASES: Case[] = [
       return db.reservation.update({ where: { id: reservation.id }, data: { customerId: other.id } });
     },
   },
+  { rule: "order_number_counters_single_check", write: () => db.orderNumberCounter.create({ data: { id: "autre", lastNumber: 1 } }) },
+  { rule: "order_number_counters_positive_check", write: () => db.orderNumberCounter.create({ data: { id: "orders", lastNumber: 0 } }) },
+  {
+    // The same running number, even with another country and another brand.
+    rule: "orders_running_number_key",
+    sqlState: SQLSTATE.unique,
+    write: async () => {
+      const [first, second] = [await createVehicle(), await createVehicle()];
+      const customer = await createCustomer();
+      await db.order.create({ data: orderData(first, customer, { reference: "DJ00001TO" }) });
+      return db.order.create({ data: orderData(second, customer, { reference: "CN00001BY" }) });
+    },
+  },
   {
     rule: "orders_reference_format_check",
     write: async () => db.order.create({ data: orderData(await createVehicle(), await createCustomer(), { reference: "commande 1" }) }),
@@ -398,6 +411,8 @@ describe("rule coverage", () => {
       "20261206090000_after_sales",
       "20261207090000_document_rules",
       "20261209090000_email_deliveries",
+      "20261222090000_order_numbers",
+      "20261222093000_chinese_locale",
     ]
       .map((migration) => readFileSync(`prisma/migrations/${migration}/migration.sql`, "utf8"))
       .join("\n");

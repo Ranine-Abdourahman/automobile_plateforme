@@ -13,7 +13,7 @@ import type { AttributeDataType, VehicleIdentifierType } from "@/generated/prism
  * `installLaunchReferential` creates what is missing and never changes what
  * exists: a category or a field adjusted by an administrator stays as adjusted.
  */
-type Labels = { fr: string; en: string };
+type Labels = { fr: string; en: string; zh: string };
 
 export type LaunchAttribute = {
   code: string;
@@ -34,112 +34,112 @@ export type LaunchCategory = {
 export const LAUNCH_ATTRIBUTES: LaunchAttribute[] = [
   {
     code: "fuel_type",
-    labels: { fr: "Énergie", en: "Fuel" },
+    labels: { fr: "Énergie", en: "Fuel", zh: "能源类型" },
     dataType: "OPTION",
     options: [
-      { code: "petrol", labels: { fr: "Essence", en: "Petrol" } },
-      { code: "diesel", labels: { fr: "Diesel", en: "Diesel" } },
-      { code: "hybrid", labels: { fr: "Hybride", en: "Hybrid" } },
-      { code: "electric", labels: { fr: "Électrique", en: "Electric" } },
+      { code: "petrol", labels: { fr: "Essence", en: "Petrol", zh: "汽油" } },
+      { code: "diesel", labels: { fr: "Diesel", en: "Diesel", zh: "柴油" } },
+      { code: "hybrid", labels: { fr: "Hybride", en: "Hybrid", zh: "混合动力" } },
+      { code: "electric", labels: { fr: "Électrique", en: "Electric", zh: "纯电动" } },
     ],
   },
   {
     code: "transmission",
-    labels: { fr: "Transmission", en: "Transmission" },
+    labels: { fr: "Transmission", en: "Transmission", zh: "变速箱" },
     dataType: "OPTION",
     options: [
-      { code: "manual", labels: { fr: "Manuelle", en: "Manual" } },
-      { code: "automatic", labels: { fr: "Automatique", en: "Automatic" } },
+      { code: "manual", labels: { fr: "Manuelle", en: "Manual", zh: "手动" } },
+      { code: "automatic", labels: { fr: "Automatique", en: "Automatic", zh: "自动" } },
     ],
   },
   {
     code: "body_type",
-    labels: { fr: "Carrosserie", en: "Body type" },
+    labels: { fr: "Carrosserie", en: "Body type", zh: "车身类型" },
     dataType: "OPTION",
     options: [
-      { code: "sedan", labels: { fr: "Berline", en: "Sedan" } },
-      { code: "suv", labels: { fr: "SUV", en: "SUV" } },
-      { code: "tipper", labels: { fr: "Benne", en: "Tipper" } },
-      { code: "flatbed", labels: { fr: "Plateau", en: "Flatbed" } },
+      { code: "sedan", labels: { fr: "Berline", en: "Sedan", zh: "轿车" } },
+      { code: "suv", labels: { fr: "SUV", en: "SUV", zh: "SUV" } },
+      { code: "tipper", labels: { fr: "Benne", en: "Tipper", zh: "自卸" } },
+      { code: "flatbed", labels: { fr: "Plateau", en: "Flatbed", zh: "平板" } },
     ],
   },
-  { code: "mileage_km", labels: { fr: "Kilométrage", en: "Mileage" }, dataType: "INTEGER", unit: "km" },
-  { code: "seats", labels: { fr: "Places", en: "Seats" }, dataType: "INTEGER" },
-  { code: "doors", labels: { fr: "Portes", en: "Doors" }, dataType: "INTEGER" },
-  { code: "payload_kg", labels: { fr: "Charge utile", en: "Payload" }, dataType: "INTEGER", unit: "kg" },
-  { code: "cargo_dimensions", labels: { fr: "Dimensions utiles", en: "Cargo dimensions" }, dataType: "TEXT" },
+  { code: "mileage_km", labels: { fr: "Kilométrage", en: "Mileage", zh: "行驶里程" }, dataType: "INTEGER", unit: "km" },
+  { code: "seats", labels: { fr: "Places", en: "Seats", zh: "座位数" }, dataType: "INTEGER" },
+  { code: "doors", labels: { fr: "Portes", en: "Doors", zh: "车门数" }, dataType: "INTEGER" },
+  { code: "payload_kg", labels: { fr: "Charge utile", en: "Payload", zh: "载重量" }, dataType: "INTEGER", unit: "kg" },
+  { code: "cargo_dimensions", labels: { fr: "Dimensions utiles", en: "Cargo dimensions", zh: "货厢尺寸" }, dataType: "TEXT" },
   {
     code: "cab_type",
-    labels: { fr: "Cabine", en: "Cab" },
+    labels: { fr: "Cabine", en: "Cab", zh: "驾驶室" },
     dataType: "OPTION",
     options: [
-      { code: "single", labels: { fr: "Simple", en: "Single" } },
-      { code: "double", labels: { fr: "Double", en: "Double" } },
+      { code: "single", labels: { fr: "Simple", en: "Single", zh: "单排" } },
+      { code: "double", labels: { fr: "Double", en: "Double", zh: "双排" } },
     ],
   },
-  { code: "gross_weight_kg", labels: { fr: "PTAC", en: "Gross vehicle weight" }, dataType: "INTEGER", unit: "kg" },
-  { code: "axles", labels: { fr: "Essieux", en: "Axles" }, dataType: "INTEGER" },
-  { code: "seating_layout", labels: { fr: "Configuration", en: "Seating layout" }, dataType: "TEXT" },
-  { code: "equipment", labels: { fr: "Équipements", en: "Equipment" }, dataType: "TEXT" },
-  { code: "engine_cc", labels: { fr: "Cylindrée", en: "Engine displacement" }, dataType: "INTEGER", unit: "cm3" },
+  { code: "gross_weight_kg", labels: { fr: "PTAC", en: "Gross vehicle weight", zh: "最大总质量" }, dataType: "INTEGER", unit: "kg" },
+  { code: "axles", labels: { fr: "Essieux", en: "Axles", zh: "车轴数" }, dataType: "INTEGER" },
+  { code: "seating_layout", labels: { fr: "Configuration", en: "Seating layout", zh: "座位布局" }, dataType: "TEXT" },
+  { code: "equipment", labels: { fr: "Équipements", en: "Equipment", zh: "配置" }, dataType: "TEXT" },
+  { code: "engine_cc", labels: { fr: "Cylindrée", en: "Engine displacement", zh: "排量" }, dataType: "INTEGER", unit: "cm3" },
   {
     code: "motorcycle_type",
-    labels: { fr: "Type de moto", en: "Motorcycle type" },
+    labels: { fr: "Type de moto", en: "Motorcycle type", zh: "摩托车类型" },
     dataType: "OPTION",
     options: [
-      { code: "road", labels: { fr: "Routière", en: "Road" } },
-      { code: "trail", labels: { fr: "Trail", en: "Trail" } },
-      { code: "scooter", labels: { fr: "Scooter", en: "Scooter" } },
+      { code: "road", labels: { fr: "Routière", en: "Road", zh: "公路车" } },
+      { code: "trail", labels: { fr: "Trail", en: "Trail", zh: "拉力车" } },
+      { code: "scooter", labels: { fr: "Scooter", en: "Scooter", zh: "踏板车" } },
     ],
   },
   {
     code: "machine_type",
-    labels: { fr: "Type d'engin", en: "Machine type" },
+    labels: { fr: "Type d'engin", en: "Machine type", zh: "机械类型" },
     dataType: "OPTION",
     options: [
-      { code: "excavator", labels: { fr: "Pelle", en: "Excavator" } },
-      { code: "loader", labels: { fr: "Chargeuse", en: "Loader" } },
-      { code: "forklift", labels: { fr: "Chariot élévateur", en: "Forklift" } },
+      { code: "excavator", labels: { fr: "Pelle", en: "Excavator", zh: "挖掘机" } },
+      { code: "loader", labels: { fr: "Chargeuse", en: "Loader", zh: "装载机" } },
+      { code: "forklift", labels: { fr: "Chariot élévateur", en: "Forklift", zh: "叉车" } },
     ],
   },
-  { code: "operating_hours", labels: { fr: "Heures", en: "Operating hours" }, dataType: "INTEGER", unit: "h" },
-  { code: "capacity", labels: { fr: "Capacité", en: "Capacity" }, dataType: "TEXT" },
+  { code: "operating_hours", labels: { fr: "Heures", en: "Operating hours", zh: "工作小时数" }, dataType: "INTEGER", unit: "h" },
+  { code: "capacity", labels: { fr: "Capacité", en: "Capacity", zh: "额定能力" }, dataType: "TEXT" },
 ];
 
 export const LAUNCH_CATEGORIES: LaunchCategory[] = [
   {
     code: "car-suv",
-    labels: { fr: "Voiture et SUV", en: "Car and SUV" },
+    labels: { fr: "Voiture et SUV", en: "Car and SUV", zh: "轿车和 SUV" },
     identifierType: "VIN",
     attributes: ["body_type", "mileage_km", "seats", "doors", "fuel_type", "transmission"],
   },
   {
     code: "pickup-van",
-    labels: { fr: "Pick-up et utilitaire", en: "Pickup and van" },
+    labels: { fr: "Pick-up et utilitaire", en: "Pickup and van", zh: "皮卡和厢式货车" },
     identifierType: "VIN",
     attributes: ["payload_kg", "cargo_dimensions", "cab_type", "fuel_type", "transmission"],
   },
   {
     code: "truck",
-    labels: { fr: "Camion", en: "Truck" },
+    labels: { fr: "Camion", en: "Truck", zh: "卡车" },
     identifierType: "VIN",
     attributes: ["gross_weight_kg", "axles", "payload_kg", "body_type", "fuel_type"],
   },
   {
     code: "bus-minibus",
-    labels: { fr: "Bus et minibus", en: "Bus and minibus" },
+    labels: { fr: "Bus et minibus", en: "Bus and minibus", zh: "客车和小巴" },
     identifierType: "VIN",
     attributes: ["seats", "seating_layout", "equipment", "fuel_type"],
   },
   {
     code: "motorcycle",
-    labels: { fr: "Moto", en: "Motorcycle" },
+    labels: { fr: "Moto", en: "Motorcycle", zh: "摩托车" },
     identifierType: "VIN",
     attributes: ["engine_cc", "motorcycle_type", "mileage_km"],
   },
   {
     code: "machinery",
-    labels: { fr: "Engin", en: "Machinery" },
+    labels: { fr: "Engin", en: "Machinery", zh: "工程机械" },
     // A machine is identified by its serial number: the car VIN format is not imposed (CAT-06).
     identifierType: "SERIAL_NUMBER",
     attributes: ["machine_type", "operating_hours", "capacity"],

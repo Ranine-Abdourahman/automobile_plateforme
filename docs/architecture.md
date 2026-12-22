@@ -221,8 +221,11 @@ serveur ou du navigateur. Les tests tournent volontairement dans un fuseau éloi
   de la base reste vide.
 - Une écriture refusée par la base porte le nom de la règle. `readConstraintViolation`
   (`src/core/db/constraint-violation.ts`) le lit ; le service le traduit en erreur métier.
-- Les références publiques (`CMD-7K3M9Q2X`) viennent de `generatePublicReference`
-  (`src/core/references/public-reference.ts`).
+- Les références publiques (`PAI-7K3M9Q2X`) viennent de `generatePublicReference`
+  (`src/core/references/public-reference.ts`). Le numéro d'une commande (`DJ00001TO`) vient de
+  `nextOrderNumber` (`src/modules/sales/order-numbers.ts`), dans la transaction qui la crée.
+- Les langues du site sont listées une seule fois, dans `src/core/i18n/language.ts` (français,
+  anglais, chinois simplifié). Un texte manquant dans une langue ne compile pas.
 - Les migrations sont des fichiers SQL relus et commités. Elles sont uniquement additives une
   fois appliquées : on n'édite pas une migration déjà jouée et on ne réinitialise aucune base.
 - Une migration ne crée aucune donnée : devises, moyens de paiement, taux, frais et délais sont

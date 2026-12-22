@@ -106,6 +106,10 @@ describe("settings that never reach back (lot 23)", () => {
     expect(trace).toMatchObject({ reason: REASON, metadata: { before: { isActive: true }, after: { isActive: false } } });
     const overview = await getSettingsOverview(team);
     expect(overview.paymentMethods[0]).toMatchObject({ code: "mobile_money", isActive: false });
+    // The Chinese texts are optional: without them the English ones are shown.
+    expect(overview.paymentMethods[0]!.labels).toEqual(labels);
+    await savePaymentMethod(team, { code: "mobile_money", labels: { ...labels, zh: "移动支付" }, instructions: { fr: "", en: "", zh: "" }, isActive: false }, REASON);
+    expect((await getSettingsOverview(team)).paymentMethods[0]!.labels).toEqual({ ...labels, zh: "移动支付" });
     expect(overview.lastChanges.payments).toMatchObject({ reason: REASON });
   });
 });

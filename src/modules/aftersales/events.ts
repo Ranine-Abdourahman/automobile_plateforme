@@ -26,6 +26,17 @@ export function afterSalesMessage(kind: Kind, person: Person, details: { referen
       refundExecuted: { subject: `Order ${orderReference}: refund sent`, text: `${hello}Our team sent refund ${reference} for your order ${orderReference}. Its amount and reference are on your order page.\n\n${link}` },
     }[kind];
   }
+  if (person.locale === "zh") {
+    const hello = `${person.fullName}，您好：\n\n`;
+    return {
+      claimOpened: { subject: `投诉 ${reference} 已收到`, text: `${hello}您就订单 ${orderReference} 提交的投诉 ${reference} 已登记。我们的团队会处理，并在您的客户空间答复。\n\n${link}` },
+      teamMessage: { subject: `投诉 ${reference}：我们的团队给您留言`, text: `${hello}我们的团队就投诉 ${reference}（订单 ${orderReference}）给您留言。${extra}\n\n请在您的空间答复：\n${link}` },
+      claimResolved: { subject: `投诉 ${reference}：建议的解决方案`, text: `${hello}我们的团队就投诉 ${reference} 提出了解决方案。${extra}\n\n如果您不满意，请在您的空间答复：\n${link}` },
+      claimClosed: { subject: `投诉 ${reference} 已关闭`, text: `${hello}订单 ${orderReference} 的投诉 ${reference} 已关闭。${extra}\n\n${link}` },
+      sellerResolved: { subject: `销售 ${orderReference} 的投诉 ${reference}：解决方案`, text: `${hello}我们的团队就您的销售 ${orderReference} 的投诉 ${reference} 提出了解决方案。\n\n${link}` },
+      refundExecuted: { subject: `订单 ${orderReference}：退款已汇出`, text: `${hello}我们的团队已汇出订单 ${orderReference} 的退款 ${reference}。金额和编号见您的订单页面。\n\n${link}` },
+    }[kind];
+  }
   const bonjour = `Bonjour ${person.fullName},\n\n`;
   return {
     claimOpened: {

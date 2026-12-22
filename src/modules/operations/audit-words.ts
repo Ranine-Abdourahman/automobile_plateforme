@@ -1,6 +1,6 @@
 import type { Period } from "@/modules/reports";
 
-/** The wording of the audit export (lot 23), in each language: it carries its own English version. */
+/** The wording of the audit export (lot 23), in each language: it carries its own translations. */
 export const AUDIT_WORDS = {
   fr: {
     title: "Journal d’audit",
@@ -31,5 +31,20 @@ export const AUDIT_WORDS = {
     filterNames: { action: "Action", entityType: "Object", entityId: "Identifier", actor: "Author" },
     columns: ["Date", "Author", "Role", "Action", "Object", "Identifier", "Reason", "Details"],
     platform: "Platform (task or server command)",
+  },
+  zh: {
+    title: "审计日志",
+    period: "时间段",
+    periodText: (period: Period) => `${period.firstDay} 至 ${period.lastDay}（含当日，吉布提时间）`,
+    filters: "筛选",
+    none: "无",
+    generatedAt: "生成时间",
+    rights: "访问权限",
+    rightsText: "仅限平台团队（已通过双重验证的管理员）。",
+    secrets: "机密值从不写入日志；此类字段以“[masqué]”代替。",
+    truncated: (limit: number) => `导出仅限最近的 ${limit} 行：如需其余内容，请缩短时间段。`,
+    filterNames: { action: "操作", entityType: "对象", entityId: "标识符", actor: "操作人" },
+    columns: ["日期", "操作人", "角色", "操作", "对象", "标识符", "原因", "详情"],
+    platform: "平台（任务或服务器命令）",
   },
 } as const;

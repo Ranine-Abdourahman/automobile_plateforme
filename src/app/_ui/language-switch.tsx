@@ -1,7 +1,7 @@
 import { setLocaleAction } from "@/app/_i18n/actions";
 import { LOCALES, getI18n } from "@/app/_i18n/locale";
 
-/** Two buttons, FR and EN. The current language is said, not only coloured. */
+/** One button per language: FR, EN, 中文. The current language is said, not only coloured. */
 export async function LanguageSwitch({ onDark = false }: { onDark?: boolean }) {
   const { locale, t } = await getI18n();
   const idle = onDark ? "text-surface/80 hover:text-surface" : "text-ink-soft hover:text-brand-navy";
@@ -20,7 +20,7 @@ export async function LanguageSwitch({ onDark = false }: { onDark?: boolean }) {
           title={t.common.languageNames[code]}
           className={`min-h-8 min-w-9 rounded-full px-2 text-xs font-bold uppercase ${code === locale ? current : idle}`}
         >
-          {code}
+          {code === "zh" ? "中文" : code}
           <span className="sr-only"> — {t.common.languageNames[code]}</span>
         </button>
       ))}

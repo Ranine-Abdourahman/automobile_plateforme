@@ -1,5 +1,6 @@
 import { getDb } from "@/core/db/client";
 import { NotFoundError } from "@/core/errors/app-error";
+import { storedLabel } from "@/core/i18n/language";
 import { type CurrencyDefinition, formatMoney, money } from "@/core/money/money";
 import { formatDateTime } from "@/core/time/display-time";
 import { type DocumentBlock, type DocumentContent, NBSP } from "./pdf";
@@ -36,10 +37,7 @@ function text(snapshot: unknown, key: string): string | null {
 }
 
 function pick(labels: unknown, locale: DocumentLocale): string | null {
-  if (!labels || typeof labels !== "object") return null;
-  const record = labels as Record<string, unknown>;
-  const value = record[locale] ?? record.fr;
-  return typeof value === "string" && value.trim() ? value : null;
+  return storedLabel(labels, locale);
 }
 
 const present = <T>(values: (T | null | undefined)[]): T[] => values.filter((value): value is T => value !== null && value !== undefined && value !== "");
@@ -469,8 +467,9 @@ export async function deliveryNoteDocument(deliveryId: string): Promise<Document
 
 // ── Seller statement ──
 
-/** "Label : value" in French (non-breaking space before the colon), "Label: value" in English. */
+/** "Label : value" in French (non-breaking space before the colon), "Label: value" in English, a full-width colon in Chinese. */
 function labelled(locale: DocumentLocale, label: string, value: string): string {
+  if (locale === "zh") return `${label}：${value}`;
   return locale === "en" ? `${label}: ${value}` : `${label}${NBSP}: ${value}`;
 }
 

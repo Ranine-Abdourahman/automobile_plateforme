@@ -107,7 +107,7 @@ Chaque réglage demande un **motif**. En démonstration, saisissez des valeurs m
 | Mot de passe oublié | `/mot-de-passe-oublie` | Un lien à usage unique et limité dans le temps est envoyé par e-mail (`/reinitialisation/…`). La réponse est la même que l'adresse existe ou non. |
 | Devenir vendeur | `/devenir-vendeur` | Formulaire de candidature ; pas de compte tout de suite (voir section 5). |
 | Double authentification administrateur | `/connexion/double-authentification` puis `/connexion/verification` | Une fois : relier une application d'authentification du téléphone au compte et noter les codes de secours. Ensuite, à chaque connexion : le code à 6 chiffres. Sans ce code, un administrateur ne voit aucune donnée. Pas à pas ci-dessous. |
-| Langue | En-tête du site | Français ou anglais. |
+| Langue | En-tête du site | Français, anglais ou chinois. |
 
 ### Double authentification de l'administrateur, pas à pas
 

@@ -24,6 +24,14 @@ export function listingDecisionMessage(kind: Kind, listing: { title: string; ref
       rejected: { subject: "Your listing was not accepted", text: `${hello}Our team cannot accept it.\n\nReason: ${reason}` },
     }[kind];
   }
+  if (listing.locale === "zh") {
+    const hello = `您好：\n\n此邮件涉及您的车源 ${listing.title}（${listing.reference}）。\n\n`;
+    return {
+      approved: { subject: "您的车源已发布", text: `${hello}我们的团队已审核通过：现在可以在目录中看到。` },
+      changesRequested: { subject: "您的车源：需要更正", text: `${hello}我们的团队要求以下更正：\n\n${reason}\n\n请登录更正后重新提交。` },
+      rejected: { subject: "您的车源未通过", text: `${hello}我们的团队无法接受此车源。\n\n原因：${reason}` },
+    }[kind];
+  }
   const bonjour = `Bonjour,\n\nCe message concerne votre annonce ${listing.title} (${listing.reference}).\n\n`;
   return {
     approved: { subject: "Votre annonce est publiée", text: `${bonjour}Notre équipe l’a approuvée : elle est désormais visible dans le catalogue.` },

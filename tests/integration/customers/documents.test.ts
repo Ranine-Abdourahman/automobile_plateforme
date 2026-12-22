@@ -244,7 +244,7 @@ describe("the payout statement", () => {
 
     expect(statement!.type).toBe("SELLER_STATEMENT");
     expect((await listSellerDocuments(sale.seller)).map((document) => document.type)).toEqual(["SELLER_STATEMENT"]);
-    expect(table).toMatchObject({ rows: [[expect.any(String), expect.stringMatching(/^Vente · CMD-/), expect.any(String)], [expect.any(String), expect.stringMatching(/^Commission · CMD-/), expect.any(String)]] });
+    expect(table).toMatchObject({ rows: [[expect.any(String), expect.stringMatching(/^Vente · DJ\d{5}MA/), expect.any(String)], [expect.any(String), expect.stringMatching(/^Commission · DJ\d{5}MA/), expect.any(String)]] });
     expect(flatText(content)).not.toContain(sale.details.accountIdentifier);
     expect(flatText(content)).toContain(sale.details.accountIdentifier.slice(-4));
     expect((await download(sale.seller, statement!.fileId)).subarray(0, 5).toString()).toBe("%PDF-");

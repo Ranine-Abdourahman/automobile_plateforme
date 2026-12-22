@@ -1,11 +1,12 @@
+import { type Language, languageOf } from "@/core/i18n/language";
 import type { LedgerEntryType } from "@/generated/prisma/client";
 
 /**
- * The wording of the documents (lot 20), in the two languages of the
+ * The wording of the documents (lot 20), in the languages of the
  * platform. A document is written once, in the language of its recipient,
  * and keeps that text: changing a word here never changes an issued document.
  */
-export type DocumentLocale = "fr" | "en";
+export type DocumentLocale = Language;
 
 const fr = {
   titles: {
@@ -165,11 +166,89 @@ const en: Words = {
   notice: "This document is not an invoice. It records an operation of the platform as it stood on its date of issue.",
 };
 
+const zh: Words = {
+  titles: {
+    QUOTE: "报价单",
+    ORDER_CONFIRMATION: "订单确认",
+    PAYMENT_RECEIPT: "付款收据",
+    REFUND_RECEIPT: "退款收据",
+    DELIVERY_NOTE: "交车单",
+    SELLER_STATEMENT: "结算对账单",
+  },
+  labels: { page: "页码", of: "/", version: "版本" },
+  documentReference: "文件编号",
+  issuedAt: "签发日期",
+  quoteReference: "报价单",
+  quoteVersion: "报价单版本",
+  sentAt: "发送日期",
+  validUntil: "有效期至",
+  noValidity: "无截止日期",
+  orderReference: "订单号",
+  orderedAt: "下单日期",
+  termsAcceptedAt: "条件接受日期",
+  heldUntil: "车辆预留至",
+  paymentReference: "付款编号",
+  confirmedAt: "到账确认日期",
+  paymentMethod: "付款方式",
+  externalReference: "交易编号",
+  refundReference: "退款编号",
+  executedAt: "执行日期",
+  transferReference: "转账编号",
+  deliveredAt: "交车日期",
+  recipientName: "收车人",
+  payoutReference: "结算单",
+  customer: "客户",
+  seller: "卖家",
+  sellerAccount: "收款账户",
+  accountHolder: "持有人",
+  institution: "机构",
+  accountIdentifier: "账号",
+  vehicle: "车辆",
+  vehicleName: "名称",
+  category: "类别",
+  modelYear: "年份",
+  vehicleReference: "车源编号",
+  identifier: "车辆识别号",
+  location: "所在地",
+  amounts: "金额",
+  item: "项目",
+  amount: "金额",
+  vehiclePrice: "车辆价格",
+  discount: "折扣",
+  feeToConfirm: "待确认",
+  total: "总额",
+  totalToConfirm: "总额待确认",
+  paymentTerms: "付款条件",
+  deliveryTerms: "交付条件",
+  none: "无",
+  orderTotal: "订单总额",
+  received: "已收金额",
+  refund: "退款",
+  originalPayment: "原付款",
+  thisRefund: "本次退款金额",
+  refundedSoFar: "此付款累计退款",
+  remaining: "此付款剩余金额",
+  delivery: "交车",
+  destination: "交付地址",
+  reserves: "收车人的保留意见",
+  noReserves: "无保留意见",
+  proof: "交车凭证",
+  proofFile: "由我们的团队存档的文件",
+  noProof: "无文件",
+  statementLines: "所含业务",
+  date: "日期",
+  operation: "业务",
+  entryTypes: { SALE: "销售", COMMISSION: "佣金", REFUND: "退款", ADJUSTMENT: "调整" },
+  linesTotal: "业务合计",
+  transferred: "转账金额",
+  notice: "本文件不是发票，仅概述平台记录的一项业务在签发日期时的情况。",
+};
+
+const WORDS: Record<DocumentLocale, Words> = { fr, en, zh };
+
 export function wordsFor(locale: DocumentLocale): Words {
-  return locale === "en" ? en : fr;
+  return WORDS[locale];
 }
 
-/** The language of an account, French unless English was chosen. */
-export function documentLocale(locale: string | null | undefined): DocumentLocale {
-  return locale === "en" ? "en" : "fr";
-}
+/** The language of an account, French when none was chosen. */
+export const documentLocale: (locale: string | null | undefined) => DocumentLocale = languageOf;

@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The PDF documents (lot 20): pdfkit reads its font files from its own folder at run time, so it is not bundled.
   serverExternalPackages: ["pdfkit"],
+  // The Chinese font of the PDF documents, read from its folder at run time too. Any
+  // page can issue a document (background work after an action), so every route has it.
+  outputFileTracingIncludes: {
+    "/**": ["./node_modules/@expo-google-fonts/noto-sans-sc/400Regular/*.ttf", "./node_modules/@expo-google-fonts/noto-sans-sc/700Bold/*.ttf"],
+  },
   experimental: {
     // A supporting document of a seller file may weigh up to 10 MB (lot 09), plus the form overhead.
     serverActions: { bodySizeLimit: "11mb" },
