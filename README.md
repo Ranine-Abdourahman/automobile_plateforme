@@ -118,6 +118,7 @@ pnpm dev           # http://localhost:3000
 | `pnpm worker --once` | Même traitement, une seule passe |
 | `pnpm services:check` | État réel de la base, de l'e-mail et du stockage |
 | `pnpm admin:create` | Crée un administrateur depuis le serveur. Le mot de passe est saisi, masqué, jamais passé en argument |
+| `pnpm admin:reset-password` | Donne un nouveau mot de passe à un administrateur qui l'a oublié (saisi, masqué ; sessions fermées, double authentification conservée, trace d'audit) |
 | `pnpm admin:reset-2fa <adresse> "<motif>"` | Remet à zéro la double authentification d'un administrateur qui a perdu téléphone et codes de secours (mot de passe conservé, sessions fermées, trace d'audit) |
 | `pnpm ops:backup [dossier]` | Sauvegarde la base et les fichiers privés (voir `docs/operations.md`) |
 | `pnpm ops:restore <dossier> [--verify]` | Vérifie une sauvegarde, ou la restaure dans une base neuve (voir `docs/operations.md`) |

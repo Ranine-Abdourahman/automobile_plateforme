@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/core/errors/app
 import { hashPassword } from "@/core/security/password-hash";
 import { assertAcceptablePassword } from "./passwords";
 import { revokeSessionsOfUser } from "./sessions";
-import { normalizeEmail } from "./sign-in";
+import { emailLimitKey, normalizeEmail } from "./sign-in";
 
 export type NewAdministrator = { email: string; fullName: string; password: string };
 
@@ -50,6 +50,39 @@ export async function createAdministrator(input: NewAdministrator): Promise<{ id
     }
     throw error;
   }
+}
+
+/**
+ * Gives a new password to an administrator who forgot it, from the server
+ * only: `pnpm admin:reset-password`. Every session ends, the recovery links
+ * still pending stop working and the failed sign-ins of the address are
+ * forgotten. The second factor stays. The demonstration administrator has no
+ * password and never gets one.
+ */
+export async function resetAdministratorPassword(input: { email: string; password: string }, now: Date = new Date()): Promise<{ userId: string; sessions: number }> {
+  const email = normalizeEmail(input.email);
+  assertAcceptablePassword(input.password, "password");
+
+  const passwordHash = await hashPassword(input.password);
+  return withTransaction(async (tx) => {
+    const user = await tx.user.findUnique({ where: { email }, select: { id: true, role: true, credential: { select: { userId: true } } } });
+    if (!user?.credential || user.role !== "ADMIN") {
+      throw new NotFoundError("Aucun administrateur avec cette adresse e-mail.");
+    }
+    await tx.userCredential.update({ where: { userId: user.id }, data: { passwordHash, passwordChangedAt: now } });
+    await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: now } });
+    const sessions = await revokeSessionsOfUser(tx, user.id, "password_reset", { now });
+    await tx.rateLimitCounter.deleteMany({ where: { key: emailLimitKey("sign_in", email) } });
+    await recordAudit(tx, {
+      // Done from the server, not by a signed-in account.
+      actorId: null,
+      action: "identity.password.reset",
+      entityType: "user",
+      entityId: user.id,
+      metadata: { sessionsEnded: sessions, fromServer: true },
+    });
+    return { userId: user.id, sessions };
+  });
 }
 
 export type SecondFactorReset = { userId: string; recoveryCodes: number; sessions: number };

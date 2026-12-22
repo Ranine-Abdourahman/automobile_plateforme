@@ -83,6 +83,10 @@ mot de passe vous sont demandés ; le mot de passe n'est pas affiché) :
 pnpm admin:create
 ```
 
+Mot de passe oublié en ligne (le site n'envoie pas encore d'e-mail) : dans la
+même fenêtre, `pnpm admin:reset-password`. La ligne « Base visée » doit citer
+neon.tech.
+
 Puis rendez la fenêtre au poste local :
 
 ```powershell

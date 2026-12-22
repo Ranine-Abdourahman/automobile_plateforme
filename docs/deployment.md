@@ -155,6 +155,10 @@ un autre canal que l'e-mail, sur le serveur,
 personne reconfigure son application à la connexion suivante ; la remise à zéro et son motif
 restent dans le journal d'audit.
 
+Mot de passe administrateur oublié : `pnpm admin:reset-password`, sur le serveur. La commande affiche
+la base visée, puis demande l'adresse et le nouveau mot de passe, masqué. La double authentification
+reste demandée.
+
 ## 8. À compléter avec les choix d'hébergement (BD-12, CT-03, CT-04)
 
 - Service d'hébergement, manière d'y lancer les deux processus, journaux et alertes.
