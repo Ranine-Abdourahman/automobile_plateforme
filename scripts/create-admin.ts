@@ -35,10 +35,14 @@ function createPrompt() {
 
   return {
     async ask(question: string, options: { hidden?: boolean } = {}): Promise<string> {
-      process.stdout.write(question);
+      // The question goes through readline: in terminal mode it redraws the
+      // line when it asks, which would erase text written to stdout beforehand.
+      // The prompt is written synchronously, so muting afterwards hides only
+      // what is typed.
+      const answer = readline.question(question);
       muted = options.hidden === true;
       try {
-        return await readline.question("");
+        return await answer;
       } finally {
         if (muted) process.stdout.write("\n");
         muted = false;

@@ -38,6 +38,9 @@ next-env.d.ts
 # backups of pnpm ops:backup: personal data, never committed
 /backups
 
+# link between this folder and the Vercel project (vercel link)
+/.vercel
+
 # generated Prisma client
 /src/generated
 /.acceptance-storage

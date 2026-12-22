@@ -1,0 +1,26 @@
+# Files never uploaded by a deployment from this computer (vercel deploy).
+# Vercel builds the site from the sources; it gets its settings from the
+# project's environment variables, never from a local .env.
+
+# secrets and local settings
+.env
+.env.*
+.claude
+
+# local data: database cluster, private files, backups
+.pgdata
+.storage
+.acceptance-storage
+backups
+
+# rebuilt on Vercel
+node_modules
+.next
+src/generated
+*.tsbuildinfo
+next-env.d.ts
+coverage
+
+# the project is installed with pnpm (pnpm-lock.yaml); an npm lockfile next to
+# it could make Vercel pick npm
+package-lock.json
